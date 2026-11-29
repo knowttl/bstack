@@ -33,6 +33,8 @@ Done when: One target is chosen with citations that `cite-check` resolves, each 
 State the property and its harm in one plain sentence each.
 Choose a safety invariant, a property about termination, progress or fairness, or a relational hyperproperty such as determinism or tenant isolation.
 Pick the lowest-cost tool that fits the question using [tools.md](references/tools.md) and obtain user selection.
+Read Make operations idempotent for retry or restart properties.
+Read Separate before serializing shared state when concurrent actors might write the same target.
 
 Done when: The property, its harm and the tool are stated, the tool choice names the kind of question it answers, and the user has selected them.
 
@@ -138,7 +140,7 @@ Run documented commands via `scripts/formal-verification.mjs` (check `--help`, p
 
 ## Load when
 
-Read only the one reference needed for the current step, once per run unless it changes.
+Read each reference only when the current step needs it, once per run unless it changes.
 
 | When | Open |
 |---|---|
@@ -152,6 +154,8 @@ Read only the one reference needed for the current step, once per run unless it 
 | Writing the suite plan | `schemas/formal-plan.json` |
 | Preparing check plans for rule proofs | `schemas/check-plan.json` |
 | Writing approved changes | `schemas/findings.schema.json`, `schemas/change-set.schema.json` |
+| A state-changing operation may retry or resume after interruption | `references/principles/make-operations-idempotent.md` |
+| Concurrent actors might write the same target | `references/principles/separate-before-serializing-shared-state.md` |
 
 ## Next step
 

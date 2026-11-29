@@ -77,6 +77,9 @@ Record the units in scratch following `schemas/plan.json`, binding each design c
 Fix every reported problem by changing the plan, never by dropping the unit's evidence, dependency or citation to make the check pass.
 Open each cited design section to confirm it supports its unit, because the checker establishes only that the citation resolves and the unit names evidence.
 Then draft the plan document in scratch from the checked record, writing its prose by the [writing reference](references/writing.md).
+Read Outcome-oriented execution when drafting an approved private multi-phase migration or rewrite.
+Record where temporary internal breakage is allowed, the check at each boundary and the checks at completion.
+Read Migrate callers then delete legacy APIs when all callers can migrate in one unit.
 
 Done when: `plan check` passes on the record, every unit follows the sizing and sequencing rules in the plan format, every unit's evidence names a check or kit feature that exists or says which unit adds it, every user-facing unit names a kit feature when the project has a kit, every non-functional target is carried by a unit or recorded as open, the document's units match the record's one for one, and its "How to read this" section states the removal condition.
 
@@ -124,7 +127,7 @@ Resume by inspecting current files instead of trusting old completion flags, and
 
 ## Load when
 
-Read only the one reference needed for the current step, once per run unless it changes.
+Read each reference only when the current step needs it, once per run unless it changes.
 Run scripts without loading their source, and pass schemas to scripts without reading them as instructions.
 Never recursively search bundled reference or schema directories to discover guidance; use this table and documented command help instead.
 
@@ -138,6 +141,8 @@ Never recursively search bundled reference or schema directories to discover gui
 | Recording citations for evidence | `schemas/research-report.json` |
 | Recording and checking the plan | `schemas/plan.json` |
 | Writing approved changes | `schemas/findings.schema.json`, `schemas/change-set.schema.json` |
+| Authoring an approved private multi-phase migration or rewrite plan | `references/principles/outcome-oriented-execution.md` |
+| Replacing an internal API whose callers can migrate together | `references/principles/migrate-callers-then-delete-legacy-apis.md` |
 
 ## Next step
 

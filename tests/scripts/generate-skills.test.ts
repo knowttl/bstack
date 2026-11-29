@@ -120,6 +120,36 @@ test('a skill keeps its own authored references beside the shared copies', async
   assert.equal(await readFile(join(directory, 'skills/two/references/own.md'), 'utf8'), '# Own\n')
 })
 
+test('declared subfolder references are copied and removed when unlisted', async t => {
+  const leaf = 'references/principles/measure.md'
+  const bytes = Buffer.from('# Choose a measure\n\nName the deciding observation.\n')
+  const directory = await sandbox(t, {
+    [leaf]: bytes,
+    'skills.json': JSON.stringify({ ...skills, two: { ...skills.two, references: [...skills.two.references, 'principles/measure.md'] } })
+  })
+  const copied = join(directory, 'skills/two', leaf)
+  const ownReference = join(directory, 'skills/two/references/own.md')
+  const authored = '# Skill-owned reference\n'
+
+  const initial = generate(directory)
+  assert.equal(initial.status, 0, initial.stdout + initial.stderr)
+  assert.deepEqual(await readFile(copied), bytes)
+  await writeFile(ownReference, authored)
+
+  await writeFile(join(directory, 'runtime/skills.json'), JSON.stringify(skills))
+  const check = generate(directory, '--check')
+  assert.equal(check.status, 1, check.stdout + check.stderr)
+  assert.match(check.stderr, /skills\/two\/references\/principles\/measure\.md is not listed for two/)
+  assert.deepEqual(await readFile(copied), bytes)
+
+  const regenerated = generate(directory)
+  assert.equal(regenerated.status, 0, regenerated.stdout + regenerated.stderr)
+  await assert.rejects(readFile(copied), { code: 'ENOENT' })
+  assert.equal(await readFile(ownReference, 'utf8'), authored)
+  const clean = generate(directory, '--check')
+  assert.equal(clean.status, 0, clean.stdout + clean.stderr)
+})
+
 test('editing one command makes only the skills that ship it stale', async t => {
   const directory = await sandbox(t)
   assert.equal(generate(directory).status, 0)

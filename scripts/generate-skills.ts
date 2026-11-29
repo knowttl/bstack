@@ -91,7 +91,7 @@ try {
     }
   }
   for (const [skill, { vendored = [] }] of Object.entries(skills)) {
-    for (const path of (await Promise.all(['schemas', 'assets', ...vendored.map((item) => item.destination)].map(folder => listFiles(join(root, 'skills', skill, folder))))).flat().filter(path => !files.has(path))) {
+    for (const path of (await Promise.all(['schemas', 'assets', 'references/principles', ...vendored.map((item) => item.destination)].map(folder => listFiles(join(root, 'skills', skill, folder))))).flat().filter(path => !files.has(path))) {
       if (check) stale.push(`${path} is not listed for ${skill} in runtime/skills.json`)
       else {
         await rm(join(root, path))

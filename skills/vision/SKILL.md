@@ -56,6 +56,7 @@ For a new idea, draft the whole acceptance policy, identifying author decisions 
 For an existing repo, keep the baseline and list each candidate line edit independently with its evidence and the commitments it preserves.
 Never write a competing vision or silently replace the approved one.
 Write the sentences by the [writing reference](references/writing.md).
+Read Experience first when choosing product scope or resolving a trade-off that affects the user journey.
 
 Done when: The draft or delta is in scratch, every line traces to the evidence sheet, and it keeps backlog and design out.
 
@@ -121,7 +122,7 @@ Resume by inspecting current files instead of trusting old completion flags, and
 
 ## Load when
 
-Read only the one reference needed for the current step, once per run unless it changes.
+Read each reference only when the current step needs it, once per run unless it changes.
 Run scripts without loading their source, and pass assets to scripts without reading them as instructions.
 Never recursively search bundled reference or schema directories to discover guidance; use this table and documented command help instead.
 
@@ -135,6 +136,7 @@ Never recursively search bundled reference or schema directories to discover gui
 | Preparing the board's proposals | `schemas/vision-proposals.json` |
 | Writing the approved vision | `schemas/findings.schema.json`, `schemas/change-set.schema.json` |
 | Adding the vision's `AGENTS.md` pointer | `references/agents-pointer.md` |
+| Choosing product scope, interface behaviour or public API ergonomics | `references/principles/experience-first.md` |
 
 ## Next step
 

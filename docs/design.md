@@ -70,7 +70,7 @@ The new-project path can implement the approved foundation, but it does not buil
 | Foundation goal | Design project-specific guidelines and protections that agents can extend, without prescribing implementation steps |
 | Research | Send read-heavy research to subagents where the host has them, otherwise run it in the main thread |
 | Context use | Install every bundled file, but read each one only when the current step needs it |
-| Invocation | Shipped skills, including the research, recall and prototyping skills, start when the user names them or when the agent matches a plain request to their trigger-index descriptions. A thin, stateless `bstack-mode` router maps plain requests to the right bstack skill without adding general implementation playbooks or auto-executing multi-step workflows. Each skill's procedure starts only itself, and each ends with a next step that names a real bstack skill for the agent to run or to ask the user about. A multi-model design arena is not adopted (R17, R31, R41, R44, R47) |
+| Invocation | Shipped skills, including the research, recall and prototyping skills, start when the user names them or when the agent matches a plain request to their trigger-index descriptions. A thin, stateless `bstack-mode` router maps plain requests to a bstack skill and selects shared principles when a decision calls for them. When no standalone skill matches, it hands control back to the calling agent to do the work. Each skill's procedure starts only itself, and each ends with a next step that names a real bstack skill for the agent to run or to ask the user about. A multi-model design arena is not adopted (R17, R31, R41, R44, R47) |
 | Skill authoring | Write repo-audit for the same process on every run, with checkable step criteria and tests with and without the skill |
 | Languages | General design principles in the skill, with language practice researched for each project at audit time |
 | Models and hosts | Works with any capable model and any host that supports skills. Basic tests run in whatever agent runs them, with no host or model matrix |
@@ -1178,11 +1178,18 @@ Neither project requires an installation of the other.
 | Plan document | Write and check one temporary plan from the approved design: units that each cite their design section and name the check that proves them, and a condition for deleting the plan | Execute the plan: order the work, assign agents, run each unit and record progress |
 | Research | Explain mechanics and motivation from cited evidence, and restore prior context from the project's local transcripts, with output in scratch | Use the explanation when briefing agents |
 | Prototyping | Run two or three throwaway variants in scratch, measure each with the project's verification kit and report evidence and a recommendation | Choose a design and run the real implementation |
-| Work execution | Provide explicitly invoked foundation, research and prototyping skills and bounded check tools | Route tasks, order steps, coordinate agents, recover runs and deliver changes |
+| Work execution | Provide explicitly invoked foundation, research and prototyping skills, decision-time principles and bounded check tools | Route tasks, order steps, coordinate agents, recover runs and deliver changes |
 
 The linked [poteto-mode guide](https://github.com/backnotprop/pstack/blob/124f622bcaeac490e7e9dac6af83f3ef9611d554/docs/guide/02-poteto-mode.md) describes automatic playbook selection and sequencing.
 bstack does not adopt general implementation playbooks, sticky execution loops or autonomous restart services; those capabilities belong to akashic when wanted.
-`bstack-mode` is strictly a thin, stateless router over bstack's own skills and shared principles.
+`bstack-mode` routes to bstack's own skills and selects shared judgement principles when their decision triggers fire.
+If no standalone skill matches, it returns control to the calling agent to do the work under its six non-negotiables and the selected principles.
+The calling agent owns execution.
+
+The canonical shared principles live in `runtime/references/principles/`.
+`runtime/skills.json` declares which leaves each skill ships, and the generator copies them into each skill's `references/principles/` for standalone installation.
+Each consuming skill lists its copies under `## Load when` and reads them only when the relevant decision comes up.
+Skill-owned workflow references stay with their skill.
 
 Writing a plan document is not one of those capabilities.
 `/plan` records what each unit depends on and what proves it done, and it prescribes no development method, tool or agent.

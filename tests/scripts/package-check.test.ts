@@ -21,6 +21,17 @@ test('valid skeleton passes from another working directory', () => {
   assert.match(result.stdout, /check-package: passed/)
 })
 
+test('a subfolder reference listed under Load when passes', () => {
+  const result = run('--skill', join(fixtures, 'subfolder-reference-valid'))
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+})
+
+test('a subfolder reference missing from Load when is reported by path', () => {
+  const result = run('--skill', join(fixtures, 'subfolder-reference-unlisted'))
+  assert.equal(result.status, 1, result.stdout + result.stderr)
+  assert.match(result.stdout, /^reference-unlisted: references\/principles\/measure\.md:/m)
+})
+
 for (const [folder, code] of [
   ['missing-path', 'local-path-missing'],
   ['unlisted-reference', 'reference-unlisted'],

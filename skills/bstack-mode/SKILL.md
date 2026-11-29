@@ -1,12 +1,13 @@
 ---
 name: bstack-mode
-description: Route a plain request to the right bstack skill and apply bstack's shared engineering principles without loading every skill. Use when the user says "use bstack-mode", "which bstack skill fits this", "harden this repo with bstack" or wants one consistent bstack entry point.
+description: Route a plain request to the right bstack skill and apply bstack's shared engineering principles without loading every skill. Use when the user says "use bstack-mode", "which bstack skill fits this", "harden this repo with bstack", wants one consistent bstack entry point, or asks for bstack principles to guide debugging, refactoring or retry behaviour.
 ---
 
 ## Scope
 
-Start `bstack-mode` when the user invokes `/bstack-mode`, `$bstack-mode` or `/skill:bstack-mode`, or asks for one entry point into bstack.
-This skill is a thin, stateless router over bstack's skills. It holds no execution playbooks, edits no files and opens no pull requests.
+Start `bstack-mode` when the user invokes `/bstack-mode`, `$bstack-mode` or `/skill:bstack-mode`, asks for one entry point into bstack, or asks for its principles to guide debugging, refactoring or retry behaviour.
+This skill is a thin, stateless router over bstack's skills and selects principles for specific engineering decisions.
+It holds no execution playbooks, edits no files and opens no pull requests.
 
 ## Non-negotiables
 
@@ -41,6 +42,28 @@ Pick the single skill (or at most two in sequence) that matches the request, the
 | Compare 2-3 throwaway design approaches with real measurements | `/prototype` |
 | Explain how code works, why it exists, or both | `/how`, `/why`, `/teach` |
 | Catch up from past Claude Code or Codex transcripts | `/recall` |
+
+When no standalone skill matches, such as for a direct bug fix, refactor or retry improvement, select the applicable principles below.
+Return control to the calling agent to do the requested work under the six non-negotiables and the selected principles.
+
+## Load when
+
+Read the relevant principle before acting when its trigger fires.
+Name the principle only when it changed a decision.
+
+| When | Open |
+|---|---|
+| Two fixes based on one assumption fail the same check | `references/principles/attack-the-premise.md` |
+| A reproduced failure needs tracing to its cause | `references/principles/fix-root-causes.md` |
+| Choosing a measure or relying on a measured difference | `references/principles/explain-the-number.md` |
+| Deciding what to remove or whether to add a layer | `references/principles/laziness-and-subtraction.md` |
+| Replacing an internal API whose callers can migrate together | `references/principles/migrate-callers-then-delete-legacy-apis.md` |
+| Authoring an approved private multi-phase migration or rewrite plan | `references/principles/outcome-oriented-execution.md` |
+| Manual work or evidence collection is hard to repeat or review | `references/principles/build-the-lever.md` |
+| A state-changing operation may retry or resume after interruption | `references/principles/make-operations-idempotent.md` |
+| Concurrent actors might write the same target | `references/principles/separate-before-serializing-shared-state.md` |
+| Parsing external data, designing domain types or encoding state transitions | `references/principles/boundary-and-type-discipline.md` |
+| Choosing product scope, interface behaviour or public API ergonomics | `references/principles/experience-first.md` |
 
 ## Next step
 

@@ -109,6 +109,8 @@ Done when: Every feature has a proof result with its evidence path, or a named u
 ### Step M4: Triage
 
 Classify each discrepancy as doc drift, harness gap, or product bug against an agreed source (ask the user if none exists).
+When a reproduced failure needs tracing, read Fix root causes from the table below.
+When two fixes based on one assumption fail the same check, read Attack the premise before choosing another fix.
 
 Done when: Every discrepancy has exactly one class and its evidence.
 
@@ -127,6 +129,8 @@ Done when: Each repeated mistake has a proposed rung and evidence (or none found
 ### Step M7: Audit and speed up the suite
 
 Using [testing.md](references/testing.md), [fast-feedback.md](references/fast-feedback.md), and [no-mistakes.md](references/no-mistakes.md#change-scoped-test-command), audit four areas: (1) wasteful-test patterns and test-quality rules TQ1-TQ5 with exemptions; (2) per-layer timings, slow tests, workers, setup reuse, and timeouts; (3) suite sections and affected/full commands with safe full fallback; (4) selector misses and scheduled full-run companion. Rank proposals by saving (labelling estimates) and apply only owner-selected changes.
+Read Explain the number before choosing a measure or relying on a measured difference.
+Read Build the lever when evidence collection is hard to repeat or review.
 
 Done when: All four parts have evidence or named limitations, each applicable layer has its command and measured time or prerequisite, and proposals are ranked by saving with nothing removed without selection.
 
@@ -155,6 +159,7 @@ Done when: Each class lists at least two cited occurrences and any written rule 
 ### Step C2: Classify each mistake and pick a rung
 
 Assign the highest workable rung on the ladder (Architecture -> Types -> Lint/static/model check -> Automated test -> Docs -> Review), explaining why higher rungs fail. Move repeats against a prose rule up at least one rung. Format check diagnostics as `path:line: rule-id: what is wrong. Use <replacement>.` and pass that name to `rule-proof --replacement`.
+Read Build the lever when a recurring check would be hard to apply or review by hand.
 
 Done when: Each class has one rung with the reason each higher rung fails, and each check's diagnostic names its replacement.
 
@@ -186,7 +191,7 @@ Run documented commands via `scripts/verification.mjs` (check `--help` for synta
 
 ## Load when
 
-Read only the one reference needed for the current step, once per run unless it changes.
+Read each reference only when the current step needs it, once per run unless it changes.
 
 | When | Open |
 |---|---|
@@ -203,6 +208,10 @@ Read only the one reference needed for the current step, once per run unless it 
 | Reading the project's no-mistakes runs for a correct or maintain pass | `references/no-mistakes-history.md` |
 | Writing the kit plan | `schemas/kit-plan.json` |
 | Preparing check plans for rule proofs | `schemas/check-plan.json` |
+| Two fixes based on one assumption fail the same check | `references/principles/attack-the-premise.md` |
+| A reproduced failure needs tracing to its cause | `references/principles/fix-root-causes.md` |
+| Choosing a measure or relying on a measured difference | `references/principles/explain-the-number.md` |
+| Manual work or evidence collection is hard to repeat or review | `references/principles/build-the-lever.md` |
 
 ## Next step
 

@@ -15,7 +15,13 @@
       "kit-plan.json", "probe-record.json", "probe-spec.json", "project.schema.json", "resume-state.schema.json"
     ],
     "assets": ["map-coverage.mjs"],
-    "references": ["agents-pointer.md", "writing.md", "no-mistakes-history.md"]
+    "references": [
+      "agents-pointer.md", "writing.md", "no-mistakes-history.md",
+      "principles/attack-the-premise.md",
+      "principles/fix-root-causes.md",
+      "principles/explain-the-number.md",
+      "principles/build-the-lever.md"
+    ]
   },
   "vision": {
     "commands": ["vision-board build", "vision-board launch", "vision-board verdicts", "apply", "state show", "cite-check"],
@@ -24,7 +30,10 @@
       "vision-proposals.json", "vision-verdicts.json"
     ],
     "assets": ["vision/review-template.html", "vision/review.css"],
-    "references": ["grilling.md", "agents-pointer.md", "writing.md"]
+    "references": [
+      "grilling.md", "agents-pointer.md", "writing.md",
+      "principles/experience-first.md"
+    ]
   },
   "glossary": {
     "commands": ["docs check", "apply", "state show", "cite-check"],
@@ -42,7 +51,13 @@
       "measure-exclusions.json", "overlap-plan.json", "project.schema.json", "research-report.json", "resume-state.schema.json"
     ],
     "assets": [],
-    "references": ["grilling.md", "agents-pointer.md", "writing.md", "why-evidence.md"]
+    "references": [
+      "grilling.md", "agents-pointer.md", "writing.md", "why-evidence.md",
+      "principles/laziness-and-subtraction.md",
+      "principles/migrate-callers-then-delete-legacy-apis.md",
+      "principles/explain-the-number.md",
+      "principles/experience-first.md"
+    ]
   },
   "foundation": {
     "commands": ["project create", "apply", "run-checks", "rule-proof"],
@@ -93,7 +108,11 @@
       "resume-state.schema.json"
     ],
     "assets": [],
-    "references": ["grilling.md", "agents-pointer.md", "writing.md"]
+    "references": [
+      "grilling.md", "agents-pointer.md", "writing.md",
+      "principles/outcome-oriented-execution.md",
+      "principles/migrate-callers-then-delete-legacy-apis.md"
+    ]
   },
   "formal-verification": {
     "commands": ["formal scaffold", "formal check", "formal chart", "rule-proof", "apply", "state show", "cite-check"],
@@ -103,7 +122,11 @@
       "research-report.json", "resume-state.schema.json"
     ],
     "assets": ["map-coverage.mjs"],
-    "references": ["grilling.md", "writing.md"]
+    "references": [
+      "grilling.md", "writing.md",
+      "principles/make-operations-idempotent.md",
+      "principles/separate-before-serializing-shared-state.md"
+    ]
   },
   "how": {
     "commands": ["cite-check"],
@@ -121,7 +144,11 @@
     "commands": ["kit check", "kit prove"],
     "schemas": ["kit-plan.json"],
     "assets": ["map-coverage.mjs"],
-    "references": ["writing.md"]
+    "references": [
+      "writing.md",
+      "principles/explain-the-number.md",
+      "principles/experience-first.md"
+    ]
   },
   "recall": {
     "commands": ["transcripts"],
@@ -139,6 +166,18 @@
     "commands": [],
     "schemas": [],
     "assets": [],
-    "references": []
+    "references": [
+      "principles/attack-the-premise.md",
+      "principles/fix-root-causes.md",
+      "principles/explain-the-number.md",
+      "principles/laziness-and-subtraction.md",
+      "principles/migrate-callers-then-delete-legacy-apis.md",
+      "principles/outcome-oriented-execution.md",
+      "principles/build-the-lever.md",
+      "principles/make-operations-idempotent.md",
+      "principles/separate-before-serializing-shared-state.md",
+      "principles/boundary-and-type-discipline.md",
+      "principles/experience-first.md"
+    ]
   }
 }

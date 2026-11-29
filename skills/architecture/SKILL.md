@@ -80,6 +80,9 @@ Draft the design sections in the project's existing design document, or `DESIGN.
 Offer a decision record only for a choice that is hard to reverse, surprising without context and the result of a real trade-off, following the decisions guide, and never one per setup choice.
 Load the [design standards reference](references/design-standards.md) to recommend DRY, KISS and other judgement rules only where evidence supports them, and to decide whether `CODING_STANDARDS.md` is needed.
 Keep proposed new principles separate from existing requirements and avoid universal architecture prescriptions, speculative layers and empty document templates.
+Read Laziness and subtraction when deciding what can be removed or whether a new layer is justified.
+Read Migrate callers then delete legacy APIs when all callers of an internal contract can migrate together.
+Read Experience first when choosing public API ergonomics.
 
 Done when: Every proposal has a project-specific reason, evidence, consequence, scope and verification method, each public contract shows its call sites beside at least two structurally distinct candidates, each rule has exactly one authoritative home, and unresolved decisions are visible.
 
@@ -146,6 +149,7 @@ Collect the union of paths changed since the baseline, staged, unstaged and untr
 Run `node scripts/architecture.mjs measure --repo <target> --range <baseline>..HEAD --json` and `overlap --repo <target> --plans <file> <file> --json` on two declared plans.
 Where the host supports subagents, give each independent area one read-only reader who reports modules and dependency edges with file and line citations.
 Record the citations in scratch following `schemas/research-report.json` and run `cite-check --repo <target> --report <file> --json`.
+Read Explain the number when choosing a measure or relying on a measured difference.
 
 Done when: Every candidate has a cited location checked for exact-byte freshness and the measurement and overlap results are saved, or the complete inventory from the established baseline has no committed changes and no staged, unstaged or untracked changes in code, and the report stops here as clean.
 
@@ -154,6 +158,7 @@ Done when: Every candidate has a cited location checked for exact-byte freshness
 Give each candidate exactly one class from the maintain guide: an undescribed module, a broken boundary, a shared edit target or a decision to record.
 Drop signals that do not hold up on inspection, with the reason, and never report size or co-change alone as a violation.
 Ask the user a targeted question with citations for each boundary whose intended direction the evidence cannot settle, and load the grilling guide when a choice would change a boundary.
+When a classification depends on a measured difference, use Explain the number before acting on it.
 
 Done when: Every candidate has one class with its evidence or a stated reason for being dropped, and each question has an answer or blocks only its own entry.
 
@@ -194,7 +199,7 @@ Resume by inspecting current files instead of trusting old completion flags, and
 
 ## Load when
 
-Read only the one reference needed for the current step, once per run unless it changes.
+Read each reference only when the current step needs it, once per run unless it changes.
 Run scripts without loading their source, and pass schemas to scripts without reading them as instructions.
 Never recursively search bundled reference or schema directories to discover guidance; use this table and documented command help instead.
 
@@ -214,6 +219,10 @@ Never recursively search bundled reference or schema directories to discover gui
 | Proving rules and recording debt | `schemas/check-plan.json`, `schemas/baseline.schema.json` |
 | Writing approved changes | `schemas/findings.schema.json`, `schemas/change-set.schema.json` |
 | Registering the design in an existing contract | `schemas/project.schema.json` |
+| Deciding what to remove or whether to add a layer | `references/principles/laziness-and-subtraction.md` |
+| Replacing an internal API whose callers can migrate together | `references/principles/migrate-callers-then-delete-legacy-apis.md` |
+| Choosing a measure or relying on a measured difference | `references/principles/explain-the-number.md` |
+| Choosing product scope, interface behaviour or public API ergonomics | `references/principles/experience-first.md` |
 
 ## Next step
 
