@@ -60,6 +60,8 @@ Cite the project's vision, glossary and design document where a unit depends on 
 A question that an experiment can answer, such as whether an approach meets a limit or which of two designs performs better, is not asked of the user.
 It becomes a spike unit, so the answer is measured instead of guessed.
 Start its title with `Spike:` and set `userFacing` to false.
+State the falsifiable hypothesis in each spike unit and check prior work or known bounds before scheduling it.
+Prefer the smallest experiment that can rule out an approach family.
 Its Done when states the measurement and the threshold that settles the question, such as `Search over 500 items answers in under 200 ms in the kit's search feature`, and its evidence names the check or kit feature that takes the measurement.
 Every unit whose approach depends on the answer depends on the spike, and the document's Decisions section names the question the spike settles.
 A question about what the user wants, or about a choice no measurement can settle, stays a question for the user.
@@ -78,6 +80,9 @@ Where no such check exists yet, the evidence names the check the unit adds, and 
 ## Non-functional targets
 
 A non-functional target is a measurable limit on how the product behaves, such as a response time, a size limit or an availability level.
+Before planning work for a tight latency, throughput, consistency or memory target, check for conflicts with other requirements or known limits.
+For example, check whether the fairness guarantee leaves enough room for the tail latency target or whether coordination alone exceeds the latency budget.
+Record any conflict as an open question before scheduling work that depends on the target.
 Carry each one as evidence on every unit it constrains, with the target written in the evidence entry's `nonFunctionalTarget` and the check that measures it in `ref`.
 Add its threshold to the unit's Done when.
 A target no unit constrains, or none can measure, is an open question for the user and appears in the document's open questions.

@@ -17,6 +17,8 @@ The tool follows the kind of question, and the first release carries two worked 
 | Question | Suits | Recipe |
 |---|---|---|
 | Can these steps happen in a bad order, or can two callers interleave badly? | A model checker over a small model of the design | TLA+ with TLC |
+| Does a pending job eventually finish or an eligible caller eventually get service? | A temporal property under the scheduler guarantees the project can justify | TLA+ with TLC |
+| Do two runs agree on observable results under equal public inputs or a change to private inputs? | A paired model or bounded harness that compares two runs (self-composition) | TLA+ with TLC or Kani for Rust |
 | Does this function behave for every input up to a bound, with no overflow, panic or out-of-bounds access? | A bounded verifier that runs on the code | Kani, for Rust |
 | Must this hold at every size, where a bound is not enough? | A proof assistant | Guidance only |
 | Does this one function behave for every input, in a language where no code-level verifier runs? | Nothing in formal verification; a generated-input test of the real code | None: say so, do not hand-model the function in TLA+, and name `/verification` |
@@ -25,6 +27,8 @@ For concurrent and distributed designs, TLA+ is often the most useful place to s
 Prefer a tool the project's developers can install and run, and tell the user why you chose it.
 A model is a design model: it checks the steps you wrote down, so it can only be as true as its mapping to the code.
 A bounded verifier runs on the code itself, so a break in the code is caught directly.
+For a two-run check, state what is shared between the runs, what may vary and which outputs or errors the caller can observe.
+Use two-run automated tests in `/verification` when representative examples can cover the risk at lower cost.
 
 ## Pin the tool
 
@@ -43,7 +47,9 @@ It needs the project's own Java runtime, version 11 or later, and the pinned `tl
 
 1. Model the design in one TLA+ module whose name matches its file name, with the workers or actors as a constant set and one action per atomic code step.
    Write a comment above each action naming the code line it stands for, and keep the transition table in the suite plan the same.
-2. State the property as an invariant, such as `NoDoubleCharge == charges <= 1`, and name it in the configuration file with `INVARIANT`.
+2. Name a safety invariant such as `NoDoubleCharge == charges <= 1` with `INVARIANT` in the configuration.
+   For eventual completion or progress, name the temporal formula with `PROPERTY` and record the decreasing measure or retry bound where the code provides one.
+   Put any required weak or strong fairness (`WF` or `SF`) in the specification and record the scheduler guarantee that supports it in the plan.
 3. Bound the model with the constants in the configuration, such as two workers, and list the bound in the plan.
 4. Let the run end without a deadlock report when every actor is done, with an action that leaves the state unchanged once all are finished.
 5. Run it from the repo root, with the working files in the evidence directory and no trace file left beside the model:
@@ -59,16 +65,20 @@ Read the exit code with the output.
 
 | Result | Meaning | What to do |
 |---|---|---|
-| Exit 0 and no error | The invariant holds for every reachable state within the bound | Report a bounded pass |
+| Exit 0 and no error | The configured property holds within the model's bounds and assumptions | Report a bounded pass |
 | Exit 12 with `Invariant <Name> is violated` | A counterexample exists | In create, report the finding as [Step 5](../SKILL.md#step-5-run-on-the-current-code) describes; in maintain, replay before triage as the maintain guide describes |
+| Nonzero exit with the pinned tool's temporal-property violation diagnostic | A trace violates the progress property | Replay the trace, including any repeating steps and scheduling assumptions |
 | Exit 1 with `unrecognized option` | A harness gap: the jar is older than the flags in the command, such as `-noGenerateSpecTE` on v1.7.x | Drop the unsupported flag or pin a newer jar, and never report it as a finding or a modeling error |
 | Exit 75, such as a branch that leaves a variable unassigned | A modeling error | Correct the model through the suite plan and never report it as a finding |
 
-The violation diagnostic in the suite plan is the text `Invariant <Name> is violated`.
-Any other nonzero exit is also not a finding.
+For a safety invariant, pin the diagnostic `Invariant <Name> is violated`.
+For a temporal property, record the diagnostic emitted by the pinned tool on a proved failure.
+A nonzero exit without the selected diagnostic does not establish a violation.
 
 An atomic call, such as a store's `compareAndSet`, is one action in the model, and that atomicity is an assumption trusted from the store's documentation.
 Splitting a read from its later write into two actions is what lets the model find a double charge.
+
+See [TLA+ safety, liveness and fairness](https://lamport.azurewebsites.net/tla/safety-liveness.pdf) for the fairness operators.
 
 ## Recipe: Kani
 

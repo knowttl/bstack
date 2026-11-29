@@ -30,15 +30,19 @@ Done when: One target is chosen with citations that `cite-check` resolves, each 
 
 ### Step 2: State the property and choose the tool
 
-State the property and its harm in one plain sentence each. Pick the lowest-cost tool that fits the question using [tools.md](references/tools.md) (model checker for ordering/interleavings; code-level verifier for bounded input properties) and obtain user selection.
+State the property and its harm in one plain sentence each.
+Choose a safety invariant, a property about termination, progress or fairness, or a relational hyperproperty such as determinism or tenant isolation.
+Pick the lowest-cost tool that fits the question using [tools.md](references/tools.md) and obtain user selection.
 
 Done when: The property, its harm and the tool are stated, the tool choice names the kind of question it answers, and the user has selected them.
 
 ### Step 3: Plan the suite
 
-Write the scratch plan (`schemas/formal-plan.json`, [writing.md](references/writing.md)) with the pinned tool path/sha256/version, evidence directory, source paths, `syncCommit` (`git rev-parse HEAD` on clean source paths), bounds, assumptions, check command, violation diagnostic, model files, and transition table (each action citing one atomic `path:line`). Obtain user selection.
+Write the scratch plan (`schemas/formal-plan.json`, [writing.md](references/writing.md)) with the pinned tool path/sha256/version, evidence directory, source paths, `syncCommit` (`git rev-parse HEAD` on clean source paths), bounds, assumptions, check command, violation diagnostic, model files, and transition table (each action citing one atomic `path:line`).
+Record the refinement mapping from concrete code state to model state and use the weakest assumptions that support the property.
+Obtain user selection.
 
-Done when: The plan names a pinned tool file with its sha256, every model step cites one atomic code step, the bounds and assumptions are written down, and the user has selected the plan.
+Done when: The plan names a pinned tool file with its sha256, every model step cites one atomic code step, the refinement mapping, bounds and weakest supported assumptions are recorded, and the user has selected the plan.
 
 ### Step 4: Review and apply
 
@@ -48,7 +52,14 @@ Done when: Only the approved change set has been applied, with unchanged hash pr
 
 ### Step 5: Run on the current code
 
-Run `node scripts/formal-verification.mjs formal check --repo <target> --suite <target-name> --json`, then run the property's check command. Missing tools are unproven; violations are findings (report counterexamples in code terms without weakening the property); nonzero exits without the violation diagnostic are modeling/harness errors to fix via `formal scaffold --update`.
+Run `node scripts/formal-verification.mjs formal check --repo <target> --suite <target-name> --json`, then run the property's check command.
+Missing tools leave the property unproven.
+Nonzero exits without the violation diagnostic are modeling or harness errors to fix via `formal scaffold --update`.
+Replay counterexamples from the smallest model against the code.
+Add only the missing constraint that rules out a spurious path to the scratch plan.
+Run `formal scaffold --update`, use reviewed `apply` to update the rendered model files, then rerun the check.
+Never edit the rendered model files by hand.
+Report concrete violations in code terms and keep the property intact.
 
 Done when: `formal check` passed, and the property check either passed within its bounds or its violation is recorded as a finding with its counterexample.
 
