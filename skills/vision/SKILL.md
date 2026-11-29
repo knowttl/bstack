@@ -56,7 +56,7 @@ For a new idea, draft the whole acceptance policy, identifying author decisions 
 For an existing repo, keep the baseline and list each candidate line edit independently with its evidence and the commitments it preserves.
 Never write a competing vision or silently replace the approved one.
 Write the sentences by the [writing reference](references/writing.md).
-Read Experience first when choosing product scope or resolving a trade-off that affects the user journey.
+Read [Experience first](references/principles/experience-first.md) when choosing product scope or resolving a trade-off that affects the user journey.
 
 Done when: The draft or delta is in scratch, every line traces to the evidence sheet, and it keeps backlog and design out.
 
@@ -136,7 +136,7 @@ Never recursively search bundled reference or schema directories to discover gui
 | Preparing the board's proposals | `schemas/vision-proposals.json` |
 | Writing the approved vision | `schemas/findings.schema.json`, `schemas/change-set.schema.json` |
 | Adding the vision's `AGENTS.md` pointer | `references/agents-pointer.md` |
-| Choosing product scope, interface behaviour or public API ergonomics | `references/principles/experience-first.md` |
+| Choosing product scope or resolving a trade-off that affects the user journey | `references/principles/experience-first.md` |
 
 ## Next step
 

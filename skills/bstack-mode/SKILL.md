@@ -43,8 +43,8 @@ Pick the single skill (or at most two in sequence) that matches the request, the
 | Explain how code works, why it exists, or both | `/how`, `/why`, `/teach` |
 | Catch up from past Claude Code or Codex transcripts | `/recall` |
 
-When no standalone skill matches, such as for a direct bug fix, refactor or retry improvement, select the applicable principles below.
-Return control to the calling agent to do the requested work under the six non-negotiables and the selected principles.
+When no standalone skill matches, such as for a direct bug fix, refactor or retry improvement, select the applicable principles below and end routing here.
+Return control to the calling agent to do the requested work under the six non-negotiables and the selected principles (do not start `/repo-audit` unless the request asks for a repo-wide audit).
 
 ## Load when
 
@@ -54,9 +54,9 @@ Name the principle only when it changed a decision.
 | When | Open |
 |---|---|
 | Two fixes based on one assumption fail the same check | `references/principles/attack-the-premise.md` |
-| A reproduced failure needs tracing to its cause | `references/principles/fix-root-causes.md` |
+| Debugging a reported or reproduced failure, or about to add a guard, retry or fallback | `references/principles/fix-root-causes.md` |
 | Choosing a measure or relying on a measured difference | `references/principles/explain-the-number.md` |
-| Deciding what to remove or whether to add a layer | `references/principles/laziness-and-subtraction.md` |
+| Removing dead weight before adding, or deciding whether to add a layer | `references/principles/laziness-and-subtraction.md` |
 | Replacing an internal API whose callers can migrate together | `references/principles/migrate-callers-then-delete-legacy-apis.md` |
 | Authoring an approved private multi-phase migration or rewrite plan | `references/principles/outcome-oriented-execution.md` |
 | Manual work or evidence collection is hard to repeat or review | `references/principles/build-the-lever.md` |
@@ -67,4 +67,5 @@ Name the principle only when it changed a decision.
 
 ## Next step
 
-When the repo's state is unknown or several areas need work, run `/repo-audit` next to get a cited, ordered checklist, or ask the user which single skill from the table to run.
+When the request asks for repo setup or several areas need work, run `/repo-audit` next to get a cited, ordered checklist, or ask the user which single skill from the table to run.
+After the calling agent finishes a principle-guided change via the fallback above, suggest `/verification` to prove it.

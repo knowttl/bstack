@@ -109,13 +109,13 @@ Done when: Every feature has a proof result with its evidence path, or a named u
 ### Step M4: Triage
 
 Classify each discrepancy as doc drift, harness gap, or product bug against an agreed source (ask the user if none exists).
-When a reproduced failure needs tracing, read Fix root causes from the table below.
-When two fixes based on one assumption fail the same check, read Attack the premise before choosing another fix.
+When debugging a reported or reproduced failure, or before adding a guard, retry or fallback, read [Fix root causes](references/principles/fix-root-causes.md).
 
 Done when: Every discrepancy has exactly one class and its evidence.
 
 ### Step M5: Correct the kit
 
+When two fixes based on one assumption fail the same check, read [Attack the premise](references/principles/attack-the-premise.md) before choosing another fix.
 Update a scratch copy of the kit plan, run `kit scaffold --repo <target> --plan <file> --update --json`, review `apply --dry-run`, apply after approval, and re-run `kit check` + `kit prove` on changed features.
 
 Done when: Only the approved change set has been applied, `kit check` passes and each changed feature proved again, or no correction was needed.
@@ -128,9 +128,8 @@ Done when: Each repeated mistake has a proposed rung and evidence (or none found
 
 ### Step M7: Audit and speed up the suite
 
+Before measuring timings or relying on a measured saving, read [Explain the number](references/principles/explain-the-number.md); read [Build the lever](references/principles/build-the-lever.md) when evidence collection is hard to repeat or review.
 Using [testing.md](references/testing.md), [fast-feedback.md](references/fast-feedback.md), and [no-mistakes.md](references/no-mistakes.md#change-scoped-test-command), audit four areas: (1) wasteful-test patterns and test-quality rules TQ1-TQ5 with exemptions; (2) per-layer timings, slow tests, workers, setup reuse, and timeouts; (3) suite sections and affected/full commands with safe full fallback; (4) selector misses and scheduled full-run companion. Rank proposals by saving (labelling estimates) and apply only owner-selected changes.
-Read Explain the number before choosing a measure or relying on a measured difference.
-Read Build the lever when evidence collection is hard to repeat or review.
 
 Done when: All four parts have evidence or named limitations, each applicable layer has its command and measured time or prerequisite, and proposals are ranked by saving with nothing removed without selection.
 
@@ -209,7 +208,7 @@ Read each reference only when the current step needs it, once per run unless it 
 | Writing the kit plan | `schemas/kit-plan.json` |
 | Preparing check plans for rule proofs | `schemas/check-plan.json` |
 | Two fixes based on one assumption fail the same check | `references/principles/attack-the-premise.md` |
-| A reproduced failure needs tracing to its cause | `references/principles/fix-root-causes.md` |
+| Debugging a reported or reproduced failure, or about to add a guard, retry or fallback | `references/principles/fix-root-causes.md` |
 | Choosing a measure or relying on a measured difference | `references/principles/explain-the-number.md` |
 | Manual work or evidence collection is hard to repeat or review | `references/principles/build-the-lever.md` |
 

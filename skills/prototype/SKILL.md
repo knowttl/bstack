@@ -33,6 +33,8 @@ Copy this checklist and tick a step only when its Done when criterion is met.
 ### Step 1: Settle the question and the measure
 
 Take the question from the user's message or from the plan's spike unit it names.
+Before choosing a quantitative measure, read [Explain the number](references/principles/explain-the-number.md).
+Read [Experience first](references/principles/experience-first.md) when the choice affects interface behaviour or the user journey.
 Write down the question, the measure that answers it and the decision it feeds.
 For each approach family, state a hypothesis and the result that would disprove it.
 Check prior work and known lower bounds on state, synchronisation, I/O, complexity or memory before building.
@@ -40,8 +42,6 @@ Use those bounds to tell an implementation weakness from a limit the whole appro
 A measure is what the kit can observe: a feature's steps passing, or a number that a step prints, such as a latency, a size or a count.
 When no measure can answer the question, say that a prototype is the wrong tool and stop; a question of mechanics or motive belongs to `/how` or `/why`.
 Ask the user one question, with a recommendation, when the measure or the features to drive are unclear.
-Read Experience first when the choice affects the user journey or callers.
-Read Explain the number before choosing a quantitative measure.
 
 Done when: The question, the measure, the kit features to drive and the decision are stated, each approach family has a falsifiable hypothesis, and prior work and known lower bounds have been checked, or the skill stopped because nothing measurable answers the question.
 
@@ -79,7 +79,7 @@ Read each run's proof record at `<clone>/<data.evidenceDirectory>/<feature>.json
 A variant that fails a step because it does not deliver the behaviour is a result, so report it with the observed output instead of changing the kit to make it pass.
 When the measure is a number that varies from run to run, run the proof at least three times with the same repetition count for the baseline and every variant, and report every value, never a single run.
 Where a variant fails for a reason that is not about the variant, such as `launch-not-ready` from a missing dependency, fix the setup in the clone and say so.
-Read Explain the number before drawing a conclusion from a measured difference.
+Read [Explain the number](references/principles/explain-the-number.md) before drawing a conclusion from a measured difference.
 
 Done when: Every variant and the baseline have a proof result for every feature, with the evidence path and the measured values or a named failure code, and the machine and run conditions needed to reproduce the measurements are recorded.
 
@@ -121,7 +121,7 @@ Never recursively search bundled reference directories to discover guidance; use
 |---|---|
 | Writing the report | `references/writing.md` |
 | Choosing a measure or relying on a measured difference | `references/principles/explain-the-number.md` |
-| Choosing product scope, interface behaviour or public API ergonomics | `references/principles/experience-first.md` |
+| Choosing interface behaviour or resolving a user-journey trade-off | `references/principles/experience-first.md` |
 
 ## Next step
 

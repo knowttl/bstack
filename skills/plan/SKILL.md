@@ -70,6 +70,7 @@ Done when: Each question has the user's answer or is recorded as open, and no an
 ### Step 4: Draft and check the plan
 
 Follow the [plan format](references/plan.md).
+Before sizing and ordering units, read [Outcome-oriented execution](references/principles/outcome-oriented-execution.md) when drafting an approved private multi-phase migration or rewrite (and record in the plan record where temporary internal breakage is allowed, the check at each boundary, and the checks at completion), or read [Migrate callers then delete legacy APIs](references/principles/migrate-callers-then-delete-legacy-apis.md) when all internal callers can migrate in one unit.
 Build the story map from the design, with each story's acceptance cases and the core stories first, then turn it into units that each end in a state a named check or kit feature can verify, marking each unit a user sees as user-facing.
 Size and order every implementation unit for one reviewable pull request using the unit rules in the plan format.
 Carry each non-functional target as evidence on every unit it constrains.
@@ -77,9 +78,6 @@ Record the units in scratch following `schemas/plan.json`, binding each design c
 Fix every reported problem by changing the plan, never by dropping the unit's evidence, dependency or citation to make the check pass.
 Open each cited design section to confirm it supports its unit, because the checker establishes only that the citation resolves and the unit names evidence.
 Then draft the plan document in scratch from the checked record, writing its prose by the [writing reference](references/writing.md).
-Read Outcome-oriented execution when drafting an approved private multi-phase migration or rewrite.
-Record where temporary internal breakage is allowed, the check at each boundary and the checks at completion.
-Read Migrate callers then delete legacy APIs when all callers can migrate in one unit.
 
 Done when: `plan check` passes on the record, every unit follows the sizing and sequencing rules in the plan format, every unit's evidence names a check or kit feature that exists or says which unit adds it, every user-facing unit names a kit feature when the project has a kit, every non-functional target is carried by a unit or recorded as open, the document's units match the record's one for one, and its "How to read this" section states the removal condition.
 
