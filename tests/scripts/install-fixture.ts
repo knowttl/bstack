@@ -131,7 +131,7 @@ export async function legacyInstallation(t: import('node:test').TestContext, hos
   const f = await fixture(t)
   f.git('tag', 'v0.0.1')
   f.git('update-index', '--assume-unchanged', 'install/install.mjs')
-  const installer = command('git', ['show', '98b9ab1d8de5f9a238dde2383295c2c04450d852:install/install.mjs'], root, f.env)
+  const installer = command('git', ['show', '42a57a9751b6f9972f41ca281ee333b68997df97:install/install.mjs'], root, f.env)
   assert.equal(installer.status, 0, installer.stderr)
   await writeFile(join(f.checkout, 'install/install.mjs'), installer.stdout.replaceAll(/\.\.\/skills\/repo-audit\/scripts\/lib\/([a-z-]+)\.mjs/g, '../runtime/scripts/lib/$1.ts'))
   const args = ['--scope', 'project', '--project', f.project, '--host', host]

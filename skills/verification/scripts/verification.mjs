@@ -4775,7 +4775,11 @@ def violations(path):
             (line == 1 and text.startswith("#!"))
             or line in licensed
             or is_exempt(text)
-            or (ALLOW_DOCS and not SUPPRESSION.search(text) and re.search(r"https?://[^\\s<>]+", text))
+            or (
+                ALLOW_DOCS
+                and not SUPPRESSION.search(text)
+                and re.search(r"https?://[^\\s<>]+", text)
+            )
         ):
             continue
         digest = hashlib.sha256(text.strip().encode()).hexdigest()[:12]
@@ -4837,7 +4841,12 @@ def main():
         expanded = []
         for pattern in options.files:
             if any(char in pattern for char in "*?["):
-                expanded.extend(sorted(path.replace("\\\\", "/") for path in glob.glob(pattern, recursive=True)))
+                expanded.extend(
+                    sorted(
+                        path.replace("\\\\", "/")
+                        for path in glob.glob(pattern, recursive=True)
+                    )
+                )
             else:
                 expanded.append(pattern)
         files = expanded
