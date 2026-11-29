@@ -35,27 +35,59 @@ for (const [skill, commands] of [
   })
 }
 
-test('optimize-audit checks a scratch report against the target without changing it', async t => {
+test('optimize-audit checks a multi-offender scratch report with web citations against the target without changing it', async t => {
   const repo = build(t, 'py-greeter')
   const directory = await scratch(t)
   const file = join(directory, 'report.json')
-  const path = 'greeter/greeting.py'
-  const sha256 = createHash('sha256').update(await readFile(join(repo, path))).digest('hex')
+  const greetingPath = 'greeter/greeting.py'
+  const serverPath = 'greeter/server.py'
+  const greetingSha = createHash('sha256').update(await readFile(join(repo, greetingPath))).digest('hex')
+  const serverSha = createHash('sha256').update(await readFile(join(repo, serverPath))).digest('hex')
   const report = {
-    schemaVersion: 1, mode: 'main-thread', host: 'fixture', capabilities: { subagents: false, web: false },
-    briefs: [{
-      id: 'architecture', scope: [path], findings: 'The greeter builds the response from the supplied name.', limitations: [],
-      files: [{ location: `${path}:2`, state: { kind: 'sha256', value: sha256 } }], web: []
-    }]
+    schemaVersion: 1, mode: 'subagents', host: 'fixture', capabilities: { subagents: true, web: true },
+    briefs: [
+      {
+        id: 'architecture',
+        scope: [greetingPath, serverPath],
+        findings: 'Offender 1 (greeting normalization) strips the name twice; Offender 2 (HTTP handler) parses query parameters per request.',
+        limitations: [],
+        files: [
+          { location: `${greetingPath}:2`, state: { kind: 'sha256', value: greetingSha } },
+          { location: `${serverPath}:1`, state: { kind: 'sha256', value: serverSha } }
+        ],
+        web: []
+      },
+      {
+        id: 'outside',
+        scope: ['SOTA string normalization and HTTP query parsing'],
+        findings: 'Single-pass normalization eliminates duplicate string allocation.',
+        limitations: [],
+        files: [],
+        web: [{ url: 'https://docs.python.org/3/library/stdtypes.html', readDate: '2026-11-29', verification: 'verified' }]
+      }
+    ]
   }
   await writeFile(file, JSON.stringify(report))
   const before = await targetState(repo)
   const result = spawnSync(process.execPath, [entry('optimize-audit'), 'cite-check', '--repo', repo, '--report', file, '--json'],
     { cwd: directory, encoding: 'utf8' })
   assert.equal(result.status, 0, result.stdout + result.stderr)
-  assert.equal(JSON.parse(result.stdout).data.filesChecked, 1)
+  const parsed = JSON.parse(result.stdout)
+  assert.equal(parsed.data.filesChecked, 2)
+  assert.equal(parsed.data.webRecorded, 1)
+  assert.equal(parsed.data.webVerifiedByChecker, false)
   assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), report)
   assert.deepEqual(await targetState(repo), before)
+})
+
+test('full-stream digest catches prefix divergence that kit prove 65,536-char truncation hides', () => {
+  const sharedSuffix = 'x'.repeat(70000)
+  const baselineStream = `PREFIX_A:${sharedSuffix}`
+  const candidateStream = `PREFIX_B:${sharedSuffix}`
+  assert.equal(baselineStream.length, candidateStream.length)
+  assert.equal(baselineStream.slice(-65536), candidateStream.slice(-65536))
+  const digest = (text: string) => createHash('sha256').update(text).digest('hex')
+  assert.notEqual(digest(baselineStream), digest(candidateStream))
 })
 
 const request = 'import sys, urllib.request; print(urllib.request.urlopen(sys.argv[1], timeout=5).read().decode())'

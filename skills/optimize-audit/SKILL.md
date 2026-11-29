@@ -22,18 +22,19 @@ Start follow-up skills only at the user's request.
 
 Restate the user's goal and the workload it concerns.
 Inspect the stack, architecture, workloads, and existing verification kit, tests, benchmarks and profilers read-only.
-Record `git -C <target> rev-parse HEAD` and `git --no-optional-locks -C <target> status --porcelain --ignored` before running anything from the project.
+Record `git -C <target> rev-parse HEAD`, `git --no-optional-locks -C <target> status --porcelain --ignored` and a scratch manifest of content hashes and symlink targets for tracked, untracked and ignored working-tree entries before running anything from the project.
 Use the [metric options](references/metric-options.md), [Explain the number](references/principles/explain-the-number.md) and [Attack the premise](references/principles/attack-the-premise.md) to propose two to four concrete options.
+Derive options from the user's goal and workload; do not default to Big-O or CPU latency.
 For each, give the workload, what the metric measures, the reproducible capture, the preferred direction and the blind spots.
-Recommend one option and propose correctness checks or kit features, a differential output check, and a maintainability cap with an observable acceptance rule.
-Wait for the user to confirm the metrics and guardrails before measuring or doing deep analysis.
+Recommend one option and propose correctness checks or kit features, a differential output check, a maintainability cap with an observable acceptance rule, and the exact setup and capture commands to run in scratch.
+Wait for the user to confirm the metrics, guardrails, and exact setup and capture commands before measuring or doing deep analysis.
 
-Done when: The user confirmed the metrics and guardrails, and the target's starting state is recorded.
+Done when: The user confirmed the metrics, guardrails, and exact setup and capture commands, and the target's starting state and content-hash manifest are recorded.
 
 ### Step 2: Measure and rank offenders
 
 Measure the confirmed workload in scratch before ranking.
-When executing project code, use a scratch clone pinned to the recorded HEAD with no origin, and run setup, benchmarks, tests, profilers and kit proofs only there.
+When executing project code, clone into scratch with `git clone --no-hardlinks -q <target> <scratch>/measure` and `git -C <scratch>/measure remote remove origin`, pin to the recorded HEAD, and run only the approved setup, benchmarks, tests, profilers and kit proofs there.
 Identify any uncommitted target work that the clone excludes and record the revision of the measured checkout.
 Confirm what the commands launch and use the agreed workload, inputs and run conditions.
 Record the commands, raw measurements, environment and each offender's contribution to the selected metric.
@@ -74,12 +75,12 @@ Show the non-dominated options and how each trade-off was judged.
 Label the frontier provisional where outcomes are estimates, and keep options with insufficient evidence visible.
 Use the individual axes without combining them into a score.
 Include the baseline, attribution and source citations, reproduction instructions, guardrails and blind spots.
-Record local citations and web metadata in `schemas/research-report.json` format, and run `node scripts/optimize-audit.mjs cite-check --repo <source-checkout> --report <scratch>/report.json --json`.
+Record local citations and web metadata in `schemas/research-report.json` format, mapping findings into the schema's fixed brief IDs (each used at most once: `architecture` for code-path offender findings and profile citations, `checks` for benchmark or verification citations, `documents` for project docs, and `outside` for external web research), preserving per-offender headings and citations inside each brief, and run `node scripts/optimize-audit.mjs cite-check --repo <source-checkout> --report <scratch>/report.json --json`.
 Use the measured scratch checkout as the citation root and bind citations to the SHA-256 of the exact bytes read.
 If a claim cites a file available only in the target working tree, record it in a separate citation file and check it against the target.
 The checker validates local citation locations and freshness and records web metadata.
 Review each source yourself to check that it supports the claim.
-Repeat the Step 1 Git checks at handoff, including when the audit stops early after recording state, and report any mismatch.
+Repeat the Step 1 Git and content-hash manifest checks at handoff, including when the audit stops early after recording state, and report any mismatch.
 
 Done when: The scratch report and citation check results are available, the target state comparison is recorded, and any evidence gaps are explicit.
 

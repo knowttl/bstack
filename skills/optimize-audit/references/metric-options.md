@@ -1,6 +1,7 @@
 # Metric options
 
 Choose metrics that answer the user's decision.
+Derive options from what the repo and the user's goal show; do not default to Big-O or CPU latency.
 Give each metric a workload, a unit and direction, a reproducible capture and a blind spot.
 Use existing measurements when their workload and boundaries fit.
 

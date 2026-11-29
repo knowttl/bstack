@@ -42,18 +42,22 @@ Retain every value and label any failed or repeated capture with the reason.
 
 Run the correctness commands before measurement.
 Compare the candidate to the original baseline on the same frozen normal and edge cases to avoid accumulating accepted output drift across rounds.
+Compare complete output artifacts or full-stream digests; never rely on `kit prove` proof-record stdout or stderr alone because proof records retain only the last 65,536 characters of each stream.
+Reject any truncated capture that cannot support the frozen metric field or differential comparison.
 Compare bytes where stable, or use the declared normalization and tolerance where the domain requires it.
 Include observable errors and side effects when they are part of the contract.
 Reject any candidate that changes the protected inputs or makes a required check fail.
 
 The orchestrator controls commands, raw evidence and acceptance.
+Because child processes inherit host filesystem and environment access, inspect commands before running them, restrict inherited secrets or target-writable paths where practical, and verify both target content hashes and protected-input hashes after each run.
 Review source changes for skipped work, benchmark-specific branches, weakened validation, changed input or output semantics, shifted cost outside the capture window, and selective treatment of failed or noisy samples.
 When a change requires different workload conditions or harness inputs, record it as a separate experiment.
 
 ## Attempt journal
 
-Store a durable run header with target path and starting Git state, contract path and digest, original baseline revision, setup and conditions, A/A samples and selected floor.
-For each round record its number, parent best revision, candidate revision or diff path, hypothesis, protected-input review, invariant and differential evidence paths, every sample in order, computed gain, and decision with reason.
+Store a durable run header with target path, starting Git state and content-hash manifest digest, contract path and digest, original baseline revision, setup and conditions, A/A samples and selected floor.
+Write an `in-progress` round entry to the journal before dispatching each climber so a host crash or restart cannot lose the attempt or undercount the round budget.
+For each round record its number, status (`in-progress`, `kept`, `discarded` or `interrupted`), parent best revision, candidate revision or diff path, hypothesis, protected-input review, invariant and differential evidence paths, every sample in order, computed gain, and decision with reason.
 Record the current best revision, consecutive rounds without promotion, budget used, and remaining budget after each decision.
-On resume, verify the contract hash and recorded revisions, current best and conditions before measuring.
+On resume, reconcile any `in-progress` entry and verify the contract hash, target manifest and recorded revisions, current best and conditions before starting another round.
 Keep an interrupted attempt in the journal with its observed evidence and repeat an incomplete comparison as a complete interleaved series.

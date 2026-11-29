@@ -20,8 +20,10 @@ Keep the target read-only and start follow-up skills only at the user's request.
 
 ### Step 1: Confirm the goal and freeze the metric contract
 
+Record `git -C <target> rev-parse HEAD`, `git --no-optional-locks -C <target> status --porcelain --ignored` and a scratch manifest of content hashes and symlink targets for tracked, untracked and ignored working-tree entries before inspecting or running anything from the project.
 Use the confirmed metric from an earlier audit, if available, and confirm that the workload and guardrails still apply.
 Otherwise inspect the repo read-only and offer two to four concrete options with the workload, units, capture, direction, blind spots, a recommendation and guardrails.
+Derive options from the user's goal and workload; do not default to Big-O or CPU latency.
 Wait for selection before running experiments.
 Read the [metric contract](references/metric-contract.md), [Explain the number](references/principles/explain-the-number.md) and [Attack the premise](references/principles/attack-the-premise.md).
 Identify the existing verification kit, if present, and prefer a measuring step in it.
@@ -32,17 +34,17 @@ Record the exact commands, workload, output field, correctness and maintainabili
 Freeze the contract before calibration and run the same commands byte-for-byte across the baseline and every candidate.
 Keep harness inputs, kit steps and invariant checks outside the climber's control.
 
-Done when: The contract is frozen with confirmed metrics, guardrails and a capture the orchestrator can reproduce, or the skill has stopped with the missing prerequisite.
+Done when: The target's starting state and content-hash manifest are recorded and the contract is frozen with confirmed metrics, guardrails and a capture the orchestrator can reproduce, or the skill has stopped with the missing prerequisite.
 
 ### Step 2: Isolate and calibrate
 
-Record `git -C <target> rev-parse HEAD` and `git --no-optional-locks -C <target> status --porcelain --ignored`.
 Tell the user when uncommitted target changes are excluded.
 Create scratch outside the target and run `git clone --no-hardlinks -q <target> <scratch>/baseline`, then `git -C <scratch>/baseline remote remove origin`.
 Confirm the baseline checkout matches the recorded HEAD and keep this original revision for the final patch.
-Inspect what the kit and setup commands launch before running them.
+Inspect what the kit and setup commands launch before running them; because child processes inherit host filesystem and environment access, avoid passing target-writable paths or unrelated secrets and verify target and protected-input hashes after runs.
 Run setup only in the scratch clones and use equally prepared baseline copies for the interleaved A/A test.
-Prove the required correctness features with `node scripts/hill-climb.mjs kit prove --repo <clone> --app <app> --feature <id> --json` and copy the step outputs from its per-run proof record into scratch evidence.
+Prove the required correctness features with `node scripts/hill-climb.mjs kit prove --repo <clone> --app <app> --feature <id> --json` and record proof results in scratch evidence.
+Because `kit prove` retains only the last 65,536 characters of stdout and stderr in its proof record, write and compare complete output artifacts or full-stream digests for differential checks, and reject any truncated capture that omits the frozen metric field or comparison stream.
 If a kit feature mixes correctness and measurement, require independently runnable frozen correctness checks before invoking that feature for measurement.
 Run the correctness checks and capture reference outputs before calibrating the metric.
 Follow the A/A protocol and record OS, CPU, runtime, input shape and dataset, warm or cold state, seeds, dependencies and setup.
@@ -54,15 +56,16 @@ Done when: Baseline checks pass, A/A produced a usable noise floor and the journ
 ### Step 3: Run the bounded climb
 
 Give each round a fresh context and a fresh scratch clone from the current best revision.
+Write an `in-progress` round entry to the journal before dispatching the climber, and reconcile any `in-progress` entry on resume before starting another round.
 Use a fresh agent context where the host supports it, or start the round from its scoped brief and recorded state when working in the main thread.
 Clone with `--no-hardlinks`, remove origin and confirm the checkout matches the current best.
 The climber proposes and implements one focused change and hands back its diff and hypothesis.
-The orchestrator reviews the diff and verifies the contract and harness inputs are intact.
+The orchestrator reviews the diff and verifies the contract, harness inputs and target content hashes are intact before and after child runs.
 Measure disposable copies of each implementation when commands change clone state, or reset that state using the same frozen procedure on both sides.
-The orchestrator runs every invariant and the differential output comparison against the original baseline, where applicable, before running any metric.
+The orchestrator runs every invariant and the differential output comparison against the original baseline using complete output artifacts or full-stream digests, where applicable, before running any metric.
 Only after these pass, the orchestrator measures current best and candidate repeatedly in interleaved order using the frozen contract.
 Promote only when the gain clears the frozen acceptance rule.
-Keep a scratch-only commit for each promoted candidate so later clones contain its changes, and keep the original baseline unchanged.
+Keep a scratch-only commit for each promoted candidate containing only the reviewed candidate source diff (never kit proof records, caches or setup artifacts) so later clones contain only the intended changes, and keep the original baseline unchanged.
 Journal every kept, discarded or interrupted attempt as described in the contract reference.
 Stop at the target, after the agreed consecutive rounds without improvement, or at the round or budget cap.
 
@@ -72,9 +75,9 @@ Done when: Each attempt has a durable decision and evidence, and the journal rec
 
 Use the [writing reference](references/writing.md) to write `report.md` with the frozen objective, attempt log, machine and run conditions, every repeated value, guardrail results, acceptance rule and workload limits.
 Export `winning.patch` from the original baseline revision to the best revision using `git diff --binary --output=<scratch>/winning.patch <original> <best> --` from the best clone.
-Review the full diff and verify it applies in a fresh scratch copy of the original baseline.
+Review the full diff, confirm it touches no kit evidence or protected-input paths, and verify it applies cleanly in a fresh scratch copy of the original baseline with `git -C <fresh> apply --check <scratch>/winning.patch` followed by `git -C <fresh> apply <scratch>/winning.patch`, recording the result in the journal.
 If nothing was promoted, report that result and hand back an empty patch.
-Repeat the Step 2 target Git checks at handoff, including on an early stop after recording state, and report any mismatch.
+Repeat the Step 1 target Git and content-hash manifest checks at handoff, including on an early stop after recording state, and report any mismatch.
 Hand back the report and patch for human review.
 Apply changes only in scratch.
 
