@@ -158,7 +158,7 @@ Done when: Each class lists at least two cited occurrences and any written rule 
 ### Step C2: Classify each mistake and pick a rung
 
 Assign the highest workable rung on the ladder (Architecture -> Types -> Lint/static/model check -> Automated test -> Docs -> Review), explaining why higher rungs fail. Move repeats against a prose rule up at least one rung. Format check diagnostics as `path:line: rule-id: what is wrong. Use <replacement>.` and pass that name to `rule-proof --replacement`.
-Read Build the lever when a recurring check would be hard to apply or review by hand.
+Read [Build the lever](references/principles/build-the-lever.md) when a recurring check would be hard to apply or review by hand.
 
 Done when: Each class has one rung with the reason each higher rung fails, and each check's diagnostic names its replacement.
 

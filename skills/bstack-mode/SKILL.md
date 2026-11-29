@@ -67,5 +67,5 @@ Name the principle only when it changed a decision.
 
 ## Next step
 
-When the request asks for repo setup or several areas need work, run `/repo-audit` next to get a cited, ordered checklist, or ask the user which single skill from the table to run.
+When the request asks for repo setup or a repo-wide audit, run `/repo-audit` next to get a cited, ordered checklist, or ask the user which single skill from the table to run.
 After the calling agent finishes a principle-guided change via the fallback above, suggest `/verification` to prove it.
