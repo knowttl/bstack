@@ -37,6 +37,7 @@ Measure the confirmed workload in scratch before ranking.
 When executing project code, clone into scratch with `git clone --no-hardlinks -q <target> <scratch>/measure` and `git -C <scratch>/measure remote remove origin`, pin to the recorded HEAD, and run only the approved setup, benchmarks, tests, profilers and kit proofs there.
 Identify any uncommitted target work that the clone excludes and record the revision of the measured checkout.
 Confirm what the commands launch and use the agreed workload, inputs and run conditions.
+Because child processes inherit host filesystem and environment access, inspect commands before running them, avoid passing target-writable paths or unrelated secrets, and recheck the target content-hash manifest after runs.
 Record the commands, raw measurements, environment and each offender's contribution to the selected metric.
 Use repeated captures for variable results and profile or break down the measured cost to attribute it.
 Treat static Big-O estimates as hypotheses to test against the workload.
@@ -75,7 +76,7 @@ Show the non-dominated options and how each trade-off was judged.
 Label the frontier provisional where outcomes are estimates, and keep options with insufficient evidence visible.
 Use the individual axes without combining them into a score.
 Include the baseline, attribution and source citations, reproduction instructions, guardrails and blind spots.
-Record local citations and web metadata in `schemas/research-report.json` format, mapping findings into the schema's fixed brief IDs (each used at most once: `architecture` for code-path offender findings and profile citations, `checks` for benchmark or verification citations, `documents` for project docs, and `outside` for external web research), preserving per-offender headings and citations inside each brief, and run `node scripts/optimize-audit.mjs cite-check --repo <source-checkout> --report <scratch>/report.json --json`.
+Record local citations and web metadata in `schemas/research-report.json` format, mapping findings into the schema's fixed brief IDs (each used at most once: `architecture` for code-path offender findings and profile citations, `checks` for benchmark or verification citations, `documents` for project docs, and `outside` for external web research), preserving per-offender headings and citations inside each brief (keep scratch-only profiler or benchmark outputs in `findings` or `limitations`, not `files`), and run `node scripts/optimize-audit.mjs cite-check --repo <source-checkout> --report <scratch>/report.json --json`.
 Use the measured scratch checkout as the citation root and bind citations to the SHA-256 of the exact bytes read.
 If a claim cites a file available only in the target working tree, record it in a separate citation file and check it against the target.
 The checker validates local citation locations and freshness and records web metadata.

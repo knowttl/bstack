@@ -77,17 +77,13 @@ test('optimize-audit checks a multi-offender scratch report with web citations a
   assert.equal(parsed.data.webRecorded, 1)
   assert.equal(parsed.data.webVerifiedByChecker, false)
   assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), report)
+  const duplicateFile = join(directory, 'duplicate.json')
+  await writeFile(duplicateFile, JSON.stringify({ ...report, briefs: [report.briefs[0], report.briefs[0]] }))
+  const duplicate = spawnSync(process.execPath, [entry('optimize-audit'), 'cite-check', '--repo', repo, '--report', duplicateFile, '--json'],
+    { cwd: directory, encoding: 'utf8' })
+  assert.notEqual(duplicate.status, 0)
+  assert.equal(JSON.parse(duplicate.stdout).problems[0].code, 'duplicate-id')
   assert.deepEqual(await targetState(repo), before)
-})
-
-test('full-stream digest catches prefix divergence that kit prove 65,536-char truncation hides', () => {
-  const sharedSuffix = 'x'.repeat(70000)
-  const baselineStream = `PREFIX_A:${sharedSuffix}`
-  const candidateStream = `PREFIX_B:${sharedSuffix}`
-  assert.equal(baselineStream.length, candidateStream.length)
-  assert.equal(baselineStream.slice(-65536), candidateStream.slice(-65536))
-  const digest = (text: string) => createHash('sha256').update(text).digest('hex')
-  assert.notEqual(digest(baselineStream), digest(candidateStream))
 })
 
 const request = 'import sys, urllib.request; print(urllib.request.urlopen(sys.argv[1], timeout=5).read().decode())'
@@ -126,6 +122,22 @@ const measure = {
     expect: 'The output includes the greeting and the number of name normalizations.', match: '^Hello, Ada!\\s+normalizations=[0-9]+\\s*$'
   }]
 }
+const longOutputProbe = `import pathlib, sys
+from greeter.greeting import greeting
+payload = greeting("Ada") + "\\n" + ("x" * 70000) + "\\n"
+pathlib.Path(sys.argv[1]).write_text(payload, encoding="utf-8")
+sys.stdout.write(payload)
+`
+const longOutput = {
+  ...journey, id: 'long-output', title: 'Long output stream', summary: 'Emit more than 65,536 characters and save the full stream as an artifact.',
+  subFeatures: [{ id: 'full-artifact', description: 'Persists full output beyond the proof-record tail limit.' }],
+  entryPoints: ['Write the full greeting stream to an artifact under {evidenceDir}.'],
+  steps: [{
+    label: 'Capture full output stream', command: ['python3', '-c', longOutputProbe, '{evidenceDir}/stream.txt'],
+    expect: 'The stream ends with the shared suffix and writes stream.txt.', match: 'x{100}\\s*$',
+    artifacts: ['{evidenceDir}/stream.txt']
+  }]
+}
 const plan = {
   schemaVersion: 1, app: 'greeter', description: 'Check greetings and capture deterministic normalization counts.',
   surface: 'a local HTTP API and its greeting function', isolation: 'Each run uses its own free port and run directory.',
@@ -133,7 +145,7 @@ const plan = {
   doctor: { command: ['python3', '-c', request, 'http://127.0.0.1:{port}/health'], asserts: 'The health endpoint answers ok.' },
   drive: { harness: 'Python HTTP request and normalization probe', conventions: ['Run from the clone root.'] },
   evidence: { directory: '.verification/greeter', standards: ['Capture the exact greeting and the operation count.'] },
-  cleanup: { notes: ['Keep proof records.'] }, helpers: [], features: [journey, measure]
+  cleanup: { notes: ['Keep proof records.'] }, helpers: [], features: [journey, measure, longOutput]
 }
 
 test('hill-climb proves the improved clone and rejects a broken clone while the target stays byte-identical', async t => {
@@ -182,7 +194,7 @@ test('hill-climb proves the improved clone and rejects a broken clone while the 
   for (const path of [repo, baseline, improved, broken]) {
     const check = run(['kit', 'check'], path)
     assert.equal(check.exit, 0, JSON.stringify(check))
-    assert.deepEqual(check.data.features.toSorted(), ['greeting', 'normalization'])
+    assert.deepEqual(check.data.features.toSorted(), ['greeting', 'long-output', 'normalization'])
   }
   assert.equal((await prove(baseline, 'greeting', 0)).output, 'Hello, Ada!')
   assert.equal((await prove(improved, 'greeting', 0)).output, 'Hello, Ada!')
@@ -191,6 +203,17 @@ test('hill-climb proves the improved clone and rejects a broken clone while the 
   assert.equal(rejected.output, 'Hi, Ada!')
   assert.equal((await prove(baseline, 'normalization', 0)).output, 'Hello, Ada!\nnormalizations=2')
   assert.equal((await prove(improved, 'normalization', 0)).output, 'Hello, Ada!\nnormalizations=1')
+
+  const baseLong = await prove(baseline, 'long-output', 0)
+  const brokenLong = await prove(broken, 'long-output', 0)
+  const baseRecord = JSON.parse(await readFile(join(baseline, baseLong.result.data.evidenceDirectory, 'long-output.json'), 'utf8'))
+  const brokenRecord = JSON.parse(await readFile(join(broken, brokenLong.result.data.evidenceDirectory, 'long-output.json'), 'utf8'))
+  assert.equal(baseRecord.steps[0].stdout.length, 65536)
+  assert.equal(brokenRecord.steps[0].stdout.length, 65536)
+  assert.equal(baseRecord.steps[0].stdout, brokenRecord.steps[0].stdout)
+  const baseArtifact = await readFile(join(baseline, baseLong.result.data.evidenceDirectory, 'stream.txt'), 'utf8')
+  const brokenArtifact = await readFile(join(broken, brokenLong.result.data.evidenceDirectory, 'stream.txt'), 'utf8')
+  assert.notEqual(createHash('sha256').update(baseArtifact).digest('hex'), createHash('sha256').update(brokenArtifact).digest('hex'))
 
   assert.deepEqual(await targetState(repo), before)
 })

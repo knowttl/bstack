@@ -41,10 +41,10 @@ Done when: The target's starting state and content-hash manifest are recorded an
 Tell the user when uncommitted target changes are excluded.
 Create scratch outside the target and run `git clone --no-hardlinks -q <target> <scratch>/baseline`, then `git -C <scratch>/baseline remote remove origin`.
 Confirm the baseline checkout matches the recorded HEAD and keep this original revision for the final patch.
-Inspect what the kit and setup commands launch before running them; because child processes inherit host filesystem and environment access, avoid passing target-writable paths or unrelated secrets and verify target and protected-input hashes after runs.
+Inspect what the kit and setup commands launch before running them; because child processes inherit host filesystem and environment access, avoid passing target-writable paths or unrelated secrets and verify target and protected-input hashes after each run.
 Run setup only in the scratch clones and use equally prepared baseline copies for the interleaved A/A test.
 Prove the required correctness features with `node scripts/hill-climb.mjs kit prove --repo <clone> --app <app> --feature <id> --json` and record proof results in scratch evidence.
-Because `kit prove` retains only the last 65,536 characters of stdout and stderr in its proof record, write and compare complete output artifacts or full-stream digests for differential checks, and reject any truncated capture that omits the frozen metric field or comparison stream.
+Because `kit prove` retains only the last 65,536 characters of stdout and stderr in its proof record, capture complete outputs via a step-declared `artifacts` path under `{evidenceDir}` or a frozen wrapper command writing the full stream or its SHA-256 to scratch, and use those complete artifacts for both differential checks and metric extraction; reject any proof-record stream that reaches the 65,536-character limit instead of reading metrics or differential outputs from a potentially truncated tail.
 If a kit feature mixes correctness and measurement, require independently runnable frozen correctness checks before invoking that feature for measurement.
 Run the correctness checks and capture reference outputs before calibrating the metric.
 Follow the A/A protocol and record OS, CPU, runtime, input shape and dataset, warm or cold state, seeds, dependencies and setup.
@@ -56,7 +56,7 @@ Done when: Baseline checks pass, A/A produced a usable noise floor and the journ
 ### Step 3: Run the bounded climb
 
 Give each round a fresh context and a fresh scratch clone from the current best revision.
-Write an `in-progress` round entry to the journal before dispatching the climber, and reconcile any `in-progress` entry on resume before starting another round.
+Write an `in-progress` round entry to the journal before dispatching the climber; on resume, reconcile any `in-progress` entry by marking it `interrupted`, keeping its observed evidence and counting it against the round budget before starting another round.
 Use a fresh agent context where the host supports it, or start the round from its scoped brief and recorded state when working in the main thread.
 Clone with `--no-hardlinks`, remove origin and confirm the checkout matches the current best.
 The climber proposes and implements one focused change and hands back its diff and hypothesis.
@@ -74,9 +74,8 @@ Done when: Each attempt has a durable decision and evidence, and the journal rec
 ### Step 4: Report and hand off the patch
 
 Use the [writing reference](references/writing.md) to write `report.md` with the frozen objective, attempt log, machine and run conditions, every repeated value, guardrail results, acceptance rule and workload limits.
-Export `winning.patch` from the original baseline revision to the best revision using `git diff --binary --output=<scratch>/winning.patch <original> <best> --` from the best clone.
-Review the full diff, confirm it touches no kit evidence or protected-input paths, and verify it applies cleanly in a fresh scratch copy of the original baseline with `git -C <fresh> apply --check <scratch>/winning.patch` followed by `git -C <fresh> apply <scratch>/winning.patch`, recording the result in the journal.
-If nothing was promoted, report that result and hand back an empty patch.
+If nothing was promoted, report that result and write an empty `winning.patch` without running patch replay.
+Otherwise export `winning.patch` from the original baseline revision to the best revision using `git diff --binary --output=<scratch>/winning.patch <original> <best> --` from the best clone, review the full diff, confirm it touches no kit evidence or protected-input paths, and verify it applies cleanly in a fresh scratch copy of the original baseline with `git -C <fresh> apply --check <scratch>/winning.patch` followed by `git -C <fresh> apply <scratch>/winning.patch`, recording the result in the journal.
 Repeat the Step 1 target Git and content-hash manifest checks at handoff, including on an early stop after recording state, and report any mismatch.
 Hand back the report and patch for human review.
 Apply changes only in scratch.
