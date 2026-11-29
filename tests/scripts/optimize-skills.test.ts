@@ -124,7 +124,7 @@ const measure = {
 }
 const longOutputProbe = `import pathlib, sys
 from greeter.greeting import greeting
-payload = greeting("Ada") + "\\n" + ("x" * 70000) + "\\n"
+payload = greeting("Ada") + "\\nmetric=42\\n" + ("x" * 70000) + "\\n"
 pathlib.Path(sys.argv[1]).write_text(payload, encoding="utf-8")
 sys.stdout.write(payload)
 `
@@ -213,6 +213,14 @@ test('hill-climb proves the improved clone and rejects a broken clone while the 
   assert.equal(baseRecord.steps[0].stdout, brokenRecord.steps[0].stdout)
   const baseArtifact = await readFile(join(baseline, baseLong.result.data.evidenceDirectory, 'stream.txt'), 'utf8')
   const brokenArtifact = await readFile(join(broken, brokenLong.result.data.evidenceDirectory, 'stream.txt'), 'utf8')
+  assert.ok(baseArtifact.length > 65536)
+  assert.ok(baseArtifact.endsWith(baseRecord.steps[0].stdout))
+  assert.ok(!baseRecord.steps[0].stdout.includes('metric=42'))
+  assert.ok(baseArtifact.includes('metric=42'))
+  const streamDigest = (res: { data: { evidence: { path: string; sha256: string }[] } }) =>
+    res.data.evidence.find(item => item.path === 'stream.txt' || item.path.endsWith('/stream.txt') || item.path.endsWith('\\stream.txt'))?.sha256
+  assert.ok(streamDigest(baseLong.result))
+  assert.notEqual(streamDigest(baseLong.result), streamDigest(brokenLong.result))
   assert.notEqual(createHash('sha256').update(baseArtifact).digest('hex'), createHash('sha256').update(brokenArtifact).digest('hex'))
 
   assert.deepEqual(await targetState(repo), before)

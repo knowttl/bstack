@@ -42,8 +42,9 @@ Retain every value and label any failed or repeated capture with the reason.
 
 Run the correctness commands before measurement.
 Compare the candidate to the original baseline on the same frozen normal and edge cases to avoid accumulating accepted output drift across rounds.
-Compare complete output artifacts or full-stream digests (via a kit step's declared `artifacts` path under `{evidenceDir}` or a frozen wrapper command writing the stream or its SHA-256 to scratch); never rely on `kit prove` proof-record stdout or stderr alone for differential checks or metric extraction because proof records retain only the last 65,536 characters of each stream.
-Reject any proof-record stream that reaches the 65,536-character limit instead of extracting metrics or differential outputs from a potentially truncated tail.
+Capture complete, parseable outputs via a kit step's declared `artifacts` path under `{evidenceDir}` or a frozen wrapper command writing the full stream to scratch, and archive `{evidenceDir}` proof records and artifacts into the external scratch evidence directory before resetting or deleting a disposable clone.
+Use a complete, parseable artifact for metric extraction and for differential comparisons that apply normalization or tolerance; a SHA-256 digest alone supports only exact differential equality.
+When a `kit prove` proof-record stream reaches the 65,536-character limit, never read metrics or differential outputs from it; use the declared artifact or digest, and reject the check if none exists.
 Compare bytes where stable, or use the declared normalization and tolerance where the domain requires it.
 Include observable errors and side effects when they are part of the contract.
 Reject any candidate that changes the protected inputs or makes a required check fail.
@@ -60,4 +61,4 @@ Write an `in-progress` round entry to the journal before dispatching each climbe
 For each round record its number, status (`in-progress`, `kept`, `discarded` or `interrupted`), parent best revision, candidate revision or diff path, hypothesis, protected-input review, invariant and differential evidence paths, every sample in order, computed gain, and decision with reason.
 Record the current best revision, consecutive rounds without promotion, budget used, and remaining budget after each decision.
 On resume, reconcile any `in-progress` entry by marking it `interrupted`, retaining its observed evidence and counting it against the round budget, and verify the contract hash, target manifest and recorded revisions, current best and conditions before starting another round.
-Keep an interrupted attempt in the journal with its observed evidence and repeat an incomplete comparison as a complete interleaved series.
+Keep an interrupted attempt in the journal with its observed evidence; any repeat of an incomplete comparison runs as a new round with its own journal entry and a complete interleaved series.

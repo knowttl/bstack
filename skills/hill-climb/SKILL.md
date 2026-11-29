@@ -43,8 +43,10 @@ Create scratch outside the target and run `git clone --no-hardlinks -q <target> 
 Confirm the baseline checkout matches the recorded HEAD and keep this original revision for the final patch.
 Inspect what the kit and setup commands launch before running them; because child processes inherit host filesystem and environment access, avoid passing target-writable paths or unrelated secrets and verify target and protected-input hashes after each run.
 Run setup only in the scratch clones and use equally prepared baseline copies for the interleaved A/A test.
-Prove the required correctness features with `node scripts/hill-climb.mjs kit prove --repo <clone> --app <app> --feature <id> --json` and record proof results in scratch evidence.
-Because `kit prove` retains only the last 65,536 characters of stdout and stderr in its proof record, capture complete outputs via a step-declared `artifacts` path under `{evidenceDir}` or a frozen wrapper command writing the full stream or its SHA-256 to scratch, and use those complete artifacts for both differential checks and metric extraction; reject any proof-record stream that reaches the 65,536-character limit instead of reading metrics or differential outputs from a potentially truncated tail.
+Prove the required correctness features with `node scripts/hill-climb.mjs kit prove --repo <clone> --app <app> --feature <id> --json` and copy the proof record and any declared artifacts into the external scratch evidence directory before resetting or deleting a clone.
+Because `kit prove` retains only the last 65,536 characters of stdout and stderr in its proof record, capture complete, parseable outputs via a step-declared `artifacts` path under `{evidenceDir}` or a frozen wrapper command writing the full stream to scratch.
+Use a complete, parseable artifact for metric extraction and for differential comparisons that apply normalization or tolerance; a SHA-256 digest alone supports only exact differential equality.
+When a proof-record stream reaches the 65,536-character limit, never read metrics or differential outputs from it; use the declared artifact or digest, and reject the check if none exists.
 If a kit feature mixes correctness and measurement, require independently runnable frozen correctness checks before invoking that feature for measurement.
 Run the correctness checks and capture reference outputs before calibrating the metric.
 Follow the A/A protocol and record OS, CPU, runtime, input shape and dataset, warm or cold state, seeds, dependencies and setup.
