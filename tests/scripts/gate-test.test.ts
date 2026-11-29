@@ -190,8 +190,8 @@ for (const [command, bundles, suite] of [
   ['apply', ['verification'], 'existing-repo'],
   ['run-checks', ['verification'], 'existing-repo'],
   ['kit-scaffold', ['verification'], 'verification-create'],
-  ['kit-check', ['verification', 'prototype'], 'verification-create'],
-  ['kit-prove', ['verification', 'prototype'], 'verification-create'],
+  ['kit-check', ['verification', 'prototype', 'hill-climb'], 'verification-create'],
+  ['kit-prove', ['verification', 'prototype', 'hill-climb'], 'verification-create'],
   ['baseline', ['verification', 'architecture'], 'maintained-checks'],
   ['contract-test', ['repo-audit'], 'apply']
 ] satisfies [unknown, unknown, unknown][]) {

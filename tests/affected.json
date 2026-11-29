@@ -6,7 +6,7 @@
     { "pattern": "^(README\\.md|docs/(?!design\\.md$|implementation-plan\\.md$|command-contract\\.md$|evaluation\\.md$).+\\.md)$", "tasks": ["T3.1", "generate-readme"] }
   ],
   "commands": {
-    "cite-check": { "tasks": ["T2.1"], "dependents": ["plan-check", "formal-check", "formal-scaffold", "findings", "vision-board-build", "evaluation"] },
+    "cite-check": { "tasks": ["T2.1", "optimize-skills"], "dependents": ["plan-check", "formal-check", "formal-scaffold", "findings", "vision-board-build", "evaluation"] },
     "inspect": { "tasks": ["T2.2", "T2.8"], "dependents": [] },
     "history": { "tasks": ["history"], "dependents": [] },
     "scorecard": { "tasks": ["constraints"], "dependents": [] },
@@ -38,8 +38,8 @@
     "plan-check": { "tasks": ["T2.11"], "dependents": [] },
     "transcripts": { "tasks": ["T2.15"], "dependents": [] },
     "kit-scaffold": { "tasks": ["T2.10", "T2.13", "verification-constraints", "C24a"], "dependents": ["kit-check", "kit-prove"] },
-    "kit-check": { "tasks": ["T2.10", "T2.13", "T2.16"], "dependents": ["sweep", "kit-prove"] },
-    "kit-prove": { "tasks": ["T2.10", "T2.13", "T2.16", "C24b"], "dependents": [] },
+    "kit-check": { "tasks": ["T2.10", "T2.13", "T2.16", "optimize-skills"], "dependents": ["sweep", "kit-prove"] },
+    "kit-prove": { "tasks": ["T2.10", "T2.13", "T2.16", "C24b", "optimize-skills"], "dependents": [] },
     "comment-check": { "tasks": ["C24a", "C24b", "verification-constraints"], "dependents": [] },
     "contract-test": { "tasks": ["T0.4", "T2.6"], "dependents": ["evaluation"] },
     "evaluation": { "tasks": ["T1.2", "T5.2"], "dependents": [] }
@@ -67,9 +67,11 @@
     "agents-md": ["agents-md"],
     "plan": ["T2.11"],
     "formal-verification": ["T2.17"],
+    "hill-climb": ["optimize-skills"],
     "how": ["T2.14"],
     "why": ["T2.14"],
     "no-mistakes-tuning": ["T2.19"],
+    "optimize-audit": ["optimize-skills"],
     "prototype": ["T2.16"],
     "readme": ["T2.18"],
     "recall": ["T2.15"],

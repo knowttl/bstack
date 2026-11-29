@@ -150,6 +150,23 @@
       "principles/experience-first.md"
     ]
   },
+  "optimize-audit": {
+    "commands": ["cite-check"],
+    "schemas": ["research-report.json"],
+    "assets": [],
+    "references": ["writing.md", "principles/explain-the-number.md", "principles/attack-the-premise.md"]
+  },
+  "hill-climb": {
+    "commands": ["kit check", "kit prove"],
+    "schemas": ["kit-plan.json"],
+    "assets": ["map-coverage.mjs"],
+    "references": [
+      "writing.md",
+      "principles/explain-the-number.md",
+      "principles/attack-the-premise.md",
+      "principles/build-the-lever.md"
+    ]
+  },
   "recall": {
     "commands": ["transcripts"],
     "schemas": [],

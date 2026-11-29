@@ -40,6 +40,8 @@ Pick the single skill (or at most two in sequence) that matches the request, the
 | Tune `.no-mistakes.yaml` review noise, fix rounds or ignore patterns | `/no-mistakes-tuning` |
 | Break an approved design into small, verifiable PR units | `/plan` |
 | Compare 2-3 throwaway design approaches with real measurements | `/prototype` |
+| Find and rank measured bottlenecks and research ways to improve them | `/optimize-audit` |
+| Iteratively improve a frozen metric and review the resulting patch | `/hill-climb` |
 | Explain how code works, why it exists, or both | `/how`, `/why`, `/teach` |
 | Catch up from past Claude Code or Codex transcripts | `/recall` |
 
