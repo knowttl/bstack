@@ -22,6 +22,11 @@ Checks catch defined mistakes, not every unsound future design decision.
 
 Start at the top rung and move down only when every higher level cannot express the constraint. Never let an enforceable constraint drop past Automated tests into prose (`Encode`).
 
+Prefer static enforcement for guarantees that architecture, types, schemas, lint or dependency checks can establish before execution.
+Validate external input at the runtime boundary and use assertions where the guarantee depends on runtime state.
+When a Detect-rung rule or test suite becomes brittle or costs more to maintain than the risk warrants, revisit Eliminate.
+A narrower boundary or type can remove the invalid state and the need for more checks.
+
 ## Principles L1-L8
 
 - **L1** Beyond the default slop baseline, start from a mistake with two cited occurrences, drawn from commits, reverts, review comments, agent instruction files, workaround comments, bypassed dependency wrappers or the user's correction, including session-cited corrections through `/recall`'s `transcripts` command, not a style wish.
@@ -44,6 +49,7 @@ A native duplication linter supplies review candidates, not proof that similar c
 |---|---|
 | Reason | The mistake with its two cited occurrences, or the approved requirement, with a concrete example |
 | Scope | The packages, modules or public boundaries the rule governs |
+| Boundary owner, where applicable | The one module that owns the boundary contract, which guarantees it enforces statically or at runtime, and where it enforces them |
 | Source | The existing authoritative document or executable configuration and its exact locator |
 | Enforcement | The rung, the concrete check, the expected outcome and the file, type or function its diagnostic names to use instead |
 | Exception policy | The reason, narrow scope and removal condition for an exception, or why none is allowed |

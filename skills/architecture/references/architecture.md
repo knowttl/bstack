@@ -14,6 +14,7 @@ Length alone does not establish that problem.
 ## Contents
 
 - [Principles to consider](#principles-to-consider)
+- [Domain-triggered structural lenses](#domain-triggered-structural-lenses)
 - [What the audit inspects](#what-the-audit-inspects)
 - [Signals that are not violations](#signals-that-are-not-violations)
 - [Boundary rules](#boundary-rules)
@@ -43,6 +44,25 @@ Assume the next contributor is an agent that sees only the files it opened, copi
 Prefer the boundary where a change that looks right from one file is right for the whole repository.
 These adaptations follow the pinned design and module guidance attributed in the package NOTICE.
 
+When a proposal adds a custom protocol, scheduler, synchronisation mechanism, cache or optimisation, check prior work, standard algorithms and known bounds.
+Distinguish an implementation weakness from unavoidable complexity, coordination or memory costs.
+For queues and workers, check whether the required fairness, throughput and latency can coexist under the stated workload.
+Start with full recomputation and add incremental state or caching only if measured cost justifies it.
+If you maintain state incrementally, verify that its observable result matches full recomputation for the same updates.
+
+## Domain-triggered structural lenses
+
+Use a lens only when the relevant domain is present and the cited risk makes the check worthwhile.
+
+| Domain and trigger | What to inspect |
+|---|---|
+| Protocol or lifecycle with order-dependent behaviour | Use a transition system with explicit states and allowed steps. |
+| Pure transform or merge with repeated work or coordination | State the relevant equations. Check whether idempotence, associativity, commutativity, monotonicity, a lattice join or invertibility can remove the extra work or coordination. |
+| Parser or evaluator with ambiguous semantics | State the input-output contract and the observable errors. |
+| Reconciler, analyser or solver that iterates to a fixed point | Name the ordering and show a termination bound or a convergence guarantee, such as widening. |
+| Autofixer, optimiser or rule engine with repeated rewrites | Check that rewriting terminates and whether different rule orders reach the same normal form. |
+| Compiler or code generator with multiple lowering stages | State which behaviour each stage preserves in the contexts that consume its output. Verify that equivalence at each stage boundary. |
+
 ## What the audit inspects
 
 - Unrelated business responsibilities, or startup, UI, domain rules and persistence combined without clear internal boundaries.
@@ -51,10 +71,14 @@ These adaptations follow the pinned design and module guidance attributed in the
   Inspect entry points, build targets, process and worker spawns, runtime markers and context-specific roots to establish where code executes and which work belongs there.
   Cite performance or crash fixes that moved work between contexts and review comments about work running in the wrong context.
 - The same workaround, such as a guard, cast, retry or defensive copy, repeated at unrelated call sites to cope with one module's contract.
-  Cite the sites and name the module they work around: that is evidence the boundary is broken.
+  Cite the sites and name the module they work around.
 - A rising count of type escape hatches, such as `any`, unchecked casts, type-ignore comments and `unsafe` blocks, at the callers of one module.
   Count them with the language's own markers at the baseline and now, cite the sites, and treat the rise as evidence the module's types do not describe how it is used.
+  For repeated workarounds or rising escape hatches, check whether the current contract can represent the required behaviour.
+  A contract that already admits the behaviour may need an implementation fix.
+  A contract that rules it out needs a boundary change.
 - Shared mutable state, multiple writers of canonical data, and state held in scattered booleans, phases or lifecycle checks that must stay in sync.
+  Flag stored or carried state that can be derived or whose differences produce identical future observable behaviour.
 - More than one supported way to do one task, where callers copy whichever way they find first and every way keeps gaining callers.
 - Direct dependency calls outside an existing sanctioned wrapper.
   Inspect dependency manifests, wrapper modules and existing restricted-API configuration to establish the intended interface, then trace callers and clustered casts, suppressions or repeated guards around that dependency.
@@ -67,6 +91,7 @@ These adaptations follow the pinned design and module guidance attributed in the
 - Frequently changed files and pairs that repeatedly change together.
 - Central registries, broad utilities, shared type collections and wiring files that unrelated work repeatedly edits.
 - Tests requiring unrelated modules or asserting implementation details rather than a public contract.
+  Ask which storage, data structure or algorithm swaps would preserve the contract and which callers or tests would still break.
 - Two representative planned changes, their write paths and the shared contracts they would modify.
 
 Collect dependency edges through the native analysis that the boundary checks reference's language research selects.
@@ -105,6 +130,11 @@ Keep these declarations authoritative for validation selection, with unresolved 
 Review two representative changes for validation scope as well as write scope: a local implementation change should build, lint and test its affected module and dependents; a protocol change must include every dependent's tests.
 Hand the declarations to `/verification` for a changed-area selector and proof, without starting that skill or adding a second dependency map.
 Define allowed dependency direction and the scope of forbidden imports and cycles.
+Where shared state or duplicate values create drift, ask what minimum state must cross each boundary or survive each execution point.
+Where equivalent paths, identifiers, URLs, configs or keys cause inconsistent behaviour, normalise once at entry and use one canonical form internally.
+If the contract cannot define a canonical form, record why.
+For each proposed boundary, state which guarantees types, schemas or import rules enforce before execution and which need a runtime parser or startup validation.
+When verification cost grows out of proportion to the risk, propose simplifying the design or narrowing shared state before adding checks.
 Callers use the public interface and do not depend on private storage or representation.
 Private implementation may span files without exposing additional public entry points.
 Keep startup focused on assembly and put behaviour with its domain owner.

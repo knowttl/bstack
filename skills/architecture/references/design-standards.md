@@ -22,6 +22,9 @@ Their practical rules are in the architecture reference's principles table; this
 | KISS | Human review flags needless complexity against approved requirements | The unnecessary abstraction, layer or option and a simpler alternative that preserves required behaviour |
 | Keep dependencies purposeful | Human design review against the vision and the design | The requirement, the responsibility and the simpler alternative |
 | Explicit state model | Proposed as a top-rung change that makes the invalid state unrepresentable, only with its cited trigger and never as a universal rule | The two cited branches that must stay in sync, the state they read from scattered booleans, phases or lifecycle checks, the invalid combination they allow, and the state model that would remove it |
+| Canonical boundary forms | Propose one normalisation step at entry | Equivalent inputs that produce different results, plus the proposed form or the contract reason none exists |
+| Static and runtime contract ownership | Assign each boundary one owner and record which guarantees it enforces before execution or at runtime | A guarantee that callers bypass or several layers duplicate, and the source of the input or runtime state |
+| Proof-cost simplification | Review a simpler design or smaller shared state before adding check machinery | A brittle or costly check and the simpler change that preserves the approved guarantee |
 
 An explicit state model is a proposable change on the top rung, where the type makes the mistake unrepresentable instead of a check detecting it.
 Its trigger is two cited branches that must stay in sync, such as two places that test the same flags or phases to decide what a record may do next.

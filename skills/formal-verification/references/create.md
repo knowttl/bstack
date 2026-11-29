@@ -10,6 +10,7 @@ A reader must be able to trust the result and act on it without learning the ver
 - [Interview the repo](#interview-the-repo)
 - [State the property](#state-the-property)
 - [Write the suite plan](#write-the-suite-plan)
+- [Refine the model from counterexamples (CEGAR)](#refine-the-model-from-counterexamples-cegar)
 - [What scaffold generates](#what-scaffold-generates)
 - [Prove it can fail](#prove-it-can-fail)
 - [Propose the wiring](#propose-the-wiring)
@@ -50,9 +51,17 @@ A claim that cites nothing is not evidence: drop it or say what could not be rea
 ## State the property
 
 State the property in one plain sentence and the harm in one plain sentence, in this repo's nouns.
-Examples: "However two workers interleave, an order is charged at most once." and "A customer is charged twice for one order."
-A property of the form "something bad never happens" is checkable; a property of the form "it works" is not.
 Write one property per create run.
+Every property must make a checkable claim about traces or runs, never a vague claim such as "it works".
+
+- **Safety invariant.** A bad outcome never occurs on any trace.
+  For example, an order is charged at most once under any worker interleaving.
+- **Termination or progress.** A retry loop or reconciler eventually finishes, or a queue or lock eventually serves an eligible caller.
+  State what decreases, what retry bound the code enforces or what fairness the scheduler guarantees.
+  For a server or daemon that may run indefinitely, state which work may remain pending and which work must still progress.
+- **Relational property (hyperproperty).** Compare two runs with a stated relationship between their inputs.
+  Check determinism for equal inputs, idempotence for one application versus two, or equivalence between implementations.
+  For tenant isolation, vary only another tenant's state or a secret and check that the outputs and errors visible to the observer stay equal.
 
 ## Write the suite plan
 
@@ -77,7 +86,25 @@ If two code lines are separated by an interruption point, such as a read and a l
 The model's own comments name the code line each action stands for, and the table repeats them in a form `formal check` can render and compare.
 Model only the steps the property depends on, and use names from this repo.
 
+Collapse states that have the same observable behaviour for the property, and record any abstraction or symmetry assumption.
+Explain in the model comments how concrete code state maps to model state (the refinement mapping), alongside the action-to-line transition table.
+Identify concrete steps that leave the model state unchanged (stuttering).
+Use the weakest assumptions that support the guarantee and cite what makes each assumption true.
+For a violation, show the smallest counterexample you can reproduce and identify the weakest supported precondition or design change that restores the guarantee.
+If the model keeps growing to account for the code, report to `/architecture` how a simpler design, such as one writer or an explicit state machine, could lower proof cost.
+
 Direct the tool's working files to the evidence directory, never into the suite, and write the check command so a violation prints its counterexample without leaving files beside the model.
+
+## Refine the model from counterexamples (CEGAR)
+
+Counterexample-guided abstraction refinement (CEGAR) starts with the smallest abstraction that can express the property.
+Replay a reported counterexample against the real code one step at a time.
+If the code can reproduce the violation, report the concrete bug.
+If a step is impossible, cite why the counterexample is spurious.
+Add only the missing constraint that rules out that step to the scratch plan.
+Run `formal scaffold --update`, use reviewed `apply` to update the rendered files, then rerun the check.
+Never edit the rendered files in place.
+Repeat until the check passes, the replay exposes a real violation or the available evidence cannot resolve the trace.
 
 ## What scaffold generates
 

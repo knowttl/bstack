@@ -28,6 +28,8 @@ Once the stack is chosen, rewrite the quickstart's commands to match the setup a
 Tie the language, framework and storage to a requirement from the vision or the technical interview, and name the meaningful alternative with its trade-off.
 Keep the target's language independent of this skill's Node helpers: the helpers run the plan, and the project uses whatever stack the owner selects.
 Prefer the platform's standard library and one well-supported tool over a framework stack that no requirement needs.
+Before proposing a custom mechanism, check prior work, standard libraries, established protocols and their known failure modes.
+When the vision or interview sets tight performance, latency, offline or resource limits, identify the minimum state, synchronisation, I/O, memory traffic or dispatch the workload requires and use that floor to assess the stack.
 An unresolved choice such as offline access blocks the dependent stack recommendation, so name the blocked choice instead of guessing.
 Research order for a missing capability: the stack's own configuration conventions first, then its official documentation, then established community guides.
 Without web access, mark language and outside recommendations "not researched" with the reason, and rely on the confirmed context and general principles alone.

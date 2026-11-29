@@ -7,6 +7,7 @@ Start from the project's requirements, approved design and observed risks; these
 
 - [Principles P1-P10](#principles-p1-p10)
 - [The four-question gate](#the-four-question-gate)
+- [Law-based and relational tests](#law-based-and-relational-tests)
 - [Expect and fixture tests](#expect-and-fixture-tests)
 - [Offline by default](#offline-by-default)
 - [Outside the codebase](#outside-the-codebase)
@@ -47,6 +48,19 @@ Any no means no new test.
 
 Name the acceptance source and the journey or public boundary a proposed test protects, and propose the fewest checks that would fail if that outcome broke.
 Do not propose tests that assert private implementation or copy expected values from current behaviour without an approved source.
+
+## Law-based and relational tests
+
+Use these tests when the domain has an agreed law or a relationship between runs and the four-question gate passes.
+Compare results at the public boundary.
+
+- **Algebraic and normalisation laws.** Check idempotence with `f(f(x)) == f(x)` or canonical form stability with `norm(norm(x)) == norm(x)`.
+  For merges and reducers, check any promised associativity, commutativity or identity.
+  For an encoder and parser, check the promised round trip, such as `parse(encode(value)) == value`.
+- **Differential and incremental equivalence.** Check `incremental(state, delta) == recompute(apply(state, delta))` for the observable result.
+  Compare an alternate representation with the baseline on the same public operations and check both against the agreed contract.
+- **Two-run properties.** For determinism, repeat the same inputs and compare observable outputs.
+  For noninterference or tenant isolation, vary only a secret or another tenant's state and check that outputs and error channels visible to the caller stay equal.
 
 ## Expect and fixture tests
 

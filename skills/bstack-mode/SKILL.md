@@ -17,6 +17,7 @@ Apply these rules whenever routing or running bstack work:
 3. **Prove checks before trusting them.** Every new lint, boundary, comment or formal check must fail on a real past mistake (or seeded violation when no past bug exists) with a clear fix diagnostic, then pass on clean code.
 4. **Verify real behaviour.** Drive the real product end to end, test against real local databases instead of mocking persistence, and preserve all security, authorization and compliance tests.
 5. **Match ceremony to stakes.** Preview exact diffs and get owner approval before writing high-stakes or shared-config files; use the lighter path for tiny, reversible edits.
+6. **Derive the design from observable contracts.** Reconstruct the problem from what callers can observe and derive the smallest structure that satisfies those contracts. Treat the current or proposed implementation as a hypothesis that evidence can disprove. Simplify the design when the cost of verification rises out of proportion to the risk.
 
 ## Route to the right skill
 
