@@ -300,6 +300,7 @@ node install/install.mjs --scope project --project <project-path> --host all
 | `--json` | Machine-readable result |
 
 Edited or unowned files are preserved and reported as conflicts with their actual difference.
+With `--link`, an unedited copy from an earlier copy install moves into a `.bstack-backup-*` folder beside it and the link replaces it; any other occupied folder blocks until you pass its displayed `--replace` decision.
 See the [installer contract](docs/command-contract.md#installer-copy-and-preview-c25a) for ownership, conflict decisions and recovery.
 
 </details>

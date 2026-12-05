@@ -1,4 +1,4 @@
-import { lstat, mkdir, mkdtemp, readFile, readlink, realpath, rename, rmdir, symlink, unlink, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, readdir, readlink, realpath, rename, rmdir, symlink, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { canonicalJSON, hashBytes } from '../runtime/scripts/lib/fingerprint.ts'
 import { isInside, resolvePath } from '../runtime/scripts/lib/paths.ts'
@@ -6,8 +6,8 @@ import { saveRecovery } from '../runtime/scripts/lib/protected-write.ts'
 import { CommandError } from '../runtime/scripts/lib/result.ts'
 import { runtimeIdentity, ownsRuntime, removeEmpty } from './lifecycle.mjs'
 
-function blocked(code, message) {
-  throw new CommandError('blocked', [{ code, message, fix: 'Preserve the source, link and journal. Restore the recorded paths before retrying.' }])
+function blocked(code, message, fix = 'Preserve the source, link and journal. Restore the recorded paths before retrying.') {
+  throw new CommandError('blocked', [{ code, message, fix }])
 }
 
 async function stat(path) {
@@ -28,19 +28,61 @@ async function verifyLink(path, saved) {
   if (canonicalJSON(await linkIdentity(path)) !== canonicalJSON(saved.link)) blocked('changed-link', 'Owned link identity or target changed.')
 }
 
+async function tree(directory, prefix = '') {
+  const entries = {}
+  for (const name of (await readdir(directory)).sort()) {
+    const path = join(directory, name)
+    const info = await lstat(path)
+    if (info.isDirectory()) Object.assign(entries, { [prefix + name + '/']: 'directory' }, await tree(path, prefix + name + '/'))
+    else entries[prefix + name] = info.isSymbolicLink() ? `link:${await readlink(path)}` : info.isFile() ? hashBytes(await readFile(path)) : 'special'
+  }
+  return entries
+}
+
+async function treeHash(directory) {
+  return hashBytes(Buffer.from(canonicalJSON(await tree(directory))))
+}
+
+async function planMigration(entry, legacy, selected) {
+  const occupied = await stat(entry.destination)
+  if (!occupied.isDirectory()) {
+    return { problem: { code: 'unowned-collision', path: entry.destination,
+      message: `Occupied destination is a ${occupied.isSymbolicLink() ? 'link' : 'file'} this installer does not own: ${entry.destination}`,
+      fix: `Move ${entry.destination} aside yourself, then retry. The installer never replaces a link or file it does not own.` } }
+  }
+  const entries = await tree(entry.destination)
+  const hash = hashBytes(Buffer.from(canonicalJSON(entries)))
+  if (legacy?.schemaVersion === 1 && legacy.destination === entry.destination &&
+      Object.entries(legacy.files).every(([path, recorded]) => entries[path] === recorded)) return { tree: hash }
+  const decision = `${entry.host}:${entry.destination}:${hash}`
+  if (selected.replace?.includes(decision)) return { tree: hash, decision }
+  return { problem: { code: 'unowned-collision', path: entry.destination,
+    message: legacy ? `Copy at ${entry.destination} no longer matches its ownership record ${entry.ownership}.` : `Occupied destination is not owned by this installer: ${entry.destination}`,
+    fix: `Review ${entry.destination}, then rerun with --replace '${decision.replaceAll("'", "'\\''")}' to move it into a .bstack-backup-* folder beside it and link this source.` } }
+}
+
+async function moveAside(entry, journal) {
+  if (await treeHash(entry.destination) !== journal.migration.tree) blocked('changed-destination', `Destination changed after the migration was planned: ${entry.destination}`, 'Review the destination and rerun the dry run for a current decision.')
+  if (!journal.migration.backup) {
+    journal.migration.backup = await mkdtemp(join(entry.parent, '.bstack-backup-'))
+    await saveRecovery(entry.journal, journal)
+  }
+  await rename(entry.destination, join(journal.migration.backup, basename(entry.destination)))
+}
+
 function runtimeReport(runtime) {
   return runtime === null ? {} : { runtime: { version: runtime, verified: true } }
 }
 
 export async function installLinks(context) {
-  const { root, source, files, hashes, version, runtime, destinations, selected, child, runtimeVersion, checkPackage, authored } = context
+  const { root, source, files, hashes, version, runtime, destinations, selected, child, runtimeVersion, checkPackage, authored, decisions } = context
   const data = { mode: 'link', sourceVersion: version, preview: Boolean(selected['dry-run']), destinations: [], changes: [], installations: [] }
   const sourceIdentity = selected.uninstall ? null : await runtimeIdentity(source)
   const verifySource = async () => {
     if (canonicalJSON(await runtimeIdentity(source)) !== canonicalJSON(sourceIdentity) ||
         canonicalJSON(Object.fromEntries((await authored(source)).map(file => [file.path, file.hash]))) !== canonicalJSON(hashes)) blocked('journal-source-changed', 'Source identity or authored bytes changed during link installation.')
   }
-  if (selected.replace?.length || selected['adopt-runtime']?.length) blocked('link-decision', 'Copy replacement and runtime adoption decisions do not apply to links.')
+  if (selected.uninstall && selected.replace?.length || selected['adopt-runtime']?.length) blocked('link-decision', 'Copy replacement and runtime adoption decisions do not apply to links.')
   if (!context.copyRemoval && context.pendingCleanup) blocked('pending-recovery', 'Complete pending copy cleanup before selecting link mode.')
   const parentUnchanged = async entry => {
     if (await resolvePath(root, `.${entry.host}/skills`) !== entry.parent) blocked('changed-destination', 'Link parent changed.')
@@ -48,13 +90,20 @@ export async function installLinks(context) {
       if (await resolvePath(entry.parent, basename(path)) !== path) blocked('changed-destination', 'Ownership or journal path changed.')
     }
   }
+  const collisions = []
+  const matched = []
   for (const entry of destinations) {
     if (isInside(source, entry.destination)) blocked('invalid-target', 'A link destination cannot be inside its source skill folder.')
     await parentUnchanged(entry)
     entry.previous = await record(entry.ownership)
     entry.recovery = await record(entry.journal)
+    const legacy = !selected.uninstall && entry.previous?.mode === 'copy' ? entry.previous : null
+    if (legacy) entry.previous = null
     const saved = entry.recovery?.record ?? entry.previous
-    if (saved && (saved.schemaVersion !== 1 || saved.mode !== 'link' || saved.destination !== entry.destination || saved.source !== source)) blocked('unowned-collision', 'Ownership does not identify this source and link destination.')
+    if (saved && (saved.schemaVersion !== 1 || saved.mode !== 'link' || saved.destination !== entry.destination || saved.source !== source)) {
+      blocked('unowned-collision', `Ownership record ${entry.ownership} does not identify this source and link destination ${entry.destination}.`,
+        `Uninstall ${entry.destination} with the installer of the recorded source, then retry.`)
+    }
     if (saved && !selected.uninstall && canonicalJSON(saved.sourceIdentity) !== canonicalJSON(sourceIdentity)) blocked('changed-link', 'Source directory identity changed.')
     if (entry.recovery && (entry.recovery.schemaVersion !== 1 || entry.recovery.ownership !== entry.ownership ||
         entry.recovery.uninstall !== Boolean(selected.uninstall))) blocked('pending-recovery', 'Resume the original link operation before changing lifecycle mode.')
@@ -64,15 +113,31 @@ export async function installLinks(context) {
     if (entry.recovery?.runtimeStage && await stat(entry.recovery.runtimeStage) && canonicalJSON(await runtimeIdentity(entry.recovery.runtimeStage)) !== canonicalJSON(entry.recovery.stageIdentity)) blocked('runtime-conflict', 'Runtime preparation stage was replaced.')
     if (entry.recovery && !selected.uninstall && (saved.sourceVersion !== version || canonicalJSON(saved.files) !== canonicalJSON(hashes) || (saved.runtime?.version ?? null) !== runtime)) blocked('journal-source-changed', 'Interrupted link installation requires its original source bytes and runtime.')
     const occupied = await stat(entry.destination)
-    if (occupied) {
-      if (!saved?.link) blocked('unowned-collision', 'Occupied destination is not the recorded owned link.')
+    const migration = entry.recovery?.migration
+    if (migration?.decision) matched.push(migration.decision)
+    if (occupied && migration && !occupied.isSymbolicLink()) {
+      if (await treeHash(entry.destination) !== migration.tree) blocked('changed-destination', `Destination changed after the migration was planned: ${entry.destination}`, 'Review the destination and restore it before retrying.')
+    } else if (occupied && (saved?.link || selected.uninstall)) {
+      if (!saved?.link) blocked('unowned-collision', `Occupied destination is not the recorded owned link: ${entry.destination}`)
       await verifyLink(entry.destination, saved)
       if (!selected.uninstall && await realpath(entry.destination) !== source) blocked('changed-link', 'Link no longer resolves to the source folder.')
+    } else if (occupied) {
+      const planned = await planMigration(entry, legacy, selected)
+      if (planned.problem) {
+        collisions.push(planned.problem)
+        entry.collision = true
+      } else entry.migration = planned
+      if (planned.decision) matched.push(planned.decision)
     } else if (entry.previous && !entry.recovery?.uninstall) blocked('changed-link', 'Recorded link disappeared.')
-    entry.action = selected.uninstall ? saved ? 'unlink' : 'no-op' : entry.recovery ? 'resume-link' : entry.previous ?
+    entry.action = entry.collision ? 'collision' : selected.uninstall ? saved ? 'unlink' : 'no-op' : entry.recovery ? 'resume-link' : entry.migration ? entry.migration.decision ? 'replace-directory' : 'migrate-copy' : entry.previous ?
       entry.previous.sourceVersion === version && canonicalJSON(entry.previous.files) === canonicalJSON(hashes) ? 'no-op' : 'linked-checkout-update' : 'link'
     data.destinations.push({ host: entry.host, destination: entry.destination, ownership: entry.ownership, journal: entry.journal, action: entry.action })
-    if (entry.action !== 'no-op') data.changes.push({ action: selected.uninstall ? 'unlink' : entry.action, path: entry.destination, target: source })
+    if (!['no-op', 'collision'].includes(entry.action)) data.changes.push({ action: selected.uninstall ? 'unlink' : entry.action, path: entry.destination, target: source,
+      ...(entry.migration ? { backup: join(entry.parent, '.bstack-backup-*', basename(entry.destination)) } : {}) })
+  }
+  for (const value of selected.uninstall ? [] : selected.replace ?? []) {
+    if (decisions) { if (matched.includes(value)) decisions.replace.push(value) }
+    else if (!matched.includes(value)) throw new CommandError('usage-error', [{ code: 'stale-replacement', message: 'Replacement does not match a current link destination collision.', fix: 'Rerun the dry run and use its exact --replace value.' }])
   }
   const ready = selected.uninstall || await runtimeVersion(source, runtime)
   if (!ready) {
@@ -84,10 +149,11 @@ export async function installLinks(context) {
       data.destinations.find(destination => destination.destination === entry.destination).action = entry.action
     }
   }
-  for (const entry of destinations.filter(entry => entry.action !== 'no-op')) {
+  for (const entry of destinations.filter(entry => !['no-op', 'collision'].includes(entry.action))) {
     data.changes.push({ action: selected.uninstall ? 'ownership-remove' : 'ownership', path: entry.ownership },
       { action: 'journal', path: entry.journal })
   }
+  if (collisions.length) throw new CommandError('blocked', collisions, data)
   if (selected['dry-run']) return data
   try {
     for (const entry of destinations) {
@@ -102,6 +168,7 @@ export async function installLinks(context) {
       await parentUnchanged(entry)
       await mkdir(entry.parent, { recursive: true })
       const journal = entry.recovery ?? { schemaVersion: 1, state: 'staging', ownership: entry.ownership, uninstall: Boolean(selected.uninstall),
+        ...(entry.migration ? { migration: { tree: entry.migration.tree, ...(entry.migration.decision ? { decision: entry.migration.decision } : {}) } } : {}),
         record: selected.uninstall ? entry.previous : { ...entry.previous, schemaVersion: 1, mode: 'link', destination: entry.destination, source, sourceIdentity, sourceVersion: version, files: hashes, runtime: runtime === null ? null : { version: runtime } } }
       entry.recovery = journal
       data.limitations = await saveRecovery(entry.journal, journal)
@@ -152,7 +219,8 @@ export async function installLinks(context) {
       if (problems.length) throw new CommandError('blocked', problems)
       await verifySource()
       await parentUnchanged(entry)
-      if (!await stat(entry.destination)) {
+      const current = await stat(entry.destination)
+      if (!current || journal.migration && !current.isSymbolicLink()) {
         if (!journal.linkStage) {
           journal.linkStage = await mkdtemp(join(entry.parent, '.bstack-stage-'))
           await rmdir(journal.linkStage)
@@ -161,6 +229,7 @@ export async function installLinks(context) {
           await saveRecovery(entry.journal, journal)
         }
         await verifyLink(journal.linkStage, journal.record)
+        if (current) await moveAside(entry, journal)
         await rename(journal.linkStage, entry.destination)
       }
       await verifyLink(entry.destination, journal.record)
@@ -178,6 +247,7 @@ export async function installLinks(context) {
       }
       await unlink(entry.journal)
       data.installations.push({ destination: entry.destination, mode: 'link', sourceVersion: version, target: source, ...runtimeReport(runtime),
+        ...(journal.migration?.backup ? { backup: journal.migration.backup } : {}),
         ...(journal.runtimeStage && await stat(journal.runtimeStage) ? { retainedStage: journal.runtimeStage } : {}) })
     }
     return data

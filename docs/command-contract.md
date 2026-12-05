@@ -1099,7 +1099,15 @@ See the [C26 checkpoint](../tests/eval/results/invocation-C26/summary.md) for cu
 
 `--link` installs a directory symlink on Linux/macOS or a directory junction on Windows to the source skill folder.
 The source remains a developer checkout, and reports use `mode: link` even at an exact tag.
-All selected destinations for each skill are checked before that skill's mutation, and occupied unowned destinations or copy-to-link conversions block.
+All selected destinations for each skill are checked before that skill's mutation.
+A destination folder whose copy-mode ownership record (any installer release, including the v0.3.0 records with or without a pinned runtime) still matches every recorded file hash is this installer's own copy, and `--link` plans `migrate-copy` for it without a decision.
+Any other occupied folder, including a copy edited after installation or a foreign folder left under an old record, blocks with `unowned-collision`, its path and a `--replace '<host>:<destination>:<tree-hash>'` decision bound to the folder's entire contents.
+Dry run reports every collision across the selected skills together with every planned change.
+An occupied link or file the installer does not own blocks with its path and is never replaced; move it aside to proceed.
+Migration prepares the owned link stage first, records the planned contents hash in the journal, moves the whole folder into a new `.bstack-backup-*` sibling and then renames the link into place.
+The backup, including unrecorded content and any old runtime, is retained and reported, and the link ownership record replaces the copy record.
+A crash before the move leaves the copy, and a crash after activation leaves the link; between the two renames the destination is briefly absent with the copy already in the backup, and rerunning the command completes the link from the journal.
+A destination whose contents changed after planning blocks instead of moving.
 External ownership records identify the absolute source and destination, source directory identity, source hashes and version, and link device, inode, creation time and literal target.
 Verification checks the directory entry without following it, then checks source resolution before an install or update.
 An identical target reached through a replacement link does not transfer ownership.
@@ -1121,7 +1129,7 @@ An install/update without `--link` against existing link ownership blocks with `
 `--uninstall` can identify link ownership without repeating `--link` and unlinks only that entry.
 It removes the external ownership and journal records and retains the entire target, including edited files, unrelated content and runtime.
 Removal does not validate the target manifest or authored package, while the installer still needs its own shared helpers to execute.
-Copy replacement and adoption decisions do not apply to links.
+Copy file replacement and runtime adoption decisions do not apply to links.
 
 The shared durable recovery writer records link operations before mutation.
 Prepared links have a recorded identity before rename, so a retry can recognise activation even when the journal save was interrupted.

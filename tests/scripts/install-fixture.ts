@@ -221,6 +221,10 @@ fs.rename = async (from, to) => {
     await rename(from, to)
     process.exit(86)
   }
+  if (boundary === 'migrate-aside' && String(from).replaceAll('\\\\', '/').endsWith('/skills/repo-audit') && String(to).replaceAll('\\\\', '/').includes('/.bstack-backup-')) {
+    await rename(from, to)
+    process.exit(86)
+  }
   if (boundary === 'link-activate' && String(to).replaceAll('\\\\', '/').endsWith('/skills/repo-audit') && (await fs.lstat(from)).isSymbolicLink()) {
     await rename(from, to)
     process.exit(86)
