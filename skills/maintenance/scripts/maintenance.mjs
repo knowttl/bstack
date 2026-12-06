@@ -8289,8 +8289,8 @@ async function capture(command, { cwd, timeoutMs, signal, env, outputLimitBytes,
     error = failure.message;
   });
   let finish;
-  const completion = new Promise((resolve11) => {
-    finish = resolve11;
+  const completion = new Promise((resolve12) => {
+    finish = resolve12;
   });
   child.on("close", (code2, exitSignal2) => finish([code2, exitSignal2]));
   const cleanupFailed = (message) => {
@@ -8303,15 +8303,15 @@ async function capture(command, { cwd, timeoutMs, signal, env, outputLimitBytes,
   const stop = () => {
     if (!child.pid) return;
     if (process.platform === "win32") {
-      cleanup = new Promise((resolve11) => {
+      cleanup = new Promise((resolve12) => {
         const killer = spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { shell: false, stdio: "ignore" });
         killer.on("error", (failure) => {
           cleanupFailed(failure.message);
-          resolve11();
+          resolve12();
         });
         killer.on("close", (code2) => {
           if (code2 !== 0) cleanupFailed("Process-tree cleanup failed.");
-          resolve11();
+          resolve12();
         });
       });
     } else {
@@ -10034,8 +10034,9 @@ import { readdir as readdir7, readFile as readFile13, stat as stat7 } from "node
 import { join as join14 } from "node:path";
 
 // runtime/scripts/commands/kit-check.ts
-import { readdir as readdir5, readFile as readFile9 } from "node:fs/promises";
-import { join as join12 } from "node:path";
+import { spawnSync as spawnSync4 } from "node:child_process";
+import { cp, readdir as readdir5, readFile as readFile9, rm, writeFile as writeFile4 } from "node:fs/promises";
+import { basename as basename3, join as join12, resolve as resolve9 } from "node:path";
 
 // runtime/scripts/lib/kit.ts
 import { readFileSync } from "node:fs";
@@ -10140,6 +10141,34 @@ var kit_plan_default = {
       }
     },
     coverageGate: { type: "boolean" },
+    selection: {
+      type: "object",
+      additionalProperties: false,
+      required: ["fullSuite", "fullSuiteMinutes", "fullSuiteRuns"],
+      properties: {
+        fullSuite: { type: "object", additionalProperties: false, required: ["command"], properties: { command: { type: "array", minItems: 1, items: { type: "string", minLength: 1 } }, cwd: { type: "string", minLength: 1 }, env: { type: "object", additionalProperties: { type: "string" } } } },
+        fullSuiteMinutes: { type: "number" },
+        fullSuiteRuns: { type: "array", minItems: 1, uniqueItems: true, items: { enum: ["post-merge", "nightly", "pre-release"] } },
+        sources: { type: "array", minItems: 1, items: { type: "string", minLength: 1 } },
+        core: { type: "array", minItems: 1, items: { type: "object", additionalProperties: false, required: ["command"], properties: { command: { type: "array", minItems: 1, items: { type: "string", minLength: 1 } }, cwd: { type: "string", minLength: 1 }, env: { type: "object", additionalProperties: { type: "string" } } } } },
+        map: {
+          type: "array",
+          minItems: 1,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["sources", "tests"],
+            properties: { sources: { type: "array", minItems: 1, items: { type: "string", minLength: 1 } }, tests: { type: "array", minItems: 1, items: { type: "object", additionalProperties: false, required: ["command"], properties: { command: { type: "array", minItems: 1, items: { type: "string", minLength: 1 } }, cwd: { type: "string", minLength: 1 }, env: { type: "object", additionalProperties: { type: "string" } } } } } }
+          }
+        },
+        seededFault: {
+          type: "object",
+          additionalProperties: false,
+          required: ["path", "find", "replace"],
+          properties: { path: { type: "string", minLength: 1 }, find: { type: "string", minLength: 1 }, replace: { type: "string" } }
+        }
+      }
+    },
     helpers: {
       type: "array",
       items: {
@@ -10209,6 +10238,7 @@ var kit_plan_default = {
 // runtime/scripts/lib/kit.ts
 var gatePath = posix3.join("scripts", "map-coverage.mjs");
 var reservedPaths = ["SKILL.md", "kit.json", "features/README.md"];
+var exemptMinutes = 5;
 var entryContract = [
   "Each feature file starts with an H1 title and one paragraph describing the user-visible behavior.",
   "A `Source paths:` line then lists the repo paths that implement the feature, as backticked paths or `**` globs; change-impact checks read it.",
@@ -10246,7 +10276,13 @@ function validateKitPlan(plan, { forUpdate = false } = {}) {
   const kit = kitDirectory(plan.app);
   const evidenceDirectory = posix3.normalize(evidence.directory);
   if (evidenceDirectory === kit || evidenceDirectory.startsWith(`${kit}/`)) invalid2("evidence-inside-kit", "Evidence must not live inside the committed kit directory.", "$/evidence/directory");
-  const commands = [["launch", launch], ["doctor", plan.doctor], ["cleanup", plan.cleanup], ...features.flatMap((feature) => feature.steps.map((step, index) => [`features/${feature.id}/steps/${index}`, step]))];
+  const commands = [
+    ["launch", launch],
+    ["doctor", plan.doctor],
+    ["cleanup", plan.cleanup],
+    ...features.flatMap((feature) => feature.steps.map((step, index) => [`features/${feature.id}/steps/${index}`, step])),
+    ...plan.selection ? [plan.selection.fullSuite, ...plan.selection.core ?? [], ...(plan.selection.map ?? []).flatMap((entry) => entry.tests)].map((spec) => ["selection", spec]) : []
+  ];
   for (const [path, command] of commands) if (command.cwd !== void 0) relativePath(command.cwd, `$/${path}/cwd`);
   const helperPaths = /* @__PURE__ */ new Set();
   for (const [index, helper] of helpers.entries()) {
@@ -10285,7 +10321,61 @@ function validateKitPlan(plan, { forUpdate = false } = {}) {
       }
     }
   }
+  if (plan.selection) validateSelection(plan.selection);
   return plan;
+}
+function validateSelection(selection) {
+  const { fullSuiteMinutes, sources, core, map: map2, seededFault: seededFault2 } = selection;
+  if (!(fullSuiteMinutes > 0)) invalid2("invalid-full-suite-minutes", "fullSuiteMinutes must be the measured full-suite time in minutes, above 0.", "$/selection/fullSuiteMinutes");
+  const parts = [sources, core, map2, seededFault2];
+  if (fullSuiteMinutes < exemptMinutes) {
+    if (parts.some(Boolean)) invalid2("selection-exempt", `A full suite under ${exemptMinutes} minutes runs in full on every change; remove sources, core, map and seededFault.`, "$/selection");
+    return;
+  }
+  if (!sources || !core || !map2 || !seededFault2) return invalid2("selection-incomplete", `A full suite of ${exemptMinutes} minutes or more needs sources, core, map and seededFault.`, "$/selection");
+  for (const path of [...sources, ...map2.flatMap((entry) => entry.sources), seededFault2.path]) {
+    relativePath(path, "$/selection");
+    pathGlob(path);
+  }
+  if (!covers(sources, seededFault2.path) || !map2.some((entry) => covers(entry.sources, seededFault2.path))) invalid2("seeded-fault-unmapped", `seededFault.path ${seededFault2.path} must be a source file a map entry covers.`, "$/selection/seededFault/path");
+}
+function covers(globs, path) {
+  const parts = path.split("/");
+  return parts.some((_2, index) => globs.some((glob) => matchesPath(pathGlob(glob), parts.slice(0, index + 1).join("/"))));
+}
+function selectTests(selection, changed) {
+  const full = (reason, unmapped2) => ({ mode: "full", reason, changed, unmapped: unmapped2, commands: [selection.fullSuite] });
+  if (!selection.map) return full("exempt", []);
+  const sources = changed.filter((path) => covers(selection.sources, path));
+  const unmapped = sources.filter((path) => !selection.map.some((entry) => covers(entry.sources, path)));
+  if (unmapped.length) return full("unmapped", unmapped);
+  const commands = [...selection.core, ...selection.map.filter((entry) => sources.some((path) => covers(entry.sources, path))).flatMap((entry) => entry.tests)];
+  return { mode: "selective", reason: "mapped", changed, unmapped, commands: [...new Map(commands.map((spec) => [JSON.stringify(spec), spec])).values()] };
+}
+function selectionLines(plan) {
+  const selection = plan.selection;
+  if (!selection) return [];
+  return [
+    "## Selective tests",
+    "",
+    ...commandLines("Full suite", selection.fullSuite),
+    `It takes about ${selection.fullSuiteMinutes} minutes and also runs ${selection.fullSuiteRuns.join(", ")}.`,
+    ...selection.map ? [
+      `For each change, run the verification skill's \`kit select --repo . --app ${plan.app} --base <ref>\`: it returns the core suite plus the tests mapped to the changed source files, or the full suite when any changed source file is unmapped.`,
+      "Prefer map entries whose tests follow the native dependency or import graph, such as the tests of one package.",
+      `\`kit check\` fails on any source file no map entry covers and seeds a fault in \`${selection.seededFault.path}\` that the selected tests must catch.`,
+      "",
+      "When a full run fails a test the selected run passed, file a map-gap task:",
+      "",
+      "```text",
+      "Map gap: <failing test> missed for <changed paths>",
+      "Selected run: <kit select output and its passing result>",
+      "Full run: <failing command and output>",
+      "Fix: map the changed paths to the failing test in kit.json, run kit scaffold --update, then kit check.",
+      "```"
+    ] : [`Under ${exemptMinutes} minutes, every change runs the full suite and the kit keeps no test map.`],
+    ""
+  ];
 }
 async function readKitPlan(root, app, options) {
   let plan;
@@ -10360,7 +10450,8 @@ function skillDocument(plan) {
     "## Helpers",
     "",
     ...helpers.length ? helpers.flatMap((helper) => [`- \`${helper.path}\`: ${helper.purpose} Run \`${helper.invocation}\`.`]) : ["None."],
-    ""
+    "",
+    ...selectionLines(plan)
   ].join("\n");
 }
 function featureDocument(plan, feature) {
@@ -10459,6 +10550,7 @@ function managedFiles(plan) {
 }
 
 // runtime/scripts/commands/kit-check.ts
+var testTimeoutMs = 18e5;
 var repair = "If the product changed, edit the kit plan and run kit scaffold --update; if the file was edited by hand, restore it the same way, then re-drive the feature with kit prove.";
 async function readIfPresent(root, path) {
   return readFile9(await resolveFilePath(root, path), "utf8").catch((error) => error.code === "ENOENT" ? null : Promise.reject(error));
@@ -10467,6 +10559,38 @@ function firstDifference(expected, actual) {
   const wanted = expected.split("\n");
   const found = actual.split("\n");
   return wanted.findIndex((line, index) => line !== found[index]) + 1 || wanted.length + 1;
+}
+function passes(root, commands) {
+  return commands.every((spec) => spawnSync4(spec.command[0], spec.command.slice(1), { cwd: resolve9(root, spec.cwd ?? "."), env: { ...process.env, ...spec.env }, stdio: "ignore", timeout: testTimeoutMs }).status === 0);
+}
+async function seededFault(root, selection, problems) {
+  const fault = selection.seededFault;
+  const original = await readIfPresent(root, fault.path);
+  const problem2 = (code2, message, fix) => {
+    problems.push({ code: code2, path: fault.path, message, fix });
+    return code2;
+  };
+  if (!original?.includes(fault.find)) return problem2("seeded-fault-invalid", `${fault.path} does not contain the seeded fault's find text.`, "Point seededFault at text that exists in a mapped source file and run kit scaffold --update.");
+  const { commands } = selectTests(selection, [fault.path]);
+  const directory = await createScratch({ root });
+  const copy = join12(directory, "repo");
+  try {
+    await cp(root, copy, { recursive: true, verbatimSymlinks: true, filter: (source) => basename3(source) !== ".git" });
+    if (!passes(copy, commands)) return problem2("seeded-fault-control-failed", `The tests selected for ${fault.path} fail on the unchanged repo, so the seeded fault proves nothing.`, "Make the core suite and mapped tests pass on a clean copy, then rerun kit check.");
+    await writeFile4(join12(copy, fault.path), original.replace(fault.find, fault.replace));
+    if (passes(copy, commands)) return problem2("seeded-fault-missed", `The tests selected for ${fault.path} still pass with ${JSON.stringify(fault.find)} replaced by ${JSON.stringify(fault.replace)}.`, "Map the file to tests that exercise it, preferring the native dependency graph, and run kit scaffold --update.");
+    return "caught";
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+async function checkSelection(root, selection, files, problems) {
+  if (!selection.map) return { mode: "exempt" };
+  const sources = files.filter((path) => covers(selection.sources, path));
+  for (const path of sources.filter((path2) => !selection.map.some((entry) => covers(entry.sources, path2)))) {
+    problems.push({ code: "map-gap", path, message: `${path} is a source file no map entry covers, so every change to it runs the full suite.`, fix: "Map it to the tests that exercise it in the kit plan, run kit scaffold --update, then kit check." });
+  }
+  return { mode: "selective", sources: sources.length, seededFault: await seededFault(root, selection, problems) };
 }
 async function run7(options) {
   if (!options.app) throw new CommandError("usage-error", [{ code: "missing-option", message: "--app is required.", fix: "Supply --app <name>." }]);
@@ -10506,8 +10630,9 @@ async function run7(options) {
       }
     }
   }
+  const selection = plan.selection && await checkSelection(target.root, plan.selection, files, problems);
   if (problems.length) throw new CommandError("failed", problems);
-  return { inputs: { target, app: plan.app }, data: { app: plan.app, features: plan.features.map((feature) => feature.id), files: managed.length } };
+  return { inputs: { target, app: plan.app }, data: { app: plan.app, features: plan.features.map((feature) => feature.id), files: managed.length, ...selection && { selection } } };
 }
 
 // runtime/scripts/commands/formal-check.ts
@@ -10516,7 +10641,7 @@ import { join as join13 } from "node:path";
 
 // runtime/scripts/lib/citations.ts
 import { readFile as readFile10 } from "node:fs/promises";
-import { spawnSync as spawnSync4 } from "node:child_process";
+import { spawnSync as spawnSync5 } from "node:child_process";
 async function fileCitationProblems(root, citation) {
   const [, path, number] = citation.location.match(/^(.*):([1-9][0-9]*)$/u);
   const problems = [];
@@ -10539,8 +10664,8 @@ async function fileCitationProblems(root, citation) {
     if (hashBytes(bytes) !== value) problem2("stale-citation", "Cited exact file bytes have changed.");
   } else {
     const env = { ...process.env, GIT_DIR: void 0, GIT_WORK_TREE: void 0, GIT_COMMON_DIR: void 0, GIT_INDEX_FILE: void 0 };
-    const recorded = spawnSync4("git", ["-C", root, "rev-parse", `${value}:${path}`], { encoding: "utf8", env });
-    const current = spawnSync4("git", ["-C", root, "hash-object", "--stdin"], { input: bytes, encoding: "utf8", env });
+    const recorded = spawnSync5("git", ["-C", root, "rev-parse", `${value}:${path}`], { encoding: "utf8", env });
+    const current = spawnSync5("git", ["-C", root, "hash-object", "--stdin"], { input: bytes, encoding: "utf8", env });
     if (recorded.error || current.error || recorded.status !== 0 || current.status !== 0) problem2("citation-revision-unavailable", "Cited revision or file object is unavailable.");
     else if (recorded.stdout.trim() !== current.stdout.trim()) problem2("stale-citation", "Current file bytes differ from the cited revision.");
   }
@@ -11178,8 +11303,8 @@ async function run9(options) {
 }
 
 // runtime/scripts/commands/probe.ts
-import { readFile as readFile14, writeFile as writeFile4, stat as stat8 } from "node:fs/promises";
-import { basename as basename3, join as join15, resolve as resolve9 } from "node:path";
+import { readFile as readFile14, writeFile as writeFile5, stat as stat8 } from "node:fs/promises";
+import { basename as basename4, join as join15, resolve as resolve10 } from "node:path";
 var schemas = {
   "probe-spec": new URL("../schemas/probe-spec.json", import.meta.url),
   "probe-record": new URL("../schemas/probe-record.json", import.meta.url),
@@ -11229,7 +11354,7 @@ async function run10(options, commandName) {
   }
   let spec;
   let validatedSpecHash;
-  const specPath = resolve9(options.spec);
+  const specPath = resolve10(options.spec);
   try {
     const bytes = await readFile14(specPath);
     spec = inspectJSON(bytes.toString("utf8")).value;
@@ -11264,7 +11389,7 @@ async function run10(options, commandName) {
     throw new CommandError("failed", [problem("stale-probe-spec", "Probe descriptor changed before capture.")]);
   }
   const directory = await createScratch(target);
-  const runId = basename3(directory);
+  const runId = basename4(directory);
   const startedAt = (/* @__PURE__ */ new Date()).toISOString();
   const approval = spec.sideEffects ? { runId, callDigest, approvedByUser: true } : null;
   let execution = null;
@@ -11307,7 +11432,7 @@ async function run10(options, commandName) {
   };
   validateData(await schema("probe-record"), record);
   const path = join15(directory, "probe.json");
-  await writeFile4(path, JSON.stringify(record, null, 2) + "\n", { flag: "wx" });
+  await writeFile5(path, JSON.stringify(record, null, 2) + "\n", { flag: "wx" });
   return { status: status === "unverified" ? "blocked" : status, problems: reason ? [problem("probe-not-verified", reason)] : [], data: { ...record, path } };
 }
 async function compare(target, options) {
@@ -11361,12 +11486,12 @@ async function compare(target, options) {
 
 // runtime/scripts/commands/apply.ts
 import { readFile as readFile16 } from "node:fs/promises";
-import { dirname as dirname6, relative as relative8, resolve as resolve10 } from "node:path";
-import { spawnSync as spawnSync5 } from "node:child_process";
+import { dirname as dirname6, relative as relative8, resolve as resolve11 } from "node:path";
+import { spawnSync as spawnSync6 } from "node:child_process";
 
 // runtime/scripts/lib/protected-write.ts
 import { readFile as readFile15, open, mkdir as mkdir2, rename, unlink, stat as stat9 } from "node:fs/promises";
-import { basename as basename4, dirname as dirname5, join as join16 } from "node:path";
+import { basename as basename5, dirname as dirname5, join as join16 } from "node:path";
 import { randomUUID as randomUUID2 } from "node:crypto";
 async function fileBytes(path) {
   try {
@@ -11505,8 +11630,8 @@ async function applyWrites(target, plan, staged, directory, previous, affectedCh
         if (state.edits[index].state === "applied") recorded.completed = true;
         if (!recorded.temporary) continue;
         const path = await resolveFilePath(target.root, recorded.path, recorded.resolvedPath);
-        if (dirname5(recorded.temporary) !== dirname5(path) || !/^\.bstack-[0-9a-f-]{36}\.tmp$/.test(basename4(recorded.temporary))) throw new Error("Recovery temporary path differs from its write directory.");
-        await resolveFilePath(dirname5(path), basename4(recorded.temporary), recorded.temporary);
+        if (dirname5(recorded.temporary) !== dirname5(path) || !/^\.bstack-[0-9a-f-]{36}\.tmp$/.test(basename5(recorded.temporary))) throw new Error("Recovery temporary path differs from its write directory.");
+        await resolveFilePath(dirname5(path), basename5(recorded.temporary), recorded.temporary);
         const bytes = await fileBytes(recorded.temporary);
         const proposed = Buffer.from(staged[index].proposedContent ?? "");
         if (bytes !== null && (bytes.length > proposed.length || !bytes.equals(proposed.subarray(0, bytes.length)))) {
@@ -11602,7 +11727,7 @@ async function prepareChangeSet(options, target) {
   if (!options.plan) throw new CommandError("usage-error", [{ code: "missing-plan", message: "--plan is required.", fix: "Supply a reviewed change set." }]);
   const plan = await input(options.plan);
   validateData(JSON.parse(await readFile16(new URL("../schemas/change-set.schema.json", import.meta.url), "utf8")), plan);
-  const findings = await input(resolve10(dirname6(resolve10(options.plan)), plan.findings));
+  const findings = await input(resolve11(dirname6(resolve11(options.plan)), plan.findings));
   const { directory, journal } = options["dry-run"] ? { directory: null, journal: null } : await loadJournal(target, plan.planDigest);
   const deletionScope = plan.reviewedScope.filter((entry) => journal?.edits.some((edit) => edit.originalHash !== null && edit.proposedHash === null && edit.resolvedPath === entry.resolvedPath));
   await validateFindings(findings, target, deletionScope);
@@ -11614,7 +11739,7 @@ async function prepareChangeSet(options, target) {
     if (plan.target.revision !== null) reject5("target-mismatch", "A workspace has no Git revision.");
   } else {
     const env = { ...process.env, GIT_DIR: void 0, GIT_WORK_TREE: void 0, GIT_COMMON_DIR: void 0, GIT_INDEX_FILE: void 0 };
-    const head = spawnSync5("git", ["-C", target.root, "rev-parse", "--verify", "HEAD"], { encoding: "utf8", env });
+    const head = spawnSync6("git", ["-C", target.root, "rev-parse", "--verify", "HEAD"], { encoding: "utf8", env });
     if (head.error || head.status !== 0 && plan.target.revision !== null || head.status === 0 && head.stdout.trim() !== plan.target.revision) reject5("changed-revision", "The reviewed Git revision is no longer current.");
   }
   const selected = findings.findings.filter((finding) => finding.status === "selected").map((finding) => finding.id);
@@ -11687,7 +11812,7 @@ async function prepareChangeSet(options, target) {
     let linkedPath;
     try {
       const pathPart = decodeURIComponent(href.split("#")[0].split("?")[0]);
-      linkedPath = await resolvePath(target.root, relative8(target.root, resolve10(target.root, dirname6(sourcePath), pathPart)));
+      linkedPath = await resolvePath(target.root, relative8(target.root, resolve11(target.root, dirname6(sourcePath), pathPart)));
     } catch {
       reject5("invalid-rule-link", "The replacement must resolve to the selected local destination.", sourcePath);
     }

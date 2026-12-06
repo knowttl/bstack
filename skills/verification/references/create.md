@@ -8,6 +8,7 @@ The kit is written for the next agent, which reads it cold, mid-task, without ha
 - [Interview the repo](#interview-the-repo)
 - [Record high-damage operations](#record-high-damage-operations)
 - [Write the kit plan](#write-the-kit-plan)
+- [Scoped test selection](#scoped-test-selection)
 - [Feature files](#feature-files)
 - [Helpers](#helpers)
 - [What scaffold generates](#what-scaffold-generates)
@@ -64,6 +65,7 @@ In any command, `{port}` is replaced by a free port, `{runDir}` by a disposable 
 | `cleanup` | An optional command and notes. Cleanup removes what the run started, never the evidence |
 | `helpers` | Scripts the kit ships, with the invocation shown |
 | `coverageGate` | Optional `true` renders the feature-map coverage gate into the kit's scripts; omit it when the repo does not use no-mistakes |
+| `selection` | Optional scoped test kit: the `fullSuite` command, its measured `fullSuiteMinutes` and the `fullSuiteRuns` (`post-merge`, `nightly`, `pre-release`) that still run it in full. At 5 minutes or more it also holds the source `sources` globs, a small always-run `core` suite, a `map` from source globs to tests and a `seededFault` in a mapped file; see [Scoped test selection](#scoped-test-selection) |
 | `features` | One entry per user-facing feature |
 
 A snapshot seed is optional.
@@ -72,6 +74,15 @@ Copy a pruned subset into `{runDir}`, never a symlink or the live data.
 Evidence standards to state: exercise the real user path, not internal setters or test-only endpoints; capture the action and the resulting state, not only the final screen; verify side effects such as files written, rows inserted or messages sent; use mocks only where a production boundary already isolates the external system.
 When the safe path is a dry run or test mode, observe what it actually skips instead of trusting its name.
 Never kill by process name; stop what the run started.
+
+## Scoped test selection
+
+A full suite under 5 minutes runs on every change, so declare only `fullSuite`, `fullSuiteMinutes` and `fullSuiteRuns`, and keep no test map.
+At 5 minutes or more, map every source file to the tests that exercise it, preferring commands that follow the native dependency or import graph, such as one package's tests, over hand-picked lists.
+Put the checks that must never be skipped, such as safety paths, in `core`.
+`kit select` returns the core suite plus the mapped tests for a change, or the full suite when any changed source file is unmapped.
+`kit check` fails on each unmapped source file and proves the map by replacing `seededFault.find` with `seededFault.replace` in a scratch copy, where the selected tests must pass before the fault and fail after it.
+The rendered kit skill holds the map-gap task template to file when a full run catches a failure the selected run missed.
 
 ## Feature files
 

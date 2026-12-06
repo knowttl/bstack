@@ -18,7 +18,7 @@ Run the passes in this order; a later pass is meaningless on a kit the earlier o
 
 | Pass | What it establishes | How |
 |---|---|---|
-| Index hygiene | The kit files are exactly what `kit.json` renders, every feature has one file, no file lists a feature the plan lacks, the `AGENTS.md` pointer exists and every declared source path still matches a file | `kit check --app <app>`; one problem per finding |
+| Index hygiene | The kit files are exactly what `kit.json` renders, every feature has one file, no file lists a feature the plan lacks, the `AGENTS.md` pointer exists and every declared source path still matches a file; with a selection, every source file is mapped and the selected tests catch the seeded fault | `kit check --app <app>`; one problem per finding |
 | Source reading | Each feature file still describes what the code does | One read-only reader per feature where the host supports subagents, otherwise one feature at a time in the main thread |
 | Live pass | Every feature still works as its file says | `kit prove --app <app> --feature <id>` for each feature in `kit.json`, one at a time |
 

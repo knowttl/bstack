@@ -4,3 +4,7 @@ A source path matches a file that equals it, lies under it or matches its `*`, `
 A passing check returns `data.app`, `data.features` and the number of files compared.
 An unreadable kit blocks with `kit-unavailable`.
 It compares the kit with its own plan and the repo; source reading and live proof establish whether a feature file is true.
+A plan `selection` whose `fullSuiteMinutes` is 5 or more also gets two map self-checks, and passing data carries `data.selection` with the mode, the number of source files and the seeded-fault outcome.
+Each repo file under the selection's `sources` that no `map` entry covers fails with `map-gap`.
+The core suite and the tests mapped to `seededFault.path` run without a shell in a scratch copy of the repo without `.git`: they must pass on the unchanged copy (`seeded-fault-control-failed`) and fail once the first `find` text in that file is replaced (`seeded-fault-missed`); a file without the `find` text fails with `seeded-fault-invalid`.
+A selection under 5 minutes is exempt, keeps no map and reports `data.selection.mode` `exempt`.

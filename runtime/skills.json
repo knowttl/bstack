@@ -7,7 +7,7 @@
   },
   "verification": {
     "commands": [
-      "kit scaffold", "kit prove", "kit check", "comment-check generate", "apply", "state show", "findings validate", "rule-proof",
+      "kit scaffold", "kit prove", "kit check", "kit select", "comment-check generate", "apply", "state show", "findings validate", "rule-proof",
       "baseline check", "run-checks", "probe record", "probe compare"
     ],
     "schemas": [

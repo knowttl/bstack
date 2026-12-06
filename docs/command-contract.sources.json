@@ -44,6 +44,7 @@
   "runtime/scripts/commands/baseline.contract.md",
   "runtime/scripts/commands/kit-scaffold.contract.md",
   "runtime/scripts/commands/kit-check.contract.md",
+  "runtime/scripts/commands/kit-select.contract.md",
   "runtime/scripts/commands/kit-prove.contract.md",
   "runtime/scripts/commands/comment-check.contract.md",
   "runtime/assets/map-coverage.contract.md",
