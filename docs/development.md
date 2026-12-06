@@ -237,6 +237,7 @@ Run `node scripts/gate-test.ts` for the delivery gate, or `npm run check` follow
 For a manual union, repeat task IDs in one invocation, for example `npm test -- --task T2.4 --task architecture`.
 The runner sorts and deduplicates suite files before execution and rejects unknown tasks, missing suites and malformed arguments.
 It passes suite paths relative to its checkout so Node's test-path globbing cannot interpret brackets in the checkout's parent path.
+It runs suite files on at most a third of Node's available parallelism at once, so a run leaves most cores free; set `BSTACK_TEST_CONCURRENCY` to a positive integer to override that cap.
 
 [`tests/affected.json`](../tests/affected.json) is the source-to-suite and protocol-dependency map.
 Command entries name task IDs and reverse dependents, including file imports and callers that exchange serialized protocols without imports.

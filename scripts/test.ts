@@ -3,6 +3,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
 import { createWriteStream, existsSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { finished } from 'node:stream/promises'
 import type { CaptureBinding } from './lib/test-evidence.ts'
 
@@ -53,6 +54,8 @@ try {
     files = files.filter(path => selected.includes(path))
   }
   if (!files.length) throw new Error('No test suites selected')
+  const concurrency = process.env.BSTACK_TEST_CONCURRENCY ?? String(Math.max(1, Math.floor(availableParallelism() / 3)))
+  if (!/^[1-9]\d*$/.test(concurrency)) throw new Error('BSTACK_TEST_CONCURRENCY must be a positive integer')
   console.log(`Selected ${files.length} suite(s): ${files.map(path => relative(root, path)).join(', ')}`)
   let binding!: CaptureBinding
   let evidence!: typeof import('./lib/test-evidence.ts')
@@ -73,7 +76,7 @@ try {
       capture = null
     }
   }
-  const runnerArgs = ['--test', '--test-reporter=tap', ...(capture ? ['--test-reporter-destination=stdout',
+  const runnerArgs = ['--test', `--test-concurrency=${concurrency}`, '--test-reporter=tap', ...(capture ? ['--test-reporter-destination=stdout',
     `--test-reporter=${join(root, 'scripts', 'test-reporter.ts')}`, `--test-reporter-destination=${capture}.events`] : []), ...files.map(path => relative(root, path))]
   const child = spawn(process.execPath, runnerArgs, { cwd: root, stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit' })
   const transcript = capture ? createWriteStream(`${capture}.tap`) : null
