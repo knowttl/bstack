@@ -343,6 +343,25 @@ for (const [section, expected] of [
   })
 }
 
+const proofStep = '### Step 1: Prove the rule\n\nWrite the rule, then run `rule-proof` on a seeded mistake.\n\nDone when: The rule has a passing proof.\n'
+const documentStep = '### Step 2: Document the rule\n\nEdit the constraint documentation.\n\nDone when: The documentation points to the rule.\n'
+for (const [name, section, expected] of [
+  ['documentation without a proof', documentStep, 1],
+  ['documentation before its proof', documentStep + '\n' + proofStep, 1],
+  ['proof in another section', proofStep + '\n## Other checklist\n\n' + documentStep, 1],
+  ['proof after documentation in one step', '### Step 1: Prove\n\nEdit the constraint documentation, then run `rule-proof`.\n\nDone when: done.\n', 1],
+  ['proof before documentation', proofStep + '\n' + documentStep, 0],
+  ['proof before documentation in one step', '### Step 1: Prove\n\nRun `rule-proof`, then edit the constraint documentation.\n\nDone when: done.\n', 0]
+] satisfies [unknown, unknown, unknown][]) {
+  test(`constraint order: ${name}`, async t => {
+    const directory = await sandbox(t)
+    await writeFile(join(directory, 'SKILL.md'), (await readFile(join(fixtures, 'valid', 'SKILL.md'), 'utf8')).replace('## Next step', '## Constraint checklist\n\n' + section + '\n## Next step'))
+    const result = run('--skill', directory)
+    assert.equal(result.status, expected, result.stdout)
+    if (expected) assert.match(result.stdout, /constraint-order:/)
+  })
+}
+
 for (const [file, text, expected] of [
   ['references/guide.md', '- ESLint\n- Ruff\n', 1],
   ['package.json', '{"dependencies":{"eslint-config-project":"1.0.0"}}\n', 1],

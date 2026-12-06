@@ -54,8 +54,9 @@ Done when: Each selected testing and safety edit names its authoritative destina
 ### Step 6: Propose constraints
 
 Propose the slop baseline and comment ban ([constraints.md](references/constraints.md), [slop-baseline.md](references/slop-baseline.md)) using native tools first. Generate the comment checker with `node scripts/verification.mjs comment-check generate --repo <target> --language <python|go|typescript> [--strict] --json`, triage existing comments (`Delete`, `Reshape`, `Encode`, `Keep-exempt`), prove every enabled rule with `rule-proof`, and baseline unresolved debt with `baseline check`.
+Write each rule or test first, prove with `rule-proof` that it fails on a seeded or real past mistake, keep its passing `proof.json` as the rule-proof artifact, and edit the constraint documentation last.
 
-Done when: Every enabled rule has a passing proof or is reported unproven, existing comments have a triage class, unresolved violations are in a visible baseline, and no whole rule or directory is disabled to obtain green.
+Done when: Every enabled rule has a passing proof or is reported unproven, constraint documentation is proposed only for rules with a passing rule-proof artifact, existing comments have a triage class, unresolved violations are in a visible baseline, and no whole rule or directory is disabled to obtain green.
 
 ### Step 7: Audit the existing suite
 
@@ -171,8 +172,9 @@ Done when: Each check has a passing proof whose seeded violation faithfully repr
 ### Step C4: Review and apply
 
 Present each selected change with its problem, consequence, fix, scope, verification, and exact `apply --dry-run` diff, then apply after approval. Replace enforced prose rules with pointers to their checks; report product-code refactors instead of editing product code.
+Order each change set as rule or test, then its passing `rule-proof` artifact from Step C3, then constraint documentation last; a prose rule without that artifact is reported unproven, not applied.
 
-Done when: Only the approved change set has been applied, or the user has declined each change.
+Done when: Only the approved change set has been applied with every constraint documentation edit after a passing rule-proof artifact, or the user has declined each change.
 
 ### Step C5: Report
 

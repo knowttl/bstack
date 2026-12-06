@@ -25,15 +25,16 @@ Start from the project's requirements, approved design and observed risks; these
 - **P3** Add a test only if it passes the four-question gate; otherwise verify by driving and add nothing.
 - **P4** Test through the interface a user or caller touches, at the lowest level that still sees the behaviour; never private internals.
 - **P5** Assert the exact result the user sees; a test that would still pass if the code under test returned nothing is rewritten or deleted.
-- **P6** No TDD by default; a bug fix starts with a reproduction as close to the user as possible, kept as a test only if it passes the gate.
+- **P6** A bug fix reproduces the failure first, as close to the user as possible, with a failing test where practical; a new feature may add its tests alongside or after the code, under the four-question gate.
 - **P7** The default test command is offline, deterministic and fast; live network is blocked by configuration in every repo where the runner supports it.
 - **P8** Anything outside the codebase is proven by a small live probe before and after the change; mocks only at true boundaries, sanitized, testing the failures the product handles differently.
 - **P9** One paved path: one runner, one fixture builder, one command that runs everything; new tests extend it.
 - **P10** Every repeated correction follows the [Correct checklist](../SKILL.md#correct-checklist); wasteful tests are flagged with evidence and removed only when the owner selects them.
 
 Where principles seem to conflict, the axis is public versus private: a unit test through a public interface that sees the behaviour is valid, a test of private internals is not, and mocked coverage alone never establishes a live journey.
-No test-first workflow is imposed.
-A bug fix starts with a reproduction close to the user as evidence, and keeping it as a test is a separate decision under the gate.
+Test order follows one split.
+A bug fix starts with a reproduction close to the user and, where practical, a test that fails before the fix and passes after it.
+A new feature may write its tests alongside or after the code; every kept test, in either case, still passes the gate.
 Mocks keep the default suite fast; truth about vendors comes from live probes, never from the mock.
 
 ## The four-question gate
@@ -119,7 +120,7 @@ When copying it into another repo, preserve its bytes and add a provenance line 
 
 <!-- BEGIN canonical test-quality rules -->
 **Test quality.** Write and review every test against these rules.
-Tests are never required first; a change is verified end to end against the behaviour the user expects.
+A bug fix reproduces the failure first with a failing test where practical; a new feature may add tests alongside or after the code, and every change is verified end to end against the behaviour the user expects.
 
 1. Trust upstream invariants: do not test states that types, schemas or database constraints already rule out.
    Test invalid input only at the boundary that validates it.
