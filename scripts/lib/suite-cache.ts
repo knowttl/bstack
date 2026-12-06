@@ -23,8 +23,9 @@ export async function suiteKeys(root: string, suites: readonly string[]) {
   const keys = new Map<string, string>()
   for (const suite of suites) {
     const owners = Object.keys(affected.registry).filter(id => affected.registry[id].includes(suite))
-    const files = owners.some(id => affected.always.includes(id)) ? all :
-      [...new Set(owners.flatMap(id => byTask.get(id) ?? []))].sort((a, b) => a.path < b.path ? -1 : 1)
+    const reads = owners.filter(id => affected.always.includes(id)).flatMap(id => affected.reads[id]).map(pattern => new RegExp(pattern))
+    const files = [...new Set([...owners.flatMap(id => byTask.get(id) ?? []), ...all.filter(file => reads.some(pattern => pattern.test(file.path)))])]
+      .sort((a, b) => a.path < b.path ? -1 : 1)
     keys.set(suite, hash(JSON.stringify({ node: process.version, suite, shared, files })))
   }
   return keys

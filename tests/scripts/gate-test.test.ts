@@ -293,6 +293,16 @@ test('a dependency map naming an unmapped dependent forces full validation', asy
   assert.match(result.stdout, /incomplete dependency map: measure/)
 })
 
+test('an always task without declared reads forces full validation', async t => {
+  const repo = await fixture(t)
+  const map = JSON.parse(await readFile(join(repo, 'tests/affected.json'), 'utf8'))
+  delete map.reads['T3.1']
+  await put(repo, 'tests/affected.json', JSON.stringify(map))
+  const result = gate(repo)
+  assert.deepEqual(records(result), full)
+  assert.match(result.stdout, /undeclared always inputs: T3.1/)
+})
+
 test('a command file missing from the dependency map forces full validation', async t => {
   const repo = await fixture(t)
   await put(repo, 'runtime/scripts/commands/unlisted.ts', 'console.log(1)\n')
@@ -372,4 +382,14 @@ test('a cached always-run suite reruns when a skill it reads changes', async t =
   const changed = runner(repo, '--task', 'T3.1')
   assert.equal(changed.status, 1, changed.stdout + changed.stderr)
   assert.match(changed.stdout, /not ok .*skeleton policy/)
+})
+
+test('a cached always-run suite stays cached when an unrelated command changes', async t => {
+  const repo = await fixture(t, { realRunner: true })
+  assert.equal(runner(repo, '--task', 'T3.1', '--task', 'history').status, 0)
+  await put(repo, 'runtime/scripts/commands/history.ts', 'console.log(3)\n')
+  const result = runner(repo, '--task', 'T3.1', '--task', 'history')
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.match(result.stdout, /Cached 2 passing suite\(s\) with unchanged inputs: tests\/scripts\/package-check.test.ts, tests\/scripts\/skill-skeleton.test.ts\n/)
+  assert.match(result.stdout, /Selected 1 suite\(s\): tests\/scripts\/history.test.ts\n/)
 })

@@ -4,7 +4,7 @@ import { commands } from '../../runtime/scripts/commands.ts'
 import type { SkillBundle } from './bundle.ts'
 
 type AffectedMap = {
-  always: string[]; full: string[]; commands: Record<string, { tasks: string[]; dependents: string[] }>;
+  always: string[]; reads: Record<string, string[]>; full: string[]; commands: Record<string, { tasks: string[]; dependents: string[] }>;
   skills: Record<string, string[]>; schemas: Record<string, string[]>; paths: { pattern: string; tasks: string[] }[]
 }
 export type GeneratedArtifact = { skill: string; modules?: string[]; source?: string }
@@ -24,6 +24,7 @@ export async function loadAffected(root: string) {
   const declaredTasks = [...map.always, ...Object.values(map.commands).flatMap(entry => entry.tasks),
     ...Object.values(map.skills).flat(), ...map.paths.flatMap((entry) => entry.tasks)]
   declaredTasks.forEach(requireTask)
+  for (const id of map.always) if (!Array.isArray(map.reads?.[id])) throw new Error(`undeclared always inputs: ${id}`)
   for (const names of Object.values(map.schemas)) {
     for (const name of names) if (!map.commands[name]) throw new Error(`incomplete schema map: ${name}`)
   }
@@ -90,5 +91,5 @@ export async function loadAffected(root: string) {
     return selection
   }
 
-  return { always: map.always, registry, generated, select }
+  return { always: map.always, reads: map.reads, registry, generated, select }
 }
