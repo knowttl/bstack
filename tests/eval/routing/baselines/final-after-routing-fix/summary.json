@@ -1,0 +1,1765 @@
+{
+  "schemaVersion": 1,
+  "runId": "final-after-routing-fix",
+  "stage": "final",
+  "evalSetVersion": "1.0.0",
+  "evalSetHash": "3da8d25612dc2baf8db434d26a6a813d53bcf6b778af4510e824cced8919cb99",
+  "commit": "b93b6206fb414fedf6481e1b40a594ca72289c6b",
+  "dirty": true,
+  "bstackModeHash": "5b1cf57cbf016fcd6db7105a0bcfe0257989399a0aa5dfdfd650c4b40468afe0",
+  "descriptionsHash": "d760302d677fcef0a28aedddbb711528026c1ee7f8bffe1b75d4ab26a713d1ef",
+  "recordedAt": "2026-12-06T22:29:39.550Z",
+  "setups": {
+    "sonnet-full-held-out": {
+      "provider": "claude",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "catalogMode": "with-descriptions",
+      "toolVersion": "2.1.337 (Claude Code)",
+      "split": "held-out",
+      "repeat": 3,
+      "itemCount": 102,
+      "summary": {
+        "totalPredictions": 306,
+        "totalCorrect": 306,
+        "accuracy": 1,
+        "runAccuracies": [
+          1,
+          1,
+          1
+        ],
+        "minAccuracy": 1,
+        "maxAccuracy": 1,
+        "meanAccuracy": 1,
+        "stddevAccuracy": 0
+      },
+      "byTier": {
+        "hard": {
+          "totalPredictions": 93,
+          "totalCorrect": 93,
+          "accuracy": 1,
+          "runAccuracies": [
+            1,
+            1,
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        },
+        "standard": {
+          "totalPredictions": 213,
+          "totalCorrect": 213,
+          "accuracy": 1,
+          "runAccuracies": [
+            1,
+            1,
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        }
+      },
+      "perSkill": {
+        "agents-md": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "architecture": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "formal-verification": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "foundation": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "glossary": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "hill-climb": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "how": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "maintenance": {
+          "total": 15,
+          "correct": 15,
+          "accuracy": 1
+        },
+        "no-mistakes-tuning": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "none": {
+          "total": 69,
+          "correct": 69,
+          "accuracy": 1
+        },
+        "optimize-audit": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "plan": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "prototype": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "readme": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "recall": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "repo-audit": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "teach": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "verification": {
+          "total": 18,
+          "correct": 18,
+          "accuracy": 1
+        },
+        "vision": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "why": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        }
+      },
+      "confusionMatrix": {
+        "formal-verification": {
+          "formal-verification": 12
+        },
+        "foundation": {
+          "foundation": 12
+        },
+        "glossary": {
+          "glossary": 12
+        },
+        "hill-climb": {
+          "hill-climb": 12
+        },
+        "how": {
+          "how": 12
+        },
+        "maintenance": {
+          "maintenance": 15
+        },
+        "no-mistakes-tuning": {
+          "no-mistakes-tuning": 12
+        },
+        "optimize-audit": {
+          "optimize-audit": 12
+        },
+        "plan": {
+          "plan": 12
+        },
+        "prototype": {
+          "prototype": 12
+        },
+        "repo-audit": {
+          "repo-audit": 12
+        },
+        "teach": {
+          "teach": 12
+        },
+        "verification": {
+          "verification": 18
+        },
+        "vision": {
+          "vision": 12
+        },
+        "why": {
+          "why": 12
+        },
+        "none": {
+          "none": 69
+        },
+        "recall": {
+          "recall": 12
+        },
+        "agents-md": {
+          "agents-md": 12
+        },
+        "readme": {
+          "readme": 12
+        },
+        "architecture": {
+          "architecture": 12
+        }
+      },
+      "misroutes": []
+    },
+    "sonnet-router-only-held-out": {
+      "provider": "claude",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "catalogMode": "router-only",
+      "toolVersion": "2.1.337 (Claude Code)",
+      "split": "held-out",
+      "repeat": 3,
+      "itemCount": 102,
+      "summary": {
+        "totalPredictions": 306,
+        "totalCorrect": 306,
+        "accuracy": 1,
+        "runAccuracies": [
+          1,
+          1,
+          1
+        ],
+        "minAccuracy": 1,
+        "maxAccuracy": 1,
+        "meanAccuracy": 1,
+        "stddevAccuracy": 0
+      },
+      "byTier": {
+        "hard": {
+          "totalPredictions": 93,
+          "totalCorrect": 93,
+          "accuracy": 1,
+          "runAccuracies": [
+            1,
+            1,
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        },
+        "standard": {
+          "totalPredictions": 213,
+          "totalCorrect": 213,
+          "accuracy": 1,
+          "runAccuracies": [
+            1,
+            1,
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        }
+      },
+      "perSkill": {
+        "agents-md": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "architecture": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "formal-verification": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "foundation": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "glossary": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "hill-climb": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "how": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "maintenance": {
+          "total": 15,
+          "correct": 15,
+          "accuracy": 1
+        },
+        "no-mistakes-tuning": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "none": {
+          "total": 69,
+          "correct": 69,
+          "accuracy": 1
+        },
+        "optimize-audit": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "plan": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "prototype": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "readme": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "recall": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "repo-audit": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "teach": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "verification": {
+          "total": 18,
+          "correct": 18,
+          "accuracy": 1
+        },
+        "vision": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "why": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        }
+      },
+      "confusionMatrix": {
+        "formal-verification": {
+          "formal-verification": 12
+        },
+        "foundation": {
+          "foundation": 12
+        },
+        "glossary": {
+          "glossary": 12
+        },
+        "hill-climb": {
+          "hill-climb": 12
+        },
+        "how": {
+          "how": 12
+        },
+        "maintenance": {
+          "maintenance": 15
+        },
+        "no-mistakes-tuning": {
+          "no-mistakes-tuning": 12
+        },
+        "optimize-audit": {
+          "optimize-audit": 12
+        },
+        "plan": {
+          "plan": 12
+        },
+        "prototype": {
+          "prototype": 12
+        },
+        "repo-audit": {
+          "repo-audit": 12
+        },
+        "teach": {
+          "teach": 12
+        },
+        "verification": {
+          "verification": 18
+        },
+        "vision": {
+          "vision": 12
+        },
+        "why": {
+          "why": 12
+        },
+        "none": {
+          "none": 69
+        },
+        "recall": {
+          "recall": 12
+        },
+        "agents-md": {
+          "agents-md": 12
+        },
+        "readme": {
+          "readme": 12
+        },
+        "architecture": {
+          "architecture": 12
+        }
+      },
+      "misroutes": []
+    },
+    "haiku-full-held-out": {
+      "provider": "claude",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "catalogMode": "with-descriptions",
+      "toolVersion": "2.1.337 (Claude Code)",
+      "split": "held-out",
+      "repeat": 3,
+      "itemCount": 102,
+      "summary": {
+        "totalPredictions": 306,
+        "totalCorrect": 306,
+        "accuracy": 1,
+        "runAccuracies": [
+          1,
+          1,
+          1
+        ],
+        "minAccuracy": 1,
+        "maxAccuracy": 1,
+        "meanAccuracy": 1,
+        "stddevAccuracy": 0
+      },
+      "byTier": {
+        "hard": {
+          "totalPredictions": 93,
+          "totalCorrect": 93,
+          "accuracy": 1,
+          "runAccuracies": [
+            1,
+            1,
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        },
+        "standard": {
+          "totalPredictions": 213,
+          "totalCorrect": 213,
+          "accuracy": 1,
+          "runAccuracies": [
+            1,
+            1,
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        }
+      },
+      "perSkill": {
+        "agents-md": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "architecture": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "formal-verification": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "foundation": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "glossary": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "hill-climb": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "how": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "maintenance": {
+          "total": 15,
+          "correct": 15,
+          "accuracy": 1
+        },
+        "no-mistakes-tuning": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "none": {
+          "total": 69,
+          "correct": 69,
+          "accuracy": 1
+        },
+        "optimize-audit": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "plan": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "prototype": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "readme": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "recall": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "repo-audit": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "teach": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "verification": {
+          "total": 18,
+          "correct": 18,
+          "accuracy": 1
+        },
+        "vision": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "why": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        }
+      },
+      "confusionMatrix": {
+        "formal-verification": {
+          "formal-verification": 12
+        },
+        "foundation": {
+          "foundation": 12
+        },
+        "glossary": {
+          "glossary": 12
+        },
+        "hill-climb": {
+          "hill-climb": 12
+        },
+        "how": {
+          "how": 12
+        },
+        "maintenance": {
+          "maintenance": 15
+        },
+        "no-mistakes-tuning": {
+          "no-mistakes-tuning": 12
+        },
+        "optimize-audit": {
+          "optimize-audit": 12
+        },
+        "plan": {
+          "plan": 12
+        },
+        "prototype": {
+          "prototype": 12
+        },
+        "repo-audit": {
+          "repo-audit": 12
+        },
+        "teach": {
+          "teach": 12
+        },
+        "verification": {
+          "verification": 18
+        },
+        "vision": {
+          "vision": 12
+        },
+        "why": {
+          "why": 12
+        },
+        "none": {
+          "none": 69
+        },
+        "recall": {
+          "recall": 12
+        },
+        "agents-md": {
+          "agents-md": 12
+        },
+        "readme": {
+          "readme": 12
+        },
+        "architecture": {
+          "architecture": 12
+        }
+      },
+      "misroutes": []
+    },
+    "haiku-router-only-held-out": {
+      "provider": "claude",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "catalogMode": "router-only",
+      "toolVersion": "2.1.337 (Claude Code)",
+      "split": "held-out",
+      "repeat": 3,
+      "itemCount": 102,
+      "summary": {
+        "totalPredictions": 306,
+        "totalCorrect": 304,
+        "accuracy": 0.9934640522875817,
+        "runAccuracies": [
+          0.9901960784313726,
+          1,
+          0.9901960784313726
+        ],
+        "minAccuracy": 0.9901960784313726,
+        "maxAccuracy": 1,
+        "meanAccuracy": 0.9934640522875817,
+        "stddevAccuracy": 0.0046216129489316665
+      },
+      "byTier": {
+        "hard": {
+          "totalPredictions": 93,
+          "totalCorrect": 92,
+          "accuracy": 0.989247311827957,
+          "runAccuracies": [
+            1,
+            1,
+            0.967741935483871
+          ],
+          "minAccuracy": 0.967741935483871,
+          "maxAccuracy": 1,
+          "meanAccuracy": 0.989247311827957,
+          "stddevAccuracy": 0.015206597444871975
+        },
+        "standard": {
+          "totalPredictions": 213,
+          "totalCorrect": 212,
+          "accuracy": 0.9953051643192489,
+          "runAccuracies": [
+            0.9859154929577465,
+            1,
+            1
+          ],
+          "minAccuracy": 0.9859154929577465,
+          "maxAccuracy": 1,
+          "meanAccuracy": 0.9953051643192489,
+          "stddevAccuracy": 0.006639500292831424
+        }
+      },
+      "perSkill": {
+        "agents-md": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "architecture": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "formal-verification": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "foundation": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "glossary": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "hill-climb": {
+          "total": 12,
+          "correct": 11,
+          "accuracy": 0.9166666666666666
+        },
+        "how": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "maintenance": {
+          "total": 15,
+          "correct": 15,
+          "accuracy": 1
+        },
+        "no-mistakes-tuning": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "none": {
+          "total": 69,
+          "correct": 69,
+          "accuracy": 1
+        },
+        "optimize-audit": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "plan": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "prototype": {
+          "total": 12,
+          "correct": 11,
+          "accuracy": 0.9166666666666666
+        },
+        "readme": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "recall": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "repo-audit": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "teach": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "verification": {
+          "total": 18,
+          "correct": 18,
+          "accuracy": 1
+        },
+        "vision": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "why": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        }
+      },
+      "confusionMatrix": {
+        "formal-verification": {
+          "formal-verification": 12
+        },
+        "foundation": {
+          "foundation": 12
+        },
+        "glossary": {
+          "glossary": 12
+        },
+        "hill-climb": {
+          "hill-climb": 11,
+          "optimize-audit": 1
+        },
+        "how": {
+          "how": 12
+        },
+        "maintenance": {
+          "maintenance": 15
+        },
+        "no-mistakes-tuning": {
+          "no-mistakes-tuning": 12
+        },
+        "optimize-audit": {
+          "optimize-audit": 12
+        },
+        "plan": {
+          "plan": 12
+        },
+        "prototype": {
+          "prototype": 11,
+          "none": 1
+        },
+        "repo-audit": {
+          "repo-audit": 12
+        },
+        "teach": {
+          "teach": 12
+        },
+        "verification": {
+          "verification": 18
+        },
+        "vision": {
+          "vision": 12
+        },
+        "why": {
+          "why": 12
+        },
+        "none": {
+          "none": 69
+        },
+        "recall": {
+          "recall": 12
+        },
+        "agents-md": {
+          "agents-md": 12
+        },
+        "readme": {
+          "readme": 12
+        },
+        "architecture": {
+          "architecture": 12
+        }
+      },
+      "misroutes": [
+        {
+          "run": 1,
+          "id": "rt-045",
+          "tier": "standard",
+          "request": "Iteratively cut our full build duration by testing candidate changes against the frozen build-time metric and verification suite.",
+          "expected": "hill-climb",
+          "predicted": "optimize-audit",
+          "expectedReason": "Iterative metric optimization with correctness preservation is hill-climb.",
+          "predictedReason": "The user wants to find and rank build-time bottlenecks read-only before changing anything, and the closest standalone match is /optimize-audit; /hill-climb is for iterating against a frozen metric in scratch clones, which the request also mentions, but the audit must come first to identify what is slow."
+        },
+        {
+          "run": 3,
+          "id": "hd-030",
+          "tier": "hard",
+          "request": "We have a design spike open on whether to stream exports over HTTP or batch them through object storage. Try both approaches as throwaway experiments without modifying the repo and report real numbers.",
+          "expected": "prototype",
+          "predicted": "none",
+          "expectedReason": "Settling a design spike with throwaway measured scratch experiments belongs to prototype, not plan or hill-climb.",
+          "predictedReason": "The request is a throwaway experiment comparing two export approaches with real measurements, which no standalone bstack skill covers (/prototype compares 2-3 throwaway design approaches in scratch with real measurements, but it is a closer fit only if the user explicitly wants that skill's workflow); routing here leaves the work to the calling agent under bstack principles, with no repo edits."
+        }
+      ]
+    },
+    "sonnet-full-train": {
+      "provider": "claude",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "catalogMode": "with-descriptions",
+      "toolVersion": "2.1.337 (Claude Code)",
+      "split": "train",
+      "repeat": 1,
+      "itemCount": 205,
+      "summary": {
+        "totalPredictions": 205,
+        "totalCorrect": 205,
+        "accuracy": 1,
+        "runAccuracies": [
+          1
+        ],
+        "minAccuracy": 1,
+        "maxAccuracy": 1,
+        "meanAccuracy": 1,
+        "stddevAccuracy": 0
+      },
+      "byTier": {
+        "hard": {
+          "totalPredictions": 68,
+          "totalCorrect": 68,
+          "accuracy": 1,
+          "runAccuracies": [
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        },
+        "standard": {
+          "totalPredictions": 137,
+          "totalCorrect": 137,
+          "accuracy": 1,
+          "runAccuracies": [
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        }
+      },
+      "perSkill": {
+        "agents-md": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "architecture": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "formal-verification": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "foundation": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "glossary": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "hill-climb": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "how": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "maintenance": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "no-mistakes-tuning": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "none": {
+          "total": 41,
+          "correct": 41,
+          "accuracy": 1
+        },
+        "optimize-audit": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "plan": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "prototype": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "readme": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "recall": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "repo-audit": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "teach": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "verification": {
+          "total": 10,
+          "correct": 10,
+          "accuracy": 1
+        },
+        "vision": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "why": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        }
+      },
+      "confusionMatrix": {
+        "agents-md": {
+          "agents-md": 8
+        },
+        "architecture": {
+          "architecture": 9
+        },
+        "formal-verification": {
+          "formal-verification": 8
+        },
+        "foundation": {
+          "foundation": 8
+        },
+        "glossary": {
+          "glossary": 8
+        },
+        "hill-climb": {
+          "hill-climb": 9
+        },
+        "how": {
+          "how": 9
+        },
+        "maintenance": {
+          "maintenance": 9
+        },
+        "no-mistakes-tuning": {
+          "no-mistakes-tuning": 9
+        },
+        "optimize-audit": {
+          "optimize-audit": 9
+        },
+        "plan": {
+          "plan": 9
+        },
+        "prototype": {
+          "prototype": 9
+        },
+        "readme": {
+          "readme": 8
+        },
+        "recall": {
+          "recall": 8
+        },
+        "repo-audit": {
+          "repo-audit": 9
+        },
+        "teach": {
+          "teach": 9
+        },
+        "verification": {
+          "verification": 10
+        },
+        "vision": {
+          "vision": 8
+        },
+        "why": {
+          "why": 8
+        },
+        "none": {
+          "none": 41
+        }
+      },
+      "misroutes": []
+    },
+    "sonnet-router-only-train": {
+      "provider": "claude",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "catalogMode": "router-only",
+      "toolVersion": "2.1.337 (Claude Code)",
+      "split": "train",
+      "repeat": 1,
+      "itemCount": 205,
+      "summary": {
+        "totalPredictions": 205,
+        "totalCorrect": 205,
+        "accuracy": 1,
+        "runAccuracies": [
+          1
+        ],
+        "minAccuracy": 1,
+        "maxAccuracy": 1,
+        "meanAccuracy": 1,
+        "stddevAccuracy": 0
+      },
+      "byTier": {
+        "hard": {
+          "totalPredictions": 68,
+          "totalCorrect": 68,
+          "accuracy": 1,
+          "runAccuracies": [
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        },
+        "standard": {
+          "totalPredictions": 137,
+          "totalCorrect": 137,
+          "accuracy": 1,
+          "runAccuracies": [
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        }
+      },
+      "perSkill": {
+        "agents-md": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "architecture": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "formal-verification": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "foundation": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "glossary": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "hill-climb": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "how": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "maintenance": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "no-mistakes-tuning": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "none": {
+          "total": 41,
+          "correct": 41,
+          "accuracy": 1
+        },
+        "optimize-audit": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "plan": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "prototype": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "readme": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "recall": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "repo-audit": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "teach": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "verification": {
+          "total": 10,
+          "correct": 10,
+          "accuracy": 1
+        },
+        "vision": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "why": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        }
+      },
+      "confusionMatrix": {
+        "agents-md": {
+          "agents-md": 8
+        },
+        "architecture": {
+          "architecture": 9
+        },
+        "formal-verification": {
+          "formal-verification": 8
+        },
+        "foundation": {
+          "foundation": 8
+        },
+        "glossary": {
+          "glossary": 8
+        },
+        "hill-climb": {
+          "hill-climb": 9
+        },
+        "how": {
+          "how": 9
+        },
+        "maintenance": {
+          "maintenance": 9
+        },
+        "no-mistakes-tuning": {
+          "no-mistakes-tuning": 9
+        },
+        "optimize-audit": {
+          "optimize-audit": 9
+        },
+        "plan": {
+          "plan": 9
+        },
+        "prototype": {
+          "prototype": 9
+        },
+        "readme": {
+          "readme": 8
+        },
+        "recall": {
+          "recall": 8
+        },
+        "repo-audit": {
+          "repo-audit": 9
+        },
+        "teach": {
+          "teach": 9
+        },
+        "verification": {
+          "verification": 10
+        },
+        "vision": {
+          "vision": 8
+        },
+        "why": {
+          "why": 8
+        },
+        "none": {
+          "none": 41
+        }
+      },
+      "misroutes": []
+    },
+    "haiku-full-train": {
+      "provider": "claude",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "catalogMode": "with-descriptions",
+      "toolVersion": "2.1.337 (Claude Code)",
+      "split": "train",
+      "repeat": 1,
+      "itemCount": 205,
+      "summary": {
+        "totalPredictions": 205,
+        "totalCorrect": 205,
+        "accuracy": 1,
+        "runAccuracies": [
+          1
+        ],
+        "minAccuracy": 1,
+        "maxAccuracy": 1,
+        "meanAccuracy": 1,
+        "stddevAccuracy": 0
+      },
+      "byTier": {
+        "hard": {
+          "totalPredictions": 68,
+          "totalCorrect": 68,
+          "accuracy": 1,
+          "runAccuracies": [
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        },
+        "standard": {
+          "totalPredictions": 137,
+          "totalCorrect": 137,
+          "accuracy": 1,
+          "runAccuracies": [
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        }
+      },
+      "perSkill": {
+        "agents-md": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "architecture": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "formal-verification": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "foundation": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "glossary": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "hill-climb": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "how": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "maintenance": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "no-mistakes-tuning": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "none": {
+          "total": 41,
+          "correct": 41,
+          "accuracy": 1
+        },
+        "optimize-audit": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "plan": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "prototype": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "readme": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "recall": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "repo-audit": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "teach": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "verification": {
+          "total": 10,
+          "correct": 10,
+          "accuracy": 1
+        },
+        "vision": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "why": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        }
+      },
+      "confusionMatrix": {
+        "agents-md": {
+          "agents-md": 8
+        },
+        "architecture": {
+          "architecture": 9
+        },
+        "formal-verification": {
+          "formal-verification": 8
+        },
+        "foundation": {
+          "foundation": 8
+        },
+        "glossary": {
+          "glossary": 8
+        },
+        "hill-climb": {
+          "hill-climb": 9
+        },
+        "how": {
+          "how": 9
+        },
+        "maintenance": {
+          "maintenance": 9
+        },
+        "no-mistakes-tuning": {
+          "no-mistakes-tuning": 9
+        },
+        "optimize-audit": {
+          "optimize-audit": 9
+        },
+        "plan": {
+          "plan": 9
+        },
+        "prototype": {
+          "prototype": 9
+        },
+        "readme": {
+          "readme": 8
+        },
+        "recall": {
+          "recall": 8
+        },
+        "repo-audit": {
+          "repo-audit": 9
+        },
+        "teach": {
+          "teach": 9
+        },
+        "verification": {
+          "verification": 10
+        },
+        "vision": {
+          "vision": 8
+        },
+        "why": {
+          "why": 8
+        },
+        "none": {
+          "none": 41
+        }
+      },
+      "misroutes": []
+    },
+    "haiku-router-only-train": {
+      "provider": "claude",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "catalogMode": "router-only",
+      "toolVersion": "2.1.337 (Claude Code)",
+      "split": "train",
+      "repeat": 1,
+      "itemCount": 205,
+      "summary": {
+        "totalPredictions": 205,
+        "totalCorrect": 205,
+        "accuracy": 1,
+        "runAccuracies": [
+          1
+        ],
+        "minAccuracy": 1,
+        "maxAccuracy": 1,
+        "meanAccuracy": 1,
+        "stddevAccuracy": 0
+      },
+      "byTier": {
+        "hard": {
+          "totalPredictions": 68,
+          "totalCorrect": 68,
+          "accuracy": 1,
+          "runAccuracies": [
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        },
+        "standard": {
+          "totalPredictions": 137,
+          "totalCorrect": 137,
+          "accuracy": 1,
+          "runAccuracies": [
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        }
+      },
+      "perSkill": {
+        "agents-md": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "architecture": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "formal-verification": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "foundation": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "glossary": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "hill-climb": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "how": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "maintenance": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "no-mistakes-tuning": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "none": {
+          "total": 41,
+          "correct": 41,
+          "accuracy": 1
+        },
+        "optimize-audit": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "plan": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "prototype": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "readme": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "recall": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "repo-audit": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "teach": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "verification": {
+          "total": 10,
+          "correct": 10,
+          "accuracy": 1
+        },
+        "vision": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "why": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        }
+      },
+      "confusionMatrix": {
+        "agents-md": {
+          "agents-md": 8
+        },
+        "architecture": {
+          "architecture": 9
+        },
+        "formal-verification": {
+          "formal-verification": 8
+        },
+        "foundation": {
+          "foundation": 8
+        },
+        "glossary": {
+          "glossary": 8
+        },
+        "hill-climb": {
+          "hill-climb": 9
+        },
+        "how": {
+          "how": 9
+        },
+        "maintenance": {
+          "maintenance": 9
+        },
+        "no-mistakes-tuning": {
+          "no-mistakes-tuning": 9
+        },
+        "optimize-audit": {
+          "optimize-audit": 9
+        },
+        "plan": {
+          "plan": 9
+        },
+        "prototype": {
+          "prototype": 9
+        },
+        "readme": {
+          "readme": 8
+        },
+        "recall": {
+          "recall": 8
+        },
+        "repo-audit": {
+          "repo-audit": 9
+        },
+        "teach": {
+          "teach": 9
+        },
+        "verification": {
+          "verification": 10
+        },
+        "vision": {
+          "vision": 8
+        },
+        "why": {
+          "why": 8
+        },
+        "none": {
+          "none": 41
+        }
+      },
+      "misroutes": []
+    }
+  }
+}
