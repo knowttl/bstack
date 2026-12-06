@@ -66,6 +66,7 @@ Name the principle only when it changed a decision.
 | Concurrent actors might write the same target | `references/principles/separate-before-serializing-shared-state.md` |
 | Parsing external data, designing domain types or encoding state transitions | `references/principles/boundary-and-type-discipline.md` |
 | Choosing product scope, interface behaviour or public API ergonomics | `references/principles/experience-first.md` |
+| Reviewing a change or pull request | `references/review.md` |
 
 ## Next step
 
