@@ -18,7 +18,7 @@ async function put(repo: string, path: string, contents: string) {
 
 async function fixture(t: import('node:test').TestContext, { remote = true, realRunner = false } = {}) {
   const { repo } = await emptyRepo(t)
-  for (const path of ['scripts/gate-test.ts', 'scripts/test.ts', 'tests/tasks.json', 'tests/affected.json', 'runtime']) {
+  for (const path of ['scripts/gate-test.ts', 'scripts/lib/affected.ts', 'scripts/test.ts', 'tests/tasks.json', 'tests/affected.json', 'runtime']) {
     await mkdir(dirname(join(repo, path)), { recursive: true })
     await cp(join(root, path), join(repo, path), { recursive: true })
   }
@@ -281,4 +281,83 @@ test('a failed package check prevents test execution', async t => {
   const result = gate(repo)
   assert.equal(result.status, 7)
   assert.doesNotMatch(result.stdout, /^TEST/m)
+})
+
+test('a dependency map naming an unmapped dependent forces full validation', async t => {
+  const repo = await fixture(t)
+  const map = JSON.parse(await readFile(join(repo, 'tests/affected.json'), 'utf8'))
+  map.commands.measure.dependents.push('missing-command')
+  await put(repo, 'tests/affected.json', JSON.stringify(map))
+  const result = gate(repo)
+  assert.deepEqual(records(result), full)
+  assert.match(result.stdout, /incomplete dependency map: measure/)
+})
+
+test('a command file missing from the dependency map forces full validation', async t => {
+  const repo = await fixture(t)
+  await put(repo, 'runtime/scripts/commands/unlisted.ts', 'console.log(1)\n')
+  const result = gate(repo)
+  assert.deepEqual(records(result), full)
+  assert.match(result.stdout, /unmapped command: unlisted/)
+})
+
+test('a changed suite selects only the tasks that register it', async t => {
+  const repo = await fixture(t)
+  await put(repo, 'tests/scripts/history.test.ts', "import test from 'node:test'\ntest('history fixture', () => {})\n")
+  assert.deepEqual(records(gate(repo)), ['CHECK ', 'TEST --task T3.1 --task history'])
+})
+
+function runner(repo: string, ...args: readonly string[]) {
+  const { NODE_TEST_CONTEXT, ...env } = process.env
+  return spawnSync(process.execPath, ['scripts/test.ts', ...args], { cwd: repo, encoding: 'utf8', env, maxBuffer: 8 * 1024 * 1024 })
+}
+
+const cachedTasks = ['--task', 'T2.4', '--task', 'history']
+
+test('a task run skips unchanged passing suites and reruns suites whose inputs changed', async t => {
+  const repo = await fixture(t, { realRunner: true })
+  const first = runner(repo, ...cachedTasks)
+  assert.equal(first.status, 0, first.stdout + first.stderr)
+  assert.match(first.stdout, /measure public result/)
+  assert.match(first.stdout, /SUITE history\n/)
+  const repeat = runner(repo, ...cachedTasks)
+  assert.equal(repeat.status, 0, repeat.stdout + repeat.stderr)
+  assert.match(repeat.stdout, /Cached 3 passing suite\(s\) with unchanged inputs: tests\/scripts\/history.test.ts, tests\/scripts\/measure.test.ts, tests\/scripts\/overlap.test.ts\n/)
+  assert.doesNotMatch(repeat.stdout, /measure public result|SUITE/)
+  await put(repo, 'runtime/scripts/commands/measure.ts', 'console.log(5)\n')
+  const changed = runner(repo, ...cachedTasks)
+  assert.equal(changed.status, 1, changed.stdout + changed.stderr)
+  assert.match(changed.stdout, /Cached 1 passing suite\(s\) with unchanged inputs: tests\/scripts\/history.test.ts\n/)
+  assert.match(changed.stdout, /not ok .*measure public result/)
+  assert.match(changed.stdout, /SUITE overlap\n/)
+  const retried = runner(repo, ...cachedTasks)
+  assert.equal(retried.status, 1, retried.stdout + retried.stderr)
+  assert.match(retried.stdout, /not ok .*measure public result/)
+})
+
+for (const [entry, contents] of [['corrupt', '{ not json'], ['stale', null], ['malformed', '["tests/scripts/history.test.ts"]']] satisfies [string, string | null][]) {
+  test(`a ${entry} cache entry falls back to running the suite`, async t => {
+    const repo = await fixture(t, { realRunner: true })
+    assert.equal(runner(repo, '--task', 'history').status, 0)
+    const path = join(repo, '.cache/suite-passes.json')
+    const passes = JSON.parse(await readFile(path, 'utf8'))
+    await writeFile(path, contents ?? JSON.stringify({ ...passes, 'tests/scripts/history.test.ts': 'stale' }))
+    const result = runner(repo, '--task', 'history')
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.doesNotMatch(result.stdout, /Cached/)
+    assert.match(result.stdout, /SUITE history\n/)
+    assert.match(runner(repo, '--task', 'history').stdout, /Cached 1 passing suite\(s\)/)
+  })
+}
+
+test('a full run ignores cached passes and runs every suite', async t => {
+  const repo = await fixture(t, { realRunner: true })
+  assert.equal(runner(repo, '--task', 'history').status, 0)
+  const result = runner(repo)
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.doesNotMatch(result.stdout, /Cached/)
+  const suites = [...new Set(Object.values(registry).flat())].sort()
+  assert.ok(result.stdout.includes(`Selected ${suites.length} suite(s): ${suites.join(', ')}\n`), result.stdout)
+  assert.match(result.stdout, /SUITE history\n/)
+  assert.deepEqual(JSON.parse(await readFile(join(repo, '.cache/full-suite.json'), 'utf8')).suites, suites)
 })

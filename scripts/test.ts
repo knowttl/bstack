@@ -54,6 +54,24 @@ try {
     files = files.filter(path => selected.includes(path))
   }
   if (!files.length) throw new Error('No test suites selected')
+  const suiteName = (path: string) => relative(root, path).replaceAll('\\', '/')
+  const passesPath = join(root, '.cache', 'suite-passes.json')
+  let cache: typeof import('./lib/suite-cache.ts') | null = null
+  let keys: Map<string, string> | null = null
+  try {
+    cache = await import('./lib/suite-cache.ts')
+    keys = await cache.suiteKeys(root, files.map(suiteName))
+  } catch (error) {
+    console.error(`Suite cache unavailable: ${(error as Error).message}`)
+  }
+  if (args[0] === '--task' && cache && keys) {
+    const passes = await cache.readPasses(passesPath)
+    const cached = files.filter(path => passes[suiteName(path)] === keys!.get(suiteName(path)))
+    for (const path of cached) keys.delete(suiteName(path))
+    files = files.filter(path => !cached.includes(path))
+    if (cached.length) console.log(`Cached ${cached.length} passing suite(s) with unchanged inputs: ${cached.map(suiteName).join(', ')}`)
+    if (!files.length) process.exit(0)
+  }
   const concurrency = process.env.BSTACK_TEST_CONCURRENCY ?? String(Math.max(1, Math.floor(availableParallelism() / 3)))
   if (!/^[1-9]\d*$/.test(concurrency)) throw new Error('BSTACK_TEST_CONCURRENCY must be a positive integer')
   console.log(`Selected ${files.length} suite(s): ${files.map(path => relative(root, path)).join(', ')}`)
@@ -103,6 +121,7 @@ try {
       suites: files.map(path => relative(root, path).replaceAll('\\', '/')),
       outputSha256: evidence.hash(output), eventsSha256: evidence.hash(events) }, null, 2) + '\n')
   }
+  if (process.exitCode === 0 && cache && keys) await cache.recordPasses(passesPath, keys)
 } catch (error) {
   console.error((error as Error).message)
   process.exitCode = 1

@@ -10,8 +10,6 @@
     {"rule":"no-prose-comments","path":"runtime/scripts/lib/run.ts","key":"31ce71aa36d5:1","reason":"encode: a test that a signal aborted while the child starts still cancels the child.","removalCondition":"Add the named test, then delete the comment and this entry."},
     {"rule":"no-prose-comments","path":"scripts/checker-entry.mjs","key":"277c8cd3aae4:1","reason":"encode: a test that an invalid previously required leaf command blocks the checker before any leaf starts.","removalCondition":"Add the named test, then delete the comment and this entry."},
     {"rule":"no-prose-comments","path":"scripts/eval.ts","key":"c9ee3e979732:1","reason":"encode: a test that a second judge call for the same run is refused before the judge is invoked.","removalCondition":"Add the named test, then delete the comment and this entry."},
-    {"rule":"no-prose-comments","path":"scripts/gate-test.ts","key":"f1f7f9046a42:1","reason":"encode: a test that a dependency map naming an unmapped dependent fails the gate with incomplete dependency map.","removalCondition":"Add the named test, then delete the comment and this entry."},
-    {"rule":"no-prose-comments","path":"scripts/gate-test.ts","key":"111ea65aaf30:1","reason":"encode: a test that a command file missing from the dependency map fails the gate with unmapped command.","removalCondition":"Add the named test, then delete the comment and this entry."},
     {"rule":"no-prose-comments","path":"scripts/lib/evaluation-host.ts","key":"f3017dd0dec6:1","reason":"encode: a test that skill discovery paths in every parent of a non-Git fixture are verified empty.","removalCondition":"Add the named test, then delete the comment and this entry."}
   ]
 }
