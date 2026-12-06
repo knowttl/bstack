@@ -56,7 +56,7 @@
     "project-create.json": ["project"]
   },
   "skills": {
-    "bstack-mode": ["T1.3", "generate-skills"],
+    "bstack-mode": ["T1.3", "generate-skills", "review-standard"],
     "repo-audit": ["T2.12"],
     "verification": ["T2.10", "verification-constraints"],
     "vision": ["T1.5", "T1.6", "T1.7"],
