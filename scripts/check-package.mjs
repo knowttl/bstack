@@ -137,6 +137,17 @@ export async function checkPackage(skill, { sourcePreflight = false } = {}) {
       add('step-done', 'SKILL.md', `${token.text} has no Done when: line before the next heading.`, 'Add a paragraph line starting Done when: within this step.')
     }
   }
+  let proved = false
+  for (const token of tokens) {
+    if (token.type === 'heading' && token.depth <= 2) proved = false
+    if (token.type === 'code') continue
+    const proof = token.raw.search(/\brule-proof\b/)
+    const documentation = token.raw.search(/\bconstraint documentation\b/i)
+    if (documentation >= 0 && !proved && (proof < 0 || proof > documentation)) {
+      add('constraint-order', 'SKILL.md', 'Constraint documentation is edited before a passing rule-proof in the same checklist.', 'Write the rule or test first, prove it fails with rule-proof, then edit the constraint documentation.')
+    }
+    if (proof >= 0) proved = true
+  }
   let metadata
   try { metadata = parseYaml(frontmatter?.[1] ?? '', { logLevel: 'error' }) } catch {}
   const description = metadata?.description

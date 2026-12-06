@@ -88,6 +88,7 @@ Done when: Every proposal has a project-specific reason, evidence, consequence, 
 
 ### Step 4: Prove the rules
 
+Write each selected rule or test first and prove with `rule-proof` that it fails on a seeded or real past mistake; the passing `proof.json` is its rule-proof artifact, and only then is constraint documentation edited.
 Prove every selected import-boundary rule with `node scripts/architecture.mjs rule-proof` using a clean control that includes a public import, and independent violations for each private, alias or equivalent-resolution bypass and each forbidden cycle, as the boundary checks reference describes.
 Prove a selected [layout convention](references/boundary-checks.md#layout-convention) the same way, with a clean control that follows it, a seeded misplaced file and a feature folder the registry does not list.
 Put existing violations into a visible baseline with `baseline check` instead of weakening the rule, and keep unproven rules and coverage limits next to their evidence.
@@ -103,6 +104,7 @@ Prepare a separate apply findings record following `schemas/findings.schema.json
 Bind its execution evidence to that record's scope and inputs, and run `node scripts/architecture.mjs findings validate --repo <target> --findings <file> --json`, with `--workspace` for a new idea.
 Use this apply findings record, its selected IDs, matching reviewed scope and digest in the change set; if no independent proposal remains, report the blocked decisions without preparing an apply plan.
 Keep each design section, rule configuration, baseline, decision record and standards proposal independently selectable.
+Edit constraint documentation last: a design section or standard that adds a constraint enters the change set only with its rule and a passing rule-proof artifact from Step 4, and is otherwise reported unproven.
 After selection, consolidate all selected changes to the same resolved file into one complete edit following `schemas/change-set.schema.json`, with the exact reviewed UTF-8 bytes and their hashes; use `create` for a new file and `replace-file` for multiple changes to an existing file.
 Include `starting-checks` in the findings' `requiredOutcomes`, as required by stage `audit`.
 A new idea uses mode `workspace` with a null revision, and an existing repo uses mode `repo` with its current revision.
@@ -165,7 +167,7 @@ Done when: Every candidate has one class with its evidence or a stated reason fo
 ### Step M4: Prove and apply
 
 Propose each design edit and each new boundary rule independently with its evidence and obtain the user's selection.
-Prove every selected new rule as in Step 4 and keep existing violations in the baseline.
+Prove every selected new rule with `rule-proof` as in Step 4, keep existing violations in the baseline, and edit constraint documentation last, only for rules with a passing rule-proof artifact.
 Keep blocked decisions in the scratch audit report and prepare the separate apply findings record and change set as in Step 5 for independently selected proposals whose decisions are settled, consolidating all selected changes into one complete edit per resolved file, with the same target and `starting-checks` outcome as `create`.
 Run `apply --repo <target> --plan <file> --dry-run --json`, present the exact diff, then run the unchanged plan without `--dry-run` only after the user approves those bytes.
 Use `state show` to inspect an interrupted apply, and repeat the unchanged plan to resume.
