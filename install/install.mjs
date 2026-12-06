@@ -1,5 +1,6 @@
 import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, unlink, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { createConnection, createServer } from 'node:net'
+import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { hashBytes, canonicalJSON } from '../runtime/scripts/lib/fingerprint.ts'
@@ -128,6 +129,7 @@ async function installSkill(selected, skill, skills, decisions) {
   }
   let linkRemoval
   let linkPreview
+  const requestedReplace = selected.replace
   if (decisions && (!selected.uninstall && selected.link || linked.includes('link') && !linked.includes('copy'))) selected = { ...selected, replace: [], 'adopt-runtime': [] }
   if (selected.uninstall && linkDestinations.length) {
     if (!linked.includes('copy') && !pendingCleanup) return installLinks({ root, source, destinations, selected, version: 'not-requested', pendingCleanup })
@@ -220,7 +222,7 @@ async function installSkill(selected, skill, skills, decisions) {
   const hashes = Object.fromEntries(files.map(file => [file.path, file.hash]))
   if (!selected.uninstall && (selected.link || linked.includes('link'))) {
     if (!selected.link) reject('blocked', 'link-mode-required', 'Updating a linked checkout requires --link.', 'Review the source checkout and rerun with --link.')
-    return installLinks({ root, source, files, hashes, version, runtime, destinations, selected, child, runtimeVersion, checkPackage, authored, pendingCleanup })
+    return installLinks({ root, source, files, hashes, version, runtime, destinations, selected: { ...selected, replace: requestedReplace }, decisions, child, runtimeVersion, checkPackage, authored, pendingCleanup })
   }
   const cleanupBinding = hashBytes(Buffer.from(canonicalJSON({ destinations: destinations.map(entry => entry.destination), uninstall: Boolean(selected.uninstall), version, hashes, runtime })))
   let cleanup
@@ -456,6 +458,37 @@ async function installSkill(selected, skill, skills, decisions) {
   return report()
 }
 
+function listen(path) {
+  const server = createServer()
+  return new Promise((resolve, fail) => {
+    server.once('error', fail)
+    server.listen(path, () => resolve(server))
+  })
+}
+
+function answers(path) {
+  return new Promise(resolve => {
+    const socket = createConnection(path, () => { socket.destroy(); resolve(true) })
+    socket.once('error', () => resolve(false))
+  })
+}
+
+async function lockScope(root) {
+  const name = `bstack-install-${hashBytes(Buffer.from(root)).slice(0, 32)}`
+  const socketFile = !['linux', 'win32'].includes(process.platform)
+  const path = process.platform === 'win32' ? `\\\\.\\pipe\\${name}` : socketFile ? join(tmpdir(), `${name}.sock`) : `\0${name}`
+  const locked = error => {
+    if (error.code === 'EADDRINUSE') reject('blocked', 'install-locked', `Another installer run holds the lock for scope ${root}.`, 'Wait for the other installer run to finish, then retry.')
+    throw error
+  }
+  const server = await listen(path).catch(async error => {
+    if (error.code !== 'EADDRINUSE' || !socketFile || await answers(path)) locked(error)
+    await unlink(path)
+    return listen(path).catch(locked)
+  })
+  server.unref()
+}
+
 async function install(selected) {
   const skills = []
   for (const entry of await readdir(join(checkout, 'skills'), { withFileTypes: true })) {
@@ -466,6 +499,7 @@ async function install(selected) {
   if (unknown.length) reject('usage-error', 'unknown-skill', `Unknown skill: ${unknown.join(', ')}`, `Select from: ${skills.join(', ')}.`)
   const selection = [...(selected.skill ?? skills)]
   const root = await realpath(selected.scope === 'user' ? homedir() : resolve(selected.project))
+  await lockScope(root)
   const cleanupPath = join(root, '.bstack-install-cleanup.json')
   if (await exists(cleanupPath)) {
     const cleanup = JSON.parse(await readFile(cleanupPath, 'utf8'))
@@ -480,16 +514,29 @@ async function install(selected) {
     mode: total.mode && part.mode && total.mode !== part.mode ? 'mixed' : part.mode ?? total.mode,
     blocked: total.blocked || Boolean(part.blocked) })
   const decisions = new Map()
+  const collisions = []
+  const collided = (error, preview) => {
+    if (!preview || !(error instanceof CommandError) || !error.problems.every(problem => problem.code === 'unowned-collision')) return false
+    collisions.push(...error.problems)
+    total = merge(error.data ?? {})
+    return true
+  }
+  const refuseCollisions = () => {
+    if (collisions.length) throw new CommandError('blocked', collisions, total)
+  }
   if (selected.replace?.length || selected['adopt-runtime']?.length) {
     for (const skill of selection) {
       const matches = { replace: [], 'adopt-runtime': [] }
       try { total = merge(await installSkill({ ...selected, 'dry-run': true }, skill, skills, matches)) } catch (error) {
-        error.data = merge(error.data ?? {})
-        throw error
+        if (!collided(error, true)) {
+          error.data = merge(error.data ?? {})
+          throw error
+        }
       }
       decisions.set(skill, matches)
     }
     try {
+      refuseCollisions()
       for (const key of ['replace', 'adopt-runtime']) {
         if ((selected[key] ?? []).some(value => ![...decisions.values()].some(matches => matches[key].includes(value)))) reject('usage-error', key === 'replace' ? 'stale-replacement' : 'stale-runtime-decision', 'Decision does not match any selected skill.', 'Review the current conflicts and use their exact displayed decisions.')
       }
@@ -501,10 +548,12 @@ async function install(selected) {
   }
   for (const skill of selection) {
     try { total = merge(await installSkill({ ...selected, ...decisions.get(skill) }, skill, skills)) } catch (error) {
+      if (collided(error, selected['dry-run'])) continue
       if (error.data || total.installations.length) error.data = merge(error.data ?? {})
       throw error
     }
   }
+  refuseCollisions()
   return total
 }
 
@@ -532,7 +581,10 @@ try {
     emitResult({ command: 'install', status: data.blocked ? 'blocked' : 'passed', data }, selected.json)
   }
 } catch (error) {
-  if (!process.argv.includes('--json')) printInstallations(error.data)
+  if (!process.argv.includes('--json')) {
+    for (const change of error.data?.changes ?? []) console.log(`${change.action}: ${change.path}`)
+    printInstallations(error.data)
+  }
   emitResult({ command: 'install', status: error instanceof CommandError ? error.status : 'blocked',
     data: error.data,
     problems: error instanceof CommandError ? error.problems : [{ code: 'install-io-failure', message: error.message, fix: 'Check source and destination access. Preserve any journal and stage for inspection.' }] }, process.argv.includes('--json'))

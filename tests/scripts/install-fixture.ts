@@ -221,6 +221,15 @@ fs.rename = async (from, to) => {
     await rename(from, to)
     process.exit(86)
   }
+  if (boundary === 'migrate-exchange' && String(from).replaceAll('\\\\', '/').includes('/.bstack-stage-') && String(to).replaceAll('\\\\', '/').includes('/.bstack-backup-')) process.exit(86)
+  if (boundary === 'migrate-aside' && String(to).replaceAll('\\\\', '/').includes('/.bstack-backup-')) {
+    await rename(from, to)
+    process.exit(86)
+  }
+  if (boundary === 'migrate-pause' && String(from).endsWith('.tmp') && String(to).endsWith('.bstack-install-journal.json') && JSON.parse(await fs.readFile(from, 'utf8')).linkStage) {
+    await writeFile(join(${JSON.stringify(f.directory)}, 'paused'), '')
+    while (!await fs.access(join(${JSON.stringify(f.directory)}, 'release')).then(() => true, () => false)) await new Promise(resolve => setTimeout(resolve, 50))
+  }
   if (boundary === 'link-activate' && String(to).replaceAll('\\\\', '/').endsWith('/skills/repo-audit') && (await fs.lstat(from)).isSymbolicLink()) {
     await rename(from, to)
     process.exit(86)
