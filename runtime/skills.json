@@ -167,6 +167,12 @@
       "principles/build-the-lever.md"
     ]
   },
+  "garden": {
+    "commands": ["scan"],
+    "schemas": ["garden-signals.json"],
+    "assets": [],
+    "references": []
+  },
   "recall": {
     "commands": ["transcripts"],
     "schemas": [],

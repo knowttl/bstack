@@ -1,6 +1,6 @@
 schemaVersion: 1
 name: bstack-routing
-version: 1.0.0
+version: 1.1.0
 description: Frozen, versioned routing evaluation set for bstack-mode skill selection.
 authorModelFamily: gemini
 itemsFile: items.jsonl
@@ -14,6 +14,7 @@ skills:
   - architecture
   - formal-verification
   - foundation
+  - garden
   - glossary
   - hill-climb
   - how

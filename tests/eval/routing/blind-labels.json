@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "evalSetVersion": "1.0.0",
+  "evalSetVersion": "1.1.0",
   "labellerModel": "gpt-6.1-sol",
   "labellerModelFamily": "openai",
   "labels": [
@@ -1553,6 +1553,26 @@
       "id": "rt-210",
       "label": "none",
       "reason": "Draft an ordinary feature design note; architecture is the alternative if module boundaries or dependency decisions are the intended focus."
+    },
+    {
+      "id": "rt-211",
+      "label": "garden",
+      "reason": "Requests recurring codebase pattern discovery and routing to appropriate follow-up skills."
+    },
+    {
+      "id": "rt-212",
+      "label": "garden",
+      "reason": "Requests mining history and code for recurring problems and identifying the appropriate fixes."
+    },
+    {
+      "id": "hd-101",
+      "label": "garden",
+      "reason": "Requests finding problems that recur at least twice and routing them without a specific mistake to encode."
+    },
+    {
+      "id": "hd-102",
+      "label": "garden",
+      "reason": "Requests a recurring history and source sweep that ignores isolated issues and routes repeated patterns."
     }
   ],
   "resolutions": []

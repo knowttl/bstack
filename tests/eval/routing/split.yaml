@@ -1,5 +1,5 @@
 schemaVersion: 1
-evalSetVersion: 1.0.0
+evalSetVersion: 1.1.0
 seed: bstack-routing-v1-2026-12-06
 heldOutRatio: 0.35
 stratifiedBy:
@@ -74,6 +74,7 @@ train:
   - hd-097
   - hd-098
   - hd-099
+  - hd-101
   - rt-003
   - rt-004
   - rt-005
@@ -211,6 +212,7 @@ train:
   - rt-206
   - rt-207
   - rt-208
+  - rt-211
 heldOut:
   - hd-006
   - hd-009
@@ -243,6 +245,7 @@ heldOut:
   - hd-090
   - hd-095
   - hd-100
+  - hd-102
   - rt-001
   - rt-002
   - rt-007
@@ -314,3 +317,4 @@ heldOut:
   - rt-186
   - rt-190
   - rt-205
+  - rt-212

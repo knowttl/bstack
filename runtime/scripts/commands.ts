@@ -121,6 +121,11 @@ export const commands: Record<string, { module: string; options: string[]; help:
     options: ['report'],
     help: 'Check file citation locations and exact-byte freshness without writes.\nUsage: {entry} cite-check --repo <path>|--workspace <path> --report <file> [--json]\nReport follows schemas/research-report.json. Web URL/date records are validated without fetching sources.'
   },
+  scan: {
+    module: './commands/garden-scan.ts',
+    options: ['extra-signals'],
+    help: 'Mine this repo for recurring weeds and cluster the ones seen twice or more, without writes.\nUsage: {entry} scan --repo <path> [--extra-signals <file>] [--json]\nMines revert commits, workaround and to-do comment markers, skipped tests, files over 500 lines and code files no test file names. --extra-signals merges {"findings":[{"class","ref","note"}]} from outside the repo, dropping any class and ref already found locally. Each class seen twice or more becomes a cluster with its count, routing target, up to 10 cited path:line or commit:<sha> refs and a bounded PR unit; the rest are listed below threshold, with reverts, landed exceptions and boundary violations flagged high severity. data.status is no-action when nothing recurs.'
+  },
   transcripts: {
     module: './commands/transcripts.ts',
     options: [],

@@ -76,6 +76,10 @@ export function runArchitecture(command: string, repo: string, env = process.env
   return runSkill('architecture', command, repo, env, extra, platform)
 }
 
+export function runGarden(command: string, repo: string, env = process.env, extra: readonly string[] = []) {
+  return runSkill('garden', command, repo, env, extra)
+}
+
 export function runFormal(command: string, repo: string, env = process.env, extra: readonly string[] = []) {
   return runSkill('formal-verification', command, repo, env, extra)
 }
