@@ -1,4 +1,5 @@
 import { lstat, mkdir, mkdtemp, readFile, readdir, readlink, realpath, rename, rmdir, symlink, unlink, writeFile } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
 import { basename, dirname, join } from 'node:path'
 import { canonicalJSON, hashBytes } from '../runtime/scripts/lib/fingerprint.ts'
 import { isInside, resolvePath } from '../runtime/scripts/lib/paths.ts'
@@ -61,13 +62,37 @@ async function planMigration(entry, legacy, selected) {
     fix: `Review ${entry.destination}, then rerun with --replace '${decision.replaceAll("'", "'\\''")}' to move it into a .bstack-backup-* folder beside it and link this source.` } }
 }
 
-async function moveAside(entry, journal) {
+const exchangeScript = `import ctypes, os, sys
+libc = ctypes.CDLL(None, use_errno=True)
+if len(sys.argv) == 1: sys.exit(0 if hasattr(libc, 'renameat2') else 1)
+if libc.renameat2(-100, os.fsencode(sys.argv[1]), -100, os.fsencode(sys.argv[2]), 2) != 0: sys.exit(os.strerror(ctypes.get_errno()))`
+const exchangeFix = 'Migration swaps the copy and the link in one atomic step with Linux renameat2(RENAME_EXCHANGE) through python3. Run it on Linux with python3 on PATH, or move the copy aside yourself and rerun with --link.'
+
+function exchangeUnavailable(detail) {
+  return { code: 'non-atomic-unavailable', message: `Atomic exchange is unavailable, so no copy was moved: ${detail}`, fix: exchangeFix }
+}
+
+function runExchange(...paths) {
+  if (process.platform !== 'linux') return `platform ${process.platform} has no renameat2 exchange`
+  const result = spawnSync('python3', ['-I', '-c', exchangeScript, ...paths], { encoding: 'utf8' })
+  if (result.error) return `python3 could not run (${result.error.code ?? result.error.message})`
+  if (result.status !== 0) return paths.length ? `renameat2 failed (${result.stderr.trim()})` : 'renameat2 is not available to python3'
+  return null
+}
+
+async function exchange(entry, journal) {
   if (await treeHash(entry.destination) !== journal.migration.tree) blocked('changed-destination', `Destination changed after the migration was planned: ${entry.destination}`, 'Review the destination and rerun the dry run for a current decision.')
+  const failure = runExchange(journal.linkStage, entry.destination)
+  if (failure) throw new CommandError('blocked', [exchangeUnavailable(`${failure} for ${entry.destination}`)])
+}
+
+async function moveAside(entry, journal) {
+  if (!(await stat(journal.linkStage)).isDirectory() || await treeHash(journal.linkStage) !== journal.migration.tree) blocked('changed-destination', `Exchanged copy changed before it moved into its backup: ${journal.linkStage}`, 'Review the stage and restore it before retrying.')
   if (!journal.migration.backup) {
     journal.migration.backup = await mkdtemp(join(entry.parent, '.bstack-backup-'))
     await saveRecovery(entry.journal, journal)
   }
-  await rename(entry.destination, join(journal.migration.backup, basename(entry.destination)))
+  await rename(journal.linkStage, join(journal.migration.backup, basename(entry.destination)))
 }
 
 function runtimeReport(runtime) {
@@ -153,6 +178,9 @@ export async function installLinks(context) {
     data.changes.push({ action: selected.uninstall ? 'ownership-remove' : 'ownership', path: entry.ownership },
       { action: 'journal', path: entry.journal })
   }
+  const migrating = destinations.find(entry => entry.migration || entry.recovery?.migration && entry.action !== 'collision')
+  const unavailable = migrating && runExchange()
+  if (unavailable) collisions.push({ ...exchangeUnavailable(unavailable), path: migrating.destination })
   if (collisions.length) throw new CommandError('blocked', collisions, data)
   if (selected['dry-run']) return data
   try {
@@ -229,9 +257,10 @@ export async function installLinks(context) {
           await saveRecovery(entry.journal, journal)
         }
         await verifyLink(journal.linkStage, journal.record)
-        if (current) await moveAside(entry, journal)
-        await rename(journal.linkStage, entry.destination)
+        if (current) await exchange(entry, journal)
+        else await rename(journal.linkStage, entry.destination)
       }
+      if (journal.migration && await stat(journal.linkStage)) await moveAside(entry, journal)
       await verifyLink(entry.destination, journal.record)
       journal.record = { ...journal.record, sourceVersion: version, files: hashes,
         ...(journal.runtimeStages ? { runtimeStages: journal.runtimeStages } : {}),

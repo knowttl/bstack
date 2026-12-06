@@ -1,5 +1,6 @@
 import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, unlink, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { createConnection, createServer } from 'node:net'
+import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { hashBytes, canonicalJSON } from '../runtime/scripts/lib/fingerprint.ts'
@@ -457,6 +458,37 @@ async function installSkill(selected, skill, skills, decisions) {
   return report()
 }
 
+function listen(path) {
+  const server = createServer()
+  return new Promise((resolve, fail) => {
+    server.once('error', fail)
+    server.listen(path, () => resolve(server))
+  })
+}
+
+function answers(path) {
+  return new Promise(resolve => {
+    const socket = createConnection(path, () => { socket.destroy(); resolve(true) })
+    socket.once('error', () => resolve(false))
+  })
+}
+
+async function lockScope(root) {
+  const name = `bstack-install-${hashBytes(Buffer.from(root)).slice(0, 32)}`
+  const socketFile = !['linux', 'win32'].includes(process.platform)
+  const path = process.platform === 'win32' ? `\\\\.\\pipe\\${name}` : socketFile ? join(tmpdir(), `${name}.sock`) : `\0${name}`
+  const locked = error => {
+    if (error.code === 'EADDRINUSE') reject('blocked', 'install-locked', `Another installer run holds the lock for scope ${root}.`, 'Wait for the other installer run to finish, then retry.')
+    throw error
+  }
+  const server = await listen(path).catch(async error => {
+    if (error.code !== 'EADDRINUSE' || !socketFile || await answers(path)) locked(error)
+    await unlink(path)
+    return listen(path).catch(locked)
+  })
+  server.unref()
+}
+
 async function install(selected) {
   const skills = []
   for (const entry of await readdir(join(checkout, 'skills'), { withFileTypes: true })) {
@@ -467,6 +499,7 @@ async function install(selected) {
   if (unknown.length) reject('usage-error', 'unknown-skill', `Unknown skill: ${unknown.join(', ')}`, `Select from: ${skills.join(', ')}.`)
   const selection = [...(selected.skill ?? skills)]
   const root = await realpath(selected.scope === 'user' ? homedir() : resolve(selected.project))
+  await lockScope(root)
   const cleanupPath = join(root, '.bstack-install-cleanup.json')
   if (await exists(cleanupPath)) {
     const cleanup = JSON.parse(await readFile(cleanupPath, 'utf8'))

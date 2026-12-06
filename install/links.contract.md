@@ -7,9 +7,11 @@ A destination folder whose copy-mode ownership record (any installer release, in
 Any other occupied folder, including a copy edited after installation or a foreign folder left under an old record, blocks with `unowned-collision`, its path and a `--replace '<host>:<destination>:<tree-hash>'` decision bound to the folder's entire contents.
 Dry run reports every collision across the selected skills together with every planned change.
 An occupied link or file the installer does not own blocks with its path and is never replaced; move it aside to proceed.
-Migration prepares the owned link stage first, records the planned contents hash in the journal, moves the whole folder into a new `.bstack-backup-*` sibling and then renames the link into place.
+Migration prepares the owned link stage first and records the planned contents hash in the journal, then swaps the folder and the staged link in one atomic step with Linux `renameat2(RENAME_EXCHANGE)` called through `python3`, and finally moves the swapped-out folder from the stage path into a new `.bstack-backup-*` sibling.
+Migrating a copy therefore requires Linux with `python3` on `PATH`; without an atomic exchange the dry run and the run block with `non-atomic-unavailable` and move nothing.
 The backup, including unrecorded content and any old runtime, is retained and reported, and the link ownership record replaces the copy record.
-A crash before the move leaves the copy, and a crash after activation leaves the link; between the two renames the destination is briefly absent with the copy already in the backup, and rerunning the command completes the link from the journal.
+A crash before the exchange leaves the copy and a crash after it leaves the link, so the destination is never missing; rerunning the command moves any swapped-out folder into the backup from the journal.
+One installer run at a time holds a per-scope lock for its whole run, planning included, through an abstract Unix socket on Linux or a named pipe on Windows that the system releases when the process ends; a second run in the same scope blocks with `install-locked` and changes nothing.
 A destination whose contents changed after planning blocks instead of moving.
 External ownership records identify the absolute source and destination, source directory identity, source hashes and version, and link device, inode, creation time and literal target.
 Verification checks the directory entry without following it, then checks source resolution before an install or update.

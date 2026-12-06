@@ -301,6 +301,7 @@ node install/install.mjs --scope project --project <project-path> --host all
 
 Edited or unowned files are preserved and reported as conflicts with their actual difference.
 With `--link`, an unedited copy from an earlier copy install moves into a `.bstack-backup-*` folder beside it and the link replaces it; any other occupied folder blocks until you pass its displayed `--replace` decision.
+Migrating a copy needs Linux with `python3` on `PATH` so the copy and the link swap in one atomic step.
 See the [installer contract](docs/command-contract.md#installer-copy-and-preview-c25a) for ownership, conflict decisions and recovery.
 
 </details>

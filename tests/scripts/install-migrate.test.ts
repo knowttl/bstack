@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cp, lstat, mkdir, readFile, readdir, readlink, rm, symlink, writeFile } from 'node:fs/promises'
+import { access, cp, lstat, mkdir, readFile, readdir, readlink, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { root, command, fixture, inventory, interrupt } from './install-fixture.ts'
 
 const legacyRelease = 'e10158ba867ec0a6199296393fc3174b304d1f09'
@@ -141,8 +143,8 @@ test('linking refuses a foreign link at a skill destination and names the path t
   assert.equal(await readlink(foreign), join(f.directory, 'other-repo/skills/notes'))
 })
 
-for (const boundary of ['link-prepared', 'migrate-aside', 'link-activate']) {
-  test(`an interrupted legacy migration after ${boundary} keeps the copy recoverable and resumes`, async t => {
+for (const boundary of ['link-prepared', 'migrate-exchange', 'migrate-aside']) {
+  test(`an interrupted legacy migration after ${boundary} leaves the copy or the link in place and resumes`, async t => {
     const f = await legacyCopies(t)
     const args = ['--scope', 'user', '--host', 'agents', '--skill', 'repo-audit', '--link']
     const copy = await inventory(destination(f.home, 'agents', 'repo-audit'))
@@ -150,14 +152,12 @@ for (const boundary of ['link-prepared', 'migrate-aside', 'link-activate']) {
     assert.equal(f.run(...args).status, 86)
     delete f.env.NODE_OPTIONS
     const parent = join(f.home, '.agents/skills')
-    const journal = JSON.parse(await readFile(join(parent, '.bstack-install-journal.json'), 'utf8'))
-    const entry = await lstat(destination(f.home, 'agents', 'repo-audit')).catch(() => null)
     if (boundary === 'link-prepared') assert.deepEqual(await inventory(destination(f.home, 'agents', 'repo-audit')), copy)
-    else if (boundary === 'migrate-aside') {
-      assert.equal(entry, null)
-      assert.deepEqual(await inventory(join(journal.migration.backup, 'repo-audit')), copy)
-      assert.equal((await lstat(journal.linkStage)).isSymbolicLink(), true)
-    } else assert.equal(entry?.isSymbolicLink(), true)
+    else assert.equal(await readlink(destination(f.home, 'agents', 'repo-audit')), f.source)
+    if (boundary === 'migrate-exchange') {
+      const journal = JSON.parse(await readFile(join(parent, '.bstack-install-journal.json'), 'utf8'))
+      assert.deepEqual(await inventory(journal.linkStage), copy)
+    }
     const resumed = f.run(...args)
     assert.equal(resumed.status, 0, resumed.stdout)
     assert.equal(await readlink(destination(f.home, 'agents', 'repo-audit')), f.source)
@@ -169,3 +169,50 @@ for (const boundary of ['link-prepared', 'migrate-aside', 'link-activate']) {
     assert.deepEqual(repeated.value.data.changes, [])
   })
 }
+
+test('a second installer run in the same scope is refused while a migration is in progress', async t => {
+  const f = await legacyCopies(t)
+  const copies = Object.fromEntries(await Promise.all(hosts.flatMap(host => skills.map(async skill =>
+    [`${host}/${skill}`, await inventory(destination(f.home, host, skill))]))))
+  const env = { ...f.env }
+  await interrupt(f, 'migrate-pause')
+  const first = spawn(process.execPath, [join(f.checkout, 'install/install.mjs'), ...f.args, '--json'], { cwd: f.project, env: f.env, stdio: ['ignore', 'pipe', 'pipe'] })
+  t.after(() => { first.kill() })
+  let output = ''
+  first.stdout.on('data', chunk => { output += chunk })
+  const exited = once(first, 'exit')
+  while (!await access(join(f.directory, 'paused')).then(() => true, () => false)) await new Promise(resolve => setTimeout(resolve, 50))
+  const homeBefore = await snapshot(f.home)
+  const second = command(process.execPath, [join(f.checkout, 'install/install.mjs'), ...f.args, '--json'], f.project, env)
+  assert.equal(second.status, 2, second.stdout)
+  const refused = JSON.parse(second.stdout)
+  assert.deepEqual(refused.problems.map((problem: { code: string }) => problem.code), ['install-locked'])
+  assert.match(refused.problems[0].message, new RegExp(pattern(f.home)))
+  assert.deepEqual(await snapshot(f.home), homeBefore)
+  await writeFile(join(f.directory, 'release'), '')
+  const [status] = await exited
+  assert.equal(status, 0, output)
+  delete f.env.NODE_OPTIONS
+  for (const installation of JSON.parse(output).data.installations) {
+    const [host, skill] = installation.destination.split('/.').at(-1).split('/skills/')
+    assert.deepEqual(await inventory(join(installation.backup, skill)), copies[`${host}/${skill}`])
+  }
+  await assertLinked(f)
+})
+
+test('a legacy migration without an atomic exchange is refused and moves nothing', async t => {
+  const f = await legacyCopies(t)
+  const bin = join(f.directory, 'bin-without-python')
+  await mkdir(bin)
+  for (const tool of ['git', 'npm', 'node']) await symlink(await realpath(command('which', [tool], f.directory, f.env).stdout.trim()), join(bin, tool))
+  f.env.PATH = bin
+  const homeBefore = await snapshot(f.home)
+  for (const extra of [['--dry-run'], []]) {
+    const refused = f.run(...f.args, ...extra)
+    assert.equal(refused.status, 2, refused.stdout)
+    const problem = refused.value.problems.find((entry: { code: string }) => entry.code === 'non-atomic-unavailable')
+    assert.match(problem.message, /python3/)
+    assert.match(problem.fix, /python3/)
+    assert.deepEqual(await snapshot(f.home), homeBefore)
+  }
+})
