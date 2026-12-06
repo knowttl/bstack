@@ -10,3 +10,4 @@ Tests drive the public commands as child processes against disposable fixtures (
 Take expected results from the design, plan or acceptance case, not from the implementation; TDD is not the default ([design "Verification requirements"](docs/design.md#verification-requirements)).
 
 Write and review every test against the [test-quality rules](skills/verification/references/testing.md#test-quality-rules).
+Review changes against the [review blocking requirements](docs/review-blocking.md).
