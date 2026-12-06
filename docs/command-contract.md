@@ -1732,6 +1732,17 @@ A source path matches a file that equals it, lies under it or matches its `*`, `
 A passing check returns `data.app`, `data.features` and the number of files compared.
 An unreadable kit blocks with `kit-unavailable`.
 It compares the kit with its own plan and the repo; source reading and live proof establish whether a feature file is true.
+A plan `selection` whose `fullSuiteMinutes` is 5 or more also gets two map self-checks, and passing data carries `data.selection` with the mode, the number of source files and the seeded-fault outcome.
+Each repo file under the selection's `sources` that no `map` entry covers fails with `map-gap`.
+The core suite and the tests mapped to `seededFault.path` run without a shell in a scratch copy of the repo without `.git`: they must pass on the unchanged copy (`seeded-fault-control-failed`) and fail once the first `find` text in that file is replaced (`seeded-fault-missed`); a file without the `find` text fails with `seeded-fault-invalid`.
+A selection under 5 minutes is exempt, keeps no map and reports `data.selection.mode` `exempt`.
+
+`kit select --repo <path> --app <name> --base <ref>` reads the kit plan's `selection` and the files changed since the merge base of `--base` and `HEAD`, including staged, unstaged and untracked files, without running tests or writing.
+It returns `data.mode`, `data.reason`, the sorted `data.changed` paths, the `data.unmapped` source paths and the `data.commands` to run.
+A selection under 5 minutes always returns the full suite with reason `exempt`.
+Any changed file under the selection's `sources` that no `map` entry covers returns the full suite with reason `unmapped`.
+Otherwise it returns mode `selective` with the core suite followed by the tests of each map entry covering a changed source file, without duplicates.
+A kit plan without a selection fails with `selection-missing`, and a missing Git checkout or base ref blocks with `git-unavailable`.
 
 `kit prove --repo <path> --app <name> --feature <id>` runs the applied kit's `kit.json` once, replacing `{port}`, `{runDir}` and `{evidenceDir}` in commands.
 `{runDir}` is a fresh directory in the OS temporary folder; `{evidenceDir}` is a per-run directory under the kit's repo-relative evidence directory.

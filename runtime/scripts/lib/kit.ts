@@ -4,7 +4,7 @@ import { isAbsolute, join, posix } from 'node:path'
 import { validateData } from './schema.ts'
 import { inspectJSON } from './json.ts'
 import { CommandError } from './result.ts'
-import { pathGlob } from './glob.ts'
+import { matchesPath, pathGlob } from './glob.ts'
 import { bullets, commandLines, link } from './render.ts'
 import type { CommandSpec } from './render.ts'
 import schema from '../../schemas/kit-plan.json' with { type: 'json' }
@@ -12,6 +12,7 @@ import schema from '../../schemas/kit-plan.json' with { type: 'json' }
 const gatePath = posix.join('scripts', 'map-coverage.mjs')
 const reservedPaths = ['SKILL.md', 'kit.json', 'features/README.md']
 const defaultReadySeconds = 30
+const exemptMinutes = 5
 const entryContract = [
   'Each feature file starts with an H1 title and one paragraph describing the user-visible behavior.',
   'A `Source paths:` line then lists the repo paths that implement the feature, as backticked paths or `**` globs; change-impact checks read it.',
@@ -29,8 +30,13 @@ type KitFeature = {
   steps: (CommandSpec & { label: string; expect: string; match: string; artifacts?: string[] })[]
 }
 
+type Selection = {
+  fullSuite: CommandSpec; fullSuiteMinutes: number; fullSuiteRuns: string[]; sources?: string[]; core?: CommandSpec[]
+  map?: { sources: string[]; tests: CommandSpec[] }[]; seededFault?: { path: string; find: string; replace: string }
+}
+
 export type KitPlan = {
-  schemaVersion: 1; app: string; description: string; surface: string; isolation: string; baseline: string[]; coverageGate?: boolean
+  schemaVersion: 1; app: string; description: string; surface: string; isolation: string; baseline: string[]; coverageGate?: boolean; selection?: Selection
   launch: CommandSpec & { ready: { url?: string; output?: string }; readiness: string; teardown: string; timeoutSeconds?: number }
   doctor: CommandSpec & { asserts: string }
   drive: { harness: string; conventions: string[] }
@@ -66,7 +72,8 @@ export function validateKitPlan(plan: KitPlan, { forUpdate = false } = {}) {
   const kit = kitDirectory(plan.app)
   const evidenceDirectory = posix.normalize(evidence.directory)
   if (evidenceDirectory === kit || evidenceDirectory.startsWith(`${kit}/`)) invalid('evidence-inside-kit', 'Evidence must not live inside the committed kit directory.', '$/evidence/directory')
-  const commands: [string, Partial<CommandSpec>][] = [['launch', launch], ['doctor', plan.doctor], ['cleanup', plan.cleanup], ...features.flatMap(feature => feature.steps.map((step, index): [string, Partial<CommandSpec>] => [`features/${feature.id}/steps/${index}`, step]))]
+  const commands: [string, Partial<CommandSpec>][] = [['launch', launch], ['doctor', plan.doctor], ['cleanup', plan.cleanup], ...features.flatMap(feature => feature.steps.map((step, index): [string, Partial<CommandSpec>] => [`features/${feature.id}/steps/${index}`, step])),
+    ...(plan.selection ? [plan.selection.fullSuite, ...plan.selection.core ?? [], ...(plan.selection.map ?? []).flatMap(entry => entry.tests)].map((spec): [string, Partial<CommandSpec>] => ['selection', spec]) : [])]
   for (const [path, command] of commands) if (command.cwd !== undefined) relativePath(command.cwd, `$/${path}/cwd`)
   const helperPaths = new Set()
   for (const [index, helper] of helpers.entries()) {
@@ -101,7 +108,56 @@ export function validateKitPlan(plan: KitPlan, { forUpdate = false } = {}) {
       try { new RegExp(step.match) } catch { invalid('invalid-match', `Step match is not a valid pattern: ${step.match}`, `$/features/${index}/steps`) }
     }
   }
+  if (plan.selection) validateSelection(plan.selection)
   return plan
+}
+
+function validateSelection(selection: Selection) {
+  const { fullSuiteMinutes, sources, core, map, seededFault } = selection
+  if (!(fullSuiteMinutes > 0)) invalid('invalid-full-suite-minutes', 'fullSuiteMinutes must be the measured full-suite time in minutes, above 0.', '$/selection/fullSuiteMinutes')
+  const parts = [sources, core, map, seededFault]
+  if (fullSuiteMinutes < exemptMinutes) {
+    if (parts.some(Boolean)) invalid('selection-exempt', `A full suite under ${exemptMinutes} minutes runs in full on every change; remove sources, core, map and seededFault.`, '$/selection')
+    return
+  }
+  if (!sources || !core || !map || !seededFault) return invalid('selection-incomplete', `A full suite of ${exemptMinutes} minutes or more needs sources, core, map and seededFault.`, '$/selection')
+  for (const path of [...sources, ...map.flatMap(entry => entry.sources), seededFault.path]) {
+    relativePath(path, '$/selection')
+    pathGlob(path)
+  }
+  if (!covers(sources, seededFault.path) || !map.some(entry => covers(entry.sources, seededFault.path))) invalid('seeded-fault-unmapped', `seededFault.path ${seededFault.path} must be a source file a map entry covers.`, '$/selection/seededFault/path')
+}
+
+export function covers(globs: string[], path: string) {
+  const parts = path.split('/')
+  return parts.some((_, index) => globs.some(glob => matchesPath(pathGlob(glob), parts.slice(0, index + 1).join('/'))))
+}
+
+export function selectTests(selection: Selection, changed: string[]) {
+  const full = (reason: string, unmapped: string[]) => ({ mode: 'full', reason, changed, unmapped, commands: [selection.fullSuite] })
+  if (!selection.map) return full('exempt', [])
+  const sources = changed.filter(path => covers(selection.sources!, path))
+  const unmapped = sources.filter(path => !selection.map!.some(entry => covers(entry.sources, path)))
+  if (unmapped.length) return full('unmapped', unmapped)
+  const commands = [...selection.core!, ...selection.map.filter(entry => sources.some(path => covers(entry.sources, path))).flatMap(entry => entry.tests)]
+  return { mode: 'selective', reason: 'mapped', changed, unmapped, commands: [...new Map(commands.map(spec => [JSON.stringify(spec), spec])).values()] }
+}
+
+function selectionLines(plan: KitPlan) {
+  const selection = plan.selection
+  if (!selection) return []
+  return [
+    '## Selective tests', '',
+    ...commandLines('Full suite', selection.fullSuite), `It takes about ${selection.fullSuiteMinutes} minutes and also runs ${selection.fullSuiteRuns.join(', ')}.`,
+    ...(selection.map ? [
+      `For each change, run the verification skill's \`kit select --repo . --app ${plan.app} --base <ref>\`: it returns the core suite plus the tests mapped to the changed source files, or the full suite when any changed source file is unmapped.`,
+      'Prefer map entries whose tests follow the native dependency or import graph, such as the tests of one package.',
+      `\`kit check\` fails on any source file no map entry covers and seeds a fault in \`${selection.seededFault!.path}\` that the selected tests must catch.`, '',
+      'When a full run fails a test the selected run passed, file a map-gap task:', '',
+      '```text', 'Map gap: <failing test> missed for <changed paths>', 'Selected run: <kit select output and its passing result>', 'Full run: <failing command and output>',
+      'Fix: map the changed paths to the failing test in kit.json, run kit scaffold --update, then kit check.', '```'
+    ] : [`Under ${exemptMinutes} minutes, every change runs the full suite and the kit keeps no test map.`]), ''
+  ]
 }
 
 export async function readKitPlan(root: string, app: string, options?: { forUpdate?: boolean }) {
@@ -149,7 +205,8 @@ function skillDocument(plan: KitPlan) {
     ...(cleanup.command ? [...commandLines('Command', cleanup as CommandSpec), ''] : []),
     ...bullets(cleanup.notes), 'Cleanup removes what the run started and never the evidence directory.', '',
     '## Helpers', '',
-    ...(helpers.length ? helpers.flatMap(helper => [`- \`${helper.path}\`: ${helper.purpose} Run \`${helper.invocation}\`.`]) : ['None.']), ''
+    ...(helpers.length ? helpers.flatMap(helper => [`- \`${helper.path}\`: ${helper.purpose} Run \`${helper.invocation}\`.`]) : ['None.']), '',
+    ...selectionLines(plan)
   ].join('\n')
 }
 

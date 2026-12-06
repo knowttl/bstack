@@ -40,6 +40,7 @@
     "transcripts": { "tasks": ["T2.15"], "dependents": [] },
     "kit-scaffold": { "tasks": ["T2.10", "T2.13", "verification-constraints", "C24a"], "dependents": ["kit-check", "kit-prove"] },
     "kit-check": { "tasks": ["T2.10", "T2.13", "T2.16", "optimize-skills"], "dependents": ["sweep", "kit-prove"] },
+    "kit-select": { "tasks": ["T2.13"], "dependents": [] },
     "kit-prove": { "tasks": ["T2.10", "T2.13", "T2.16", "C24b", "optimize-skills"], "dependents": [] },
     "comment-check": { "tasks": ["C24a", "C24b", "verification-constraints"], "dependents": [] },
     "contract-test": { "tasks": ["T0.4", "T2.6"], "dependents": ["evaluation"] },
