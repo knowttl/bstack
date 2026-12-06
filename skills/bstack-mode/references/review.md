@@ -30,6 +30,8 @@ A finding blocks only when it carries all four of these:
 
 A severe security problem, or harm to money or trading, may block on a concrete explanation of how it happens when a safe reproduction is impractical.
 Everything else, including style, naming, unreached edge cases and possible improvements, is a follow-up and does not block.
+When the reviewed repo has a `docs/review-blocking.md`, load it as that project's layer on top of this bar: a finding that breaches one of its requirements also blocks.
+When the file is absent, this bar alone applies.
 
 ## Report
 
