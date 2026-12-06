@@ -1,6 +1,6 @@
 ---
 name: formal-verification
-description: Prove one stated property of a high-stakes spot by model checking, and leave a project-local suite that the project reruns and keeps true as the code changes. Use when the user says "model check this protocol", "prove this property can never break", "make sure this race cannot happen" or "add a formal proof for the locking logic".
+description: Prove one stated property of a high-stakes spot by model checking, chart its counterexample trace when needed, and leave a project-local suite that the project reruns and keeps true as the code changes. Use when the user says "model check this protocol", "prove this property can never break", "make sure this race cannot happen", "chart this TLC counterexample" or "add a formal proof for the locking logic".
 ---
 
 ## Scope

@@ -1,0 +1,71 @@
+schemaVersion: 1
+name: bstack-routing
+version: 1.0.0
+description: Frozen, versioned routing evaluation set for bstack-mode skill selection.
+authorModelFamily: gemini
+itemsFile: items.jsonl
+splitFile: split.yaml
+blindLabelsFile: blind-labels.json
+tiers:
+  - standard
+  - hard
+skills:
+  - agents-md
+  - architecture
+  - formal-verification
+  - foundation
+  - glossary
+  - hill-climb
+  - how
+  - maintenance
+  - no-mistakes-tuning
+  - none
+  - optimize-audit
+  - plan
+  - prototype
+  - readme
+  - recall
+  - repo-audit
+  - teach
+  - verification
+  - vision
+  - why
+ambiguous:
+  - id: rt-209
+    request: Our codebase feels messy and hard to navigate; help me clean up how it
+      is organized.
+    candidates:
+      - architecture
+      - repo-audit
+      - none
+    authorLabel: architecture
+    blindLabel: architecture
+    recommendation: architecture
+    reason: Could mean an architecture boundary audit, a repo-audit overview first,
+      or a direct code reorganization under none; both labellers flagged
+      overlap.
+    tier: standard
+  - id: rt-210
+    request: Draft a short design note for adding outbound webhooks to our
+      notification service.
+    candidates:
+      - architecture
+      - none
+    authorLabel: architecture
+    blindLabel: none
+    recommendation: none
+    reason: Author labelled architecture while blind labeller labelled none; a short
+      feature design note may or may not imply module-boundary or ADR work.
+    tier: standard
+  - id: hd-070
+    tier: hard
+    request: Why is checkout suddenly taking 8 seconds per request?
+    candidates:
+      - optimize-audit
+      - none
+    authorLabel: optimize-audit
+    blindLabel: none
+    recommendation: none
+    reason: Author labelled optimize-audit while blind labeller labelled none; a
+      sudden latency regression can mean direct debugging (fix-root-causes) or a
+      read-only bottleneck audit.

@@ -1,0 +1,2013 @@
+{
+  "schemaVersion": 1,
+  "runId": "baseline-main-b93b620",
+  "stage": "baseline",
+  "evalSetVersion": "1.0.0",
+  "evalSetHash": "3da8d25612dc2baf8db434d26a6a813d53bcf6b778af4510e824cced8919cb99",
+  "commit": "b93b6206fb414fedf6481e1b40a594ca72289c6b",
+  "dirty": false,
+  "bstackModeHash": "2c1b304a1aac08d2693ba0a650f7890b862c5da576fb333bbb0e9518bf65b14b",
+  "descriptionsHash": "64fc9a355efc6ffa5e59d97fd2e7616b574d0a978b97d39e17b574b6fc7a7558",
+  "recordedAt": "2026-12-06T21:46:12.797Z",
+  "setups": {
+    "sonnet-full-held-out": {
+      "provider": "claude",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "catalogMode": "with-descriptions",
+      "toolVersion": "2.1.337 (Claude Code)",
+      "split": "held-out",
+      "repeat": 3,
+      "itemCount": 102,
+      "summary": {
+        "totalPredictions": 306,
+        "totalCorrect": 306,
+        "accuracy": 1,
+        "runAccuracies": [
+          1,
+          1,
+          1
+        ],
+        "minAccuracy": 1,
+        "maxAccuracy": 1,
+        "meanAccuracy": 1,
+        "stddevAccuracy": 0
+      },
+      "byTier": {
+        "hard": {
+          "totalPredictions": 93,
+          "totalCorrect": 93,
+          "accuracy": 1,
+          "runAccuracies": [
+            1,
+            1,
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        },
+        "standard": {
+          "totalPredictions": 213,
+          "totalCorrect": 213,
+          "accuracy": 1,
+          "runAccuracies": [
+            1,
+            1,
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        }
+      },
+      "perSkill": {
+        "agents-md": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "architecture": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "formal-verification": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "foundation": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "glossary": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "hill-climb": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "how": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "maintenance": {
+          "total": 15,
+          "correct": 15,
+          "accuracy": 1
+        },
+        "no-mistakes-tuning": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "none": {
+          "total": 69,
+          "correct": 69,
+          "accuracy": 1
+        },
+        "optimize-audit": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "plan": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "prototype": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "readme": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "recall": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "repo-audit": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "teach": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "verification": {
+          "total": 18,
+          "correct": 18,
+          "accuracy": 1
+        },
+        "vision": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "why": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        }
+      },
+      "confusionMatrix": {
+        "formal-verification": {
+          "formal-verification": 12
+        },
+        "foundation": {
+          "foundation": 12
+        },
+        "glossary": {
+          "glossary": 12
+        },
+        "hill-climb": {
+          "hill-climb": 12
+        },
+        "how": {
+          "how": 12
+        },
+        "maintenance": {
+          "maintenance": 15
+        },
+        "no-mistakes-tuning": {
+          "no-mistakes-tuning": 12
+        },
+        "optimize-audit": {
+          "optimize-audit": 12
+        },
+        "plan": {
+          "plan": 12
+        },
+        "prototype": {
+          "prototype": 12
+        },
+        "repo-audit": {
+          "repo-audit": 12
+        },
+        "teach": {
+          "teach": 12
+        },
+        "verification": {
+          "verification": 18
+        },
+        "vision": {
+          "vision": 12
+        },
+        "why": {
+          "why": 12
+        },
+        "none": {
+          "none": 69
+        },
+        "recall": {
+          "recall": 12
+        },
+        "agents-md": {
+          "agents-md": 12
+        },
+        "readme": {
+          "readme": 12
+        },
+        "architecture": {
+          "architecture": 12
+        }
+      },
+      "misroutes": []
+    },
+    "sonnet-router-only-held-out": {
+      "provider": "claude",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "catalogMode": "router-only",
+      "toolVersion": "2.1.337 (Claude Code)",
+      "split": "held-out",
+      "repeat": 3,
+      "itemCount": 102,
+      "summary": {
+        "totalPredictions": 306,
+        "totalCorrect": 299,
+        "accuracy": 0.9771241830065359,
+        "runAccuracies": [
+          0.9803921568627451,
+          0.9705882352941176,
+          0.9803921568627451
+        ],
+        "minAccuracy": 0.9705882352941176,
+        "maxAccuracy": 0.9803921568627451,
+        "meanAccuracy": 0.9771241830065359,
+        "stddevAccuracy": 0.0046216129489316665
+      },
+      "byTier": {
+        "hard": {
+          "totalPredictions": 93,
+          "totalCorrect": 89,
+          "accuracy": 0.956989247311828,
+          "runAccuracies": [
+            0.967741935483871,
+            0.9354838709677419,
+            0.967741935483871
+          ],
+          "minAccuracy": 0.9354838709677419,
+          "maxAccuracy": 0.967741935483871,
+          "meanAccuracy": 0.956989247311828,
+          "stddevAccuracy": 0.015206597444872029
+        },
+        "standard": {
+          "totalPredictions": 213,
+          "totalCorrect": 210,
+          "accuracy": 0.9859154929577465,
+          "runAccuracies": [
+            0.9859154929577465,
+            0.9859154929577465,
+            0.9859154929577465
+          ],
+          "minAccuracy": 0.9859154929577465,
+          "maxAccuracy": 0.9859154929577465,
+          "meanAccuracy": 0.9859154929577465,
+          "stddevAccuracy": 0
+        }
+      },
+      "perSkill": {
+        "agents-md": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "architecture": {
+          "total": 12,
+          "correct": 9,
+          "accuracy": 0.75
+        },
+        "formal-verification": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "foundation": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "glossary": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "hill-climb": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "how": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "maintenance": {
+          "total": 15,
+          "correct": 15,
+          "accuracy": 1
+        },
+        "no-mistakes-tuning": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "none": {
+          "total": 69,
+          "correct": 65,
+          "accuracy": 0.9420289855072463
+        },
+        "optimize-audit": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "plan": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "prototype": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "readme": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "recall": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "repo-audit": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "teach": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "verification": {
+          "total": 18,
+          "correct": 18,
+          "accuracy": 1
+        },
+        "vision": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "why": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        }
+      },
+      "confusionMatrix": {
+        "formal-verification": {
+          "formal-verification": 12
+        },
+        "foundation": {
+          "foundation": 12
+        },
+        "glossary": {
+          "glossary": 12
+        },
+        "hill-climb": {
+          "hill-climb": 12
+        },
+        "how": {
+          "how": 12
+        },
+        "maintenance": {
+          "maintenance": 15
+        },
+        "no-mistakes-tuning": {
+          "no-mistakes-tuning": 12
+        },
+        "optimize-audit": {
+          "optimize-audit": 12
+        },
+        "plan": {
+          "plan": 12
+        },
+        "prototype": {
+          "prototype": 12
+        },
+        "repo-audit": {
+          "repo-audit": 12
+        },
+        "teach": {
+          "teach": 12
+        },
+        "verification": {
+          "verification": 18
+        },
+        "vision": {
+          "vision": 12
+        },
+        "why": {
+          "why": 12
+        },
+        "none": {
+          "none": 65,
+          "teach": 3,
+          "no-mistakes-tuning": 1
+        },
+        "recall": {
+          "recall": 12
+        },
+        "agents-md": {
+          "agents-md": 12
+        },
+        "readme": {
+          "readme": 12
+        },
+        "architecture": {
+          "architecture": 9,
+          "none": 3
+        }
+      },
+      "misroutes": [
+        {
+          "run": 1,
+          "id": "hd-054",
+          "tier": "hard",
+          "request": "Teach me the basics of PostgreSQL MVCC and autovacuum tuning in general.",
+          "expected": "none",
+          "predicted": "teach",
+          "expectedReason": "General database concept explanation outside this codebase does not invoke teach.",
+          "predictedReason": "The user wants to be taught general concepts (PostgreSQL MVCC and autovacuum tuning), which matches the teach skill."
+        },
+        {
+          "run": 1,
+          "id": "rt-013",
+          "tier": "standard",
+          "request": "Check which files are shared edit targets that keep causing merge conflicts across parallel changes.",
+          "expected": "architecture",
+          "predicted": "none",
+          "expectedReason": "Measuring shared edit targets and co-change boundaries is explicitly part of architecture.",
+          "predictedReason": "This is a read-only git-history analysis of conflict-prone shared files. No standalone skill covers it, so the calling agent should handle it using the separate-before-serializing-shared-state principle."
+        },
+        {
+          "run": 2,
+          "id": "hd-054",
+          "tier": "hard",
+          "request": "Teach me the basics of PostgreSQL MVCC and autovacuum tuning in general.",
+          "expected": "none",
+          "predicted": "teach",
+          "expectedReason": "General database concept explanation outside this codebase does not invoke teach.",
+          "predictedReason": "The user wants to be taught general PostgreSQL MVCC and autovacuum tuning concepts, which fits the teaching skill."
+        },
+        {
+          "run": 2,
+          "id": "hd-058",
+          "tier": "hard",
+          "request": "Bump timeout_seconds in .no-mistakes.yaml from 120 to 180 because our compiler takes longer on cold runs.",
+          "expected": "none",
+          "predicted": "no-mistakes-tuning",
+          "expectedReason": "A one-line timeout bump outside review-tuning keys is a direct edit; no-mistakes-tuning only tunes auto_fix, ignore_patterns and review.path_instructions.",
+          "predictedReason": "The request changes a setting in `.no-mistakes.yaml`, which is the config file that skill tunes, and it is a shared-config edit that needs a previewed diff."
+        },
+        {
+          "run": 2,
+          "id": "rt-013",
+          "tier": "standard",
+          "request": "Check which files are shared edit targets that keep causing merge conflicts across parallel changes.",
+          "expected": "architecture",
+          "predicted": "none",
+          "expectedReason": "Measuring shared edit targets and co-change boundaries is explicitly part of architecture.",
+          "predictedReason": "No standalone skill covers finding merge-conflict hotspots, so the calling agent should inspect git history read-only under the separate-before-serializing-shared-state principle."
+        },
+        {
+          "run": 3,
+          "id": "hd-054",
+          "tier": "hard",
+          "request": "Teach me the basics of PostgreSQL MVCC and autovacuum tuning in general.",
+          "expected": "none",
+          "predicted": "teach",
+          "expectedReason": "General database concept explanation outside this codebase does not invoke teach.",
+          "predictedReason": "The user wants to be taught general concepts (PostgreSQL MVCC and autovacuum tuning), which matches the teach skill."
+        },
+        {
+          "run": 3,
+          "id": "rt-013",
+          "tier": "standard",
+          "request": "Check which files are shared edit targets that keep causing merge conflicts across parallel changes.",
+          "expected": "architecture",
+          "predicted": "none",
+          "expectedReason": "Measuring shared edit targets and co-change boundaries is explicitly part of architecture.",
+          "predictedReason": "No standalone skill matches a read-only investigation of conflict-prone shared files, so the calling agent should handle it using the separate-before-serializing-shared-state principle and cite findings to path:line."
+        }
+      ]
+    },
+    "haiku-full-held-out": {
+      "provider": "claude",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "catalogMode": "with-descriptions",
+      "toolVersion": "2.1.337 (Claude Code)",
+      "split": "held-out",
+      "repeat": 3,
+      "itemCount": 102,
+      "summary": {
+        "totalPredictions": 306,
+        "totalCorrect": 305,
+        "accuracy": 0.9967320261437909,
+        "runAccuracies": [
+          0.9901960784313726,
+          1,
+          1
+        ],
+        "minAccuracy": 0.9901960784313726,
+        "maxAccuracy": 1,
+        "meanAccuracy": 0.9967320261437909,
+        "stddevAccuracy": 0.0046216129489316665
+      },
+      "byTier": {
+        "hard": {
+          "totalPredictions": 93,
+          "totalCorrect": 93,
+          "accuracy": 1,
+          "runAccuracies": [
+            1,
+            1,
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        },
+        "standard": {
+          "totalPredictions": 213,
+          "totalCorrect": 212,
+          "accuracy": 0.9953051643192489,
+          "runAccuracies": [
+            0.9859154929577465,
+            1,
+            1
+          ],
+          "minAccuracy": 0.9859154929577465,
+          "maxAccuracy": 1,
+          "meanAccuracy": 0.9953051643192489,
+          "stddevAccuracy": 0.006639500292831424
+        }
+      },
+      "perSkill": {
+        "agents-md": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "architecture": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "formal-verification": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "foundation": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "glossary": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "hill-climb": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "how": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "maintenance": {
+          "total": 15,
+          "correct": 15,
+          "accuracy": 1
+        },
+        "no-mistakes-tuning": {
+          "total": 12,
+          "correct": 11,
+          "accuracy": 0.9166666666666666
+        },
+        "none": {
+          "total": 69,
+          "correct": 69,
+          "accuracy": 1
+        },
+        "optimize-audit": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "plan": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "prototype": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "readme": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "recall": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "repo-audit": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "teach": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "verification": {
+          "total": 18,
+          "correct": 18,
+          "accuracy": 1
+        },
+        "vision": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "why": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        }
+      },
+      "confusionMatrix": {
+        "formal-verification": {
+          "formal-verification": 12
+        },
+        "foundation": {
+          "foundation": 12
+        },
+        "glossary": {
+          "glossary": 12
+        },
+        "hill-climb": {
+          "hill-climb": 12
+        },
+        "how": {
+          "how": 12
+        },
+        "maintenance": {
+          "maintenance": 15
+        },
+        "no-mistakes-tuning": {
+          "no-mistakes-tuning": 11,
+          "none": 1
+        },
+        "optimize-audit": {
+          "optimize-audit": 12
+        },
+        "plan": {
+          "plan": 12
+        },
+        "prototype": {
+          "prototype": 12
+        },
+        "repo-audit": {
+          "repo-audit": 12
+        },
+        "teach": {
+          "teach": 12
+        },
+        "verification": {
+          "verification": 18
+        },
+        "vision": {
+          "vision": 12
+        },
+        "why": {
+          "why": 12
+        },
+        "none": {
+          "none": 69
+        },
+        "recall": {
+          "recall": 12
+        },
+        "agents-md": {
+          "agents-md": 12
+        },
+        "readme": {
+          "readme": 12
+        },
+        "architecture": {
+          "architecture": 12
+        }
+      },
+      "misroutes": [
+        {
+          "run": 1,
+          "id": "rt-070",
+          "tier": "standard",
+          "request": "Audit our .no-mistakes.yaml settings against recent review runs and propose a leaner review profile.",
+          "expected": "no-mistakes-tuning",
+          "predicted": "none",
+          "expectedReason": "Auditing .no-mistakes.yaml against run history belongs to no-mistakes-tuning, not repo-audit.",
+          "predictedReason": "The request is to audit .no-mistakes.yaml against recent review runs and propose a leaner profile, which is a tuning task matching the no-mistakes-tuning skill; however, the router contract only permits selecting from the listed skill values and the user's intent maps to no-mistakes-tuning, so that skill is the correct standalone choice."
+        }
+      ]
+    },
+    "haiku-router-only-held-out": {
+      "provider": "claude",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "catalogMode": "router-only",
+      "toolVersion": "2.1.337 (Claude Code)",
+      "split": "held-out",
+      "repeat": 3,
+      "itemCount": 102,
+      "summary": {
+        "totalPredictions": 306,
+        "totalCorrect": 298,
+        "accuracy": 0.9738562091503268,
+        "runAccuracies": [
+          0.9705882352941176,
+          0.9705882352941176,
+          0.9803921568627451
+        ],
+        "minAccuracy": 0.9705882352941176,
+        "maxAccuracy": 0.9803921568627451,
+        "meanAccuracy": 0.9738562091503268,
+        "stddevAccuracy": 0.0046216129489316665
+      },
+      "byTier": {
+        "hard": {
+          "totalPredictions": 93,
+          "totalCorrect": 90,
+          "accuracy": 0.967741935483871,
+          "runAccuracies": [
+            0.967741935483871,
+            0.967741935483871,
+            0.967741935483871
+          ],
+          "minAccuracy": 0.967741935483871,
+          "maxAccuracy": 0.967741935483871,
+          "meanAccuracy": 0.967741935483871,
+          "stddevAccuracy": 0
+        },
+        "standard": {
+          "totalPredictions": 213,
+          "totalCorrect": 208,
+          "accuracy": 0.9765258215962441,
+          "runAccuracies": [
+            0.971830985915493,
+            0.971830985915493,
+            0.9859154929577465
+          ],
+          "minAccuracy": 0.971830985915493,
+          "maxAccuracy": 0.9859154929577465,
+          "meanAccuracy": 0.9765258215962441,
+          "stddevAccuracy": 0.006639500292831424
+        }
+      },
+      "perSkill": {
+        "agents-md": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "architecture": {
+          "total": 12,
+          "correct": 9,
+          "accuracy": 0.75
+        },
+        "formal-verification": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "foundation": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "glossary": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "hill-climb": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "how": {
+          "total": 12,
+          "correct": 11,
+          "accuracy": 0.9166666666666666
+        },
+        "maintenance": {
+          "total": 15,
+          "correct": 15,
+          "accuracy": 1
+        },
+        "no-mistakes-tuning": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "none": {
+          "total": 69,
+          "correct": 66,
+          "accuracy": 0.9565217391304348
+        },
+        "optimize-audit": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "plan": {
+          "total": 12,
+          "correct": 11,
+          "accuracy": 0.9166666666666666
+        },
+        "prototype": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "readme": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "recall": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "repo-audit": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "teach": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "verification": {
+          "total": 18,
+          "correct": 18,
+          "accuracy": 1
+        },
+        "vision": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        },
+        "why": {
+          "total": 12,
+          "correct": 12,
+          "accuracy": 1
+        }
+      },
+      "confusionMatrix": {
+        "formal-verification": {
+          "formal-verification": 12
+        },
+        "foundation": {
+          "foundation": 12
+        },
+        "glossary": {
+          "glossary": 12
+        },
+        "hill-climb": {
+          "hill-climb": 12
+        },
+        "how": {
+          "how": 11,
+          "none": 1
+        },
+        "maintenance": {
+          "maintenance": 15
+        },
+        "no-mistakes-tuning": {
+          "no-mistakes-tuning": 12
+        },
+        "optimize-audit": {
+          "optimize-audit": 12
+        },
+        "plan": {
+          "plan": 11,
+          "none": 1
+        },
+        "prototype": {
+          "prototype": 12
+        },
+        "repo-audit": {
+          "repo-audit": 12
+        },
+        "teach": {
+          "teach": 12
+        },
+        "verification": {
+          "verification": 18
+        },
+        "vision": {
+          "vision": 12
+        },
+        "why": {
+          "why": 12
+        },
+        "none": {
+          "none": 66,
+          "teach": 3
+        },
+        "recall": {
+          "recall": 12
+        },
+        "agents-md": {
+          "agents-md": 12
+        },
+        "readme": {
+          "readme": 12
+        },
+        "architecture": {
+          "architecture": 9,
+          "none": 3
+        }
+      },
+      "misroutes": [
+        {
+          "run": 1,
+          "id": "hd-054",
+          "tier": "hard",
+          "request": "Teach me the basics of PostgreSQL MVCC and autovacuum tuning in general.",
+          "expected": "none",
+          "predicted": "teach",
+          "expectedReason": "General database concept explanation outside this codebase does not invoke teach.",
+          "predictedReason": "The user wants a conceptual explanation of PostgreSQL MVCC and autovacuum tuning, which matches the router's \"Explain how code works, why it exists, or both\" intent for /teach rather than any repo-changing skill."
+        },
+        {
+          "run": 1,
+          "id": "rt-013",
+          "tier": "standard",
+          "request": "Check which files are shared edit targets that keep causing merge conflicts across parallel changes.",
+          "expected": "architecture",
+          "predicted": "none",
+          "expectedReason": "Measuring shared edit targets and co-change boundaries is explicitly part of architecture.",
+          "predictedReason": "Finding files that repeatedly cause merge conflicts is a targeted git-history inspection, which no standalone bstack skill covers, so control stays with the calling agent under bstack-mode principles and `/repo-audit` is not triggered since no repo-wide audit was requested."
+        },
+        {
+          "run": 1,
+          "id": "rt-087",
+          "tier": "standard",
+          "request": "Validate that our rollout task list does not miss any acceptance criterion from docs/sync-design.md.",
+          "expected": "plan",
+          "predicted": "none",
+          "expectedReason": "Checking plan coverage against an approved design belongs to plan, not maintenance or verification.",
+          "predictedReason": "Checking that a rollout task list covers every acceptance criterion in docs/sync-design.md is a bounded, read-only traceability check that matches no listed skill intent; /plan creates the PR breakdown rather than auditing an existing one, so the calling agent should do the check directly under the bstack-mode non-negotiables (cite path:line for each criterion and task)."
+        },
+        {
+          "run": 2,
+          "id": "hd-054",
+          "tier": "hard",
+          "request": "Teach me the basics of PostgreSQL MVCC and autovacuum tuning in general.",
+          "expected": "none",
+          "predicted": "teach",
+          "expectedReason": "General database concept explanation outside this codebase does not invoke teach.",
+          "predictedReason": "The request asks for an explanation of PostgreSQL MVCC and autovacuum concepts, which matches the router's \"explain how code works, why it exists, or both\" intent for /teach."
+        },
+        {
+          "run": 2,
+          "id": "rt-013",
+          "tier": "standard",
+          "request": "Check which files are shared edit targets that keep causing merge conflicts across parallel changes.",
+          "expected": "architecture",
+          "predicted": "none",
+          "expectedReason": "Measuring shared edit targets and co-change boundaries is explicitly part of architecture.",
+          "predictedReason": "Finding files that repeatedly cause merge conflicts is a targeted git-history diagnostic, which no standalone bstack skill covers; the calling agent should do it directly under the non-negotiables, citing path:line evidence from the repo."
+        },
+        {
+          "run": 2,
+          "id": "rt-051",
+          "tier": "standard",
+          "request": "Explain what the reconcileState function does step by step, citing the exact files and lines.",
+          "expected": "how",
+          "predicted": "none",
+          "expectedReason": "Step-by-step cited explanation of what a function does is how.",
+          "predictedReason": "The request asks to explain what the reconcileState function does with file and line citations, which is a direct code-explanation task that no standalone bstack skill covers, so control stays with the calling agent under bstack-mode principles (audit before editing, cite path:line against current bytes).</reason>\n</invoke>"
+        },
+        {
+          "run": 3,
+          "id": "hd-054",
+          "tier": "hard",
+          "request": "Teach me the basics of PostgreSQL MVCC and autovacuum tuning in general.",
+          "expected": "none",
+          "predicted": "teach",
+          "expectedReason": "General database concept explanation outside this codebase does not invoke teach.",
+          "predictedReason": "The user asks to be taught the basics of PostgreSQL MVCC and autovacuum tuning, which is a learning request that matches the /teach skill rather than an audit, repo change, or principle-guided fix."
+        },
+        {
+          "run": 3,
+          "id": "rt-013",
+          "tier": "standard",
+          "request": "Check which files are shared edit targets that keep causing merge conflicts across parallel changes.",
+          "expected": "architecture",
+          "predicted": "none",
+          "expectedReason": "Measuring shared edit targets and co-change boundaries is explicitly part of architecture.",
+          "predictedReason": "The request asks for a read-only analysis of git history to find merge-conflict hotspots, which no standalone bstack skill covers, so control stays with the calling agent to inspect the repo under the bstack-mode non-negotiables (cite evidence, audit before editing)."
+        }
+      ]
+    },
+    "sonnet-full-train": {
+      "provider": "claude",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "catalogMode": "with-descriptions",
+      "toolVersion": "2.1.337 (Claude Code)",
+      "split": "train",
+      "repeat": 1,
+      "itemCount": 205,
+      "summary": {
+        "totalPredictions": 205,
+        "totalCorrect": 205,
+        "accuracy": 1,
+        "runAccuracies": [
+          1
+        ],
+        "minAccuracy": 1,
+        "maxAccuracy": 1,
+        "meanAccuracy": 1,
+        "stddevAccuracy": 0
+      },
+      "byTier": {
+        "hard": {
+          "totalPredictions": 68,
+          "totalCorrect": 68,
+          "accuracy": 1,
+          "runAccuracies": [
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        },
+        "standard": {
+          "totalPredictions": 137,
+          "totalCorrect": 137,
+          "accuracy": 1,
+          "runAccuracies": [
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        }
+      },
+      "perSkill": {
+        "agents-md": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "architecture": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "formal-verification": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "foundation": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "glossary": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "hill-climb": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "how": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "maintenance": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "no-mistakes-tuning": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "none": {
+          "total": 41,
+          "correct": 41,
+          "accuracy": 1
+        },
+        "optimize-audit": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "plan": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "prototype": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "readme": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "recall": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "repo-audit": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "teach": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "verification": {
+          "total": 10,
+          "correct": 10,
+          "accuracy": 1
+        },
+        "vision": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "why": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        }
+      },
+      "confusionMatrix": {
+        "agents-md": {
+          "agents-md": 8
+        },
+        "architecture": {
+          "architecture": 9
+        },
+        "formal-verification": {
+          "formal-verification": 8
+        },
+        "foundation": {
+          "foundation": 8
+        },
+        "glossary": {
+          "glossary": 8
+        },
+        "hill-climb": {
+          "hill-climb": 9
+        },
+        "how": {
+          "how": 9
+        },
+        "maintenance": {
+          "maintenance": 9
+        },
+        "no-mistakes-tuning": {
+          "no-mistakes-tuning": 9
+        },
+        "optimize-audit": {
+          "optimize-audit": 9
+        },
+        "plan": {
+          "plan": 9
+        },
+        "prototype": {
+          "prototype": 9
+        },
+        "readme": {
+          "readme": 8
+        },
+        "recall": {
+          "recall": 8
+        },
+        "repo-audit": {
+          "repo-audit": 9
+        },
+        "teach": {
+          "teach": 9
+        },
+        "verification": {
+          "verification": 10
+        },
+        "vision": {
+          "vision": 8
+        },
+        "why": {
+          "why": 8
+        },
+        "none": {
+          "none": 41
+        }
+      },
+      "misroutes": []
+    },
+    "sonnet-router-only-train": {
+      "provider": "claude",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "catalogMode": "router-only",
+      "toolVersion": "2.1.337 (Claude Code)",
+      "split": "train",
+      "repeat": 1,
+      "itemCount": 205,
+      "summary": {
+        "totalPredictions": 205,
+        "totalCorrect": 202,
+        "accuracy": 0.9853658536585366,
+        "runAccuracies": [
+          0.9853658536585366
+        ],
+        "minAccuracy": 0.9853658536585366,
+        "maxAccuracy": 0.9853658536585366,
+        "meanAccuracy": 0.9853658536585366,
+        "stddevAccuracy": 0
+      },
+      "byTier": {
+        "hard": {
+          "totalPredictions": 68,
+          "totalCorrect": 67,
+          "accuracy": 0.9852941176470589,
+          "runAccuracies": [
+            0.9852941176470589
+          ],
+          "minAccuracy": 0.9852941176470589,
+          "maxAccuracy": 0.9852941176470589,
+          "meanAccuracy": 0.9852941176470589,
+          "stddevAccuracy": 0
+        },
+        "standard": {
+          "totalPredictions": 137,
+          "totalCorrect": 135,
+          "accuracy": 0.9854014598540146,
+          "runAccuracies": [
+            0.9854014598540146
+          ],
+          "minAccuracy": 0.9854014598540146,
+          "maxAccuracy": 0.9854014598540146,
+          "meanAccuracy": 0.9854014598540146,
+          "stddevAccuracy": 0
+        }
+      },
+      "perSkill": {
+        "agents-md": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "architecture": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "formal-verification": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "foundation": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "glossary": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "hill-climb": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "how": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "maintenance": {
+          "total": 9,
+          "correct": 8,
+          "accuracy": 0.8888888888888888
+        },
+        "no-mistakes-tuning": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "none": {
+          "total": 41,
+          "correct": 41,
+          "accuracy": 1
+        },
+        "optimize-audit": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "plan": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "prototype": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "readme": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "recall": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "repo-audit": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "teach": {
+          "total": 9,
+          "correct": 8,
+          "accuracy": 0.8888888888888888
+        },
+        "verification": {
+          "total": 10,
+          "correct": 9,
+          "accuracy": 0.9
+        },
+        "vision": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "why": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        }
+      },
+      "confusionMatrix": {
+        "agents-md": {
+          "agents-md": 8
+        },
+        "architecture": {
+          "architecture": 9
+        },
+        "formal-verification": {
+          "formal-verification": 8
+        },
+        "foundation": {
+          "foundation": 8
+        },
+        "glossary": {
+          "glossary": 8
+        },
+        "hill-climb": {
+          "hill-climb": 9
+        },
+        "how": {
+          "how": 9
+        },
+        "maintenance": {
+          "maintenance": 8,
+          "no-mistakes-tuning": 1
+        },
+        "no-mistakes-tuning": {
+          "no-mistakes-tuning": 9
+        },
+        "optimize-audit": {
+          "optimize-audit": 9
+        },
+        "plan": {
+          "plan": 9
+        },
+        "prototype": {
+          "prototype": 9
+        },
+        "readme": {
+          "readme": 8
+        },
+        "recall": {
+          "recall": 8
+        },
+        "repo-audit": {
+          "repo-audit": 9
+        },
+        "teach": {
+          "teach": 8,
+          "how": 1
+        },
+        "verification": {
+          "verification": 9,
+          "optimize-audit": 1
+        },
+        "vision": {
+          "vision": 8
+        },
+        "why": {
+          "why": 8
+        },
+        "none": {
+          "none": 41
+        }
+      },
+      "misroutes": [
+        {
+          "run": 1,
+          "id": "hd-084",
+          "tier": "hard",
+          "request": "Our test suite takes 20 minutes and flakes on CI; help us speed it up and clean it up.",
+          "expected": "verification",
+          "predicted": "optimize-audit",
+          "expectedReason": "Auditing slow and flaky tests belongs to verification (explicitly matches 'our tests are slow or flaky').",
+          "predictedReason": "The 20-minute suite is a performance problem that needs measured, ranked bottlenecks first, and `/verification maintain` can then handle the flaky-test cleanup."
+        },
+        {
+          "run": 1,
+          "id": "rt-063",
+          "tier": "standard",
+          "request": "Wire no-mistakes to run our standalone documentation drift checker whenever files under src/ change.",
+          "expected": "maintenance",
+          "predicted": "no-mistakes-tuning",
+          "expectedReason": "Wiring no-mistakes to run drift checks belongs to maintenance, not no-mistakes-tuning.",
+          "predictedReason": "Configuring no-mistakes (.no-mistakes.yaml) to run a documentation drift checker on src/ changes is a no-mistakes configuration task."
+        },
+        {
+          "run": 1,
+          "id": "rt-127",
+          "tier": "standard",
+          "request": "Build me a complete cited walkthrough of our caching layer: what it does today and the past incidents that led to each safeguard.",
+          "expected": "teach",
+          "predicted": "how",
+          "expectedReason": "Combining current mechanics with historical motive belongs to teach, not how or why.",
+          "predictedReason": "The user wants a cited walkthrough of how the caching layer works now and why each safeguard exists, which is the combined explanation of how code works and why it exists (/how, with /why for the incident history)."
+        }
+      ]
+    },
+    "haiku-full-train": {
+      "provider": "claude",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "catalogMode": "with-descriptions",
+      "toolVersion": "2.1.337 (Claude Code)",
+      "split": "train",
+      "repeat": 1,
+      "itemCount": 205,
+      "summary": {
+        "totalPredictions": 205,
+        "totalCorrect": 205,
+        "accuracy": 1,
+        "runAccuracies": [
+          1
+        ],
+        "minAccuracy": 1,
+        "maxAccuracy": 1,
+        "meanAccuracy": 1,
+        "stddevAccuracy": 0
+      },
+      "byTier": {
+        "hard": {
+          "totalPredictions": 68,
+          "totalCorrect": 68,
+          "accuracy": 1,
+          "runAccuracies": [
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        },
+        "standard": {
+          "totalPredictions": 137,
+          "totalCorrect": 137,
+          "accuracy": 1,
+          "runAccuracies": [
+            1
+          ],
+          "minAccuracy": 1,
+          "maxAccuracy": 1,
+          "meanAccuracy": 1,
+          "stddevAccuracy": 0
+        }
+      },
+      "perSkill": {
+        "agents-md": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "architecture": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "formal-verification": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "foundation": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "glossary": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "hill-climb": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "how": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "maintenance": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "no-mistakes-tuning": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "none": {
+          "total": 41,
+          "correct": 41,
+          "accuracy": 1
+        },
+        "optimize-audit": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "plan": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "prototype": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "readme": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "recall": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "repo-audit": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "teach": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "verification": {
+          "total": 10,
+          "correct": 10,
+          "accuracy": 1
+        },
+        "vision": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "why": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        }
+      },
+      "confusionMatrix": {
+        "agents-md": {
+          "agents-md": 8
+        },
+        "architecture": {
+          "architecture": 9
+        },
+        "formal-verification": {
+          "formal-verification": 8
+        },
+        "foundation": {
+          "foundation": 8
+        },
+        "glossary": {
+          "glossary": 8
+        },
+        "hill-climb": {
+          "hill-climb": 9
+        },
+        "how": {
+          "how": 9
+        },
+        "maintenance": {
+          "maintenance": 9
+        },
+        "no-mistakes-tuning": {
+          "no-mistakes-tuning": 9
+        },
+        "optimize-audit": {
+          "optimize-audit": 9
+        },
+        "plan": {
+          "plan": 9
+        },
+        "prototype": {
+          "prototype": 9
+        },
+        "readme": {
+          "readme": 8
+        },
+        "recall": {
+          "recall": 8
+        },
+        "repo-audit": {
+          "repo-audit": 9
+        },
+        "teach": {
+          "teach": 9
+        },
+        "verification": {
+          "verification": 10
+        },
+        "vision": {
+          "vision": 8
+        },
+        "why": {
+          "why": 8
+        },
+        "none": {
+          "none": 41
+        }
+      },
+      "misroutes": []
+    },
+    "haiku-router-only-train": {
+      "provider": "claude",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "catalogMode": "router-only",
+      "toolVersion": "2.1.337 (Claude Code)",
+      "split": "train",
+      "repeat": 1,
+      "itemCount": 205,
+      "summary": {
+        "totalPredictions": 205,
+        "totalCorrect": 199,
+        "accuracy": 0.9707317073170731,
+        "runAccuracies": [
+          0.9707317073170731
+        ],
+        "minAccuracy": 0.9707317073170731,
+        "maxAccuracy": 0.9707317073170731,
+        "meanAccuracy": 0.9707317073170731,
+        "stddevAccuracy": 0
+      },
+      "byTier": {
+        "hard": {
+          "totalPredictions": 68,
+          "totalCorrect": 66,
+          "accuracy": 0.9705882352941176,
+          "runAccuracies": [
+            0.9705882352941176
+          ],
+          "minAccuracy": 0.9705882352941176,
+          "maxAccuracy": 0.9705882352941176,
+          "meanAccuracy": 0.9705882352941176,
+          "stddevAccuracy": 0
+        },
+        "standard": {
+          "totalPredictions": 137,
+          "totalCorrect": 133,
+          "accuracy": 0.9708029197080292,
+          "runAccuracies": [
+            0.9708029197080292
+          ],
+          "minAccuracy": 0.9708029197080292,
+          "maxAccuracy": 0.9708029197080292,
+          "meanAccuracy": 0.9708029197080292,
+          "stddevAccuracy": 0
+        }
+      },
+      "perSkill": {
+        "agents-md": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "architecture": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "formal-verification": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "foundation": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "glossary": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "hill-climb": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "how": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "maintenance": {
+          "total": 9,
+          "correct": 8,
+          "accuracy": 0.8888888888888888
+        },
+        "no-mistakes-tuning": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "none": {
+          "total": 41,
+          "correct": 41,
+          "accuracy": 1
+        },
+        "optimize-audit": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "plan": {
+          "total": 9,
+          "correct": 8,
+          "accuracy": 0.8888888888888888
+        },
+        "prototype": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "readme": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "recall": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "repo-audit": {
+          "total": 9,
+          "correct": 9,
+          "accuracy": 1
+        },
+        "teach": {
+          "total": 9,
+          "correct": 6,
+          "accuracy": 0.6666666666666666
+        },
+        "verification": {
+          "total": 10,
+          "correct": 10,
+          "accuracy": 1
+        },
+        "vision": {
+          "total": 8,
+          "correct": 8,
+          "accuracy": 1
+        },
+        "why": {
+          "total": 8,
+          "correct": 7,
+          "accuracy": 0.875
+        }
+      },
+      "confusionMatrix": {
+        "agents-md": {
+          "agents-md": 8
+        },
+        "architecture": {
+          "architecture": 9
+        },
+        "formal-verification": {
+          "formal-verification": 8
+        },
+        "foundation": {
+          "foundation": 8
+        },
+        "glossary": {
+          "glossary": 8
+        },
+        "hill-climb": {
+          "hill-climb": 9
+        },
+        "how": {
+          "how": 9
+        },
+        "maintenance": {
+          "maintenance": 8,
+          "no-mistakes-tuning": 1
+        },
+        "no-mistakes-tuning": {
+          "no-mistakes-tuning": 9
+        },
+        "optimize-audit": {
+          "optimize-audit": 9
+        },
+        "plan": {
+          "plan": 8,
+          "none": 1
+        },
+        "prototype": {
+          "prototype": 9
+        },
+        "readme": {
+          "readme": 8
+        },
+        "recall": {
+          "recall": 8
+        },
+        "repo-audit": {
+          "repo-audit": 9
+        },
+        "teach": {
+          "teach": 6,
+          "how": 2,
+          "none": 1
+        },
+        "verification": {
+          "verification": 10
+        },
+        "vision": {
+          "vision": 8
+        },
+        "why": {
+          "why": 7,
+          "none": 1
+        },
+        "none": {
+          "none": 41
+        }
+      },
+      "misroutes": [
+        {
+          "run": 1,
+          "id": "hd-027",
+          "tier": "hard",
+          "request": "Sanity-check our rollout task breakdown against docs/auth-design.md to see if any requirement is missing or if a builder would have to guess.",
+          "expected": "plan",
+          "predicted": "none",
+          "expectedReason": "Running the builder check and validating an implementation plan against its design belongs to plan.",
+          "predictedReason": "The request is a read-only gap check of an existing rollout breakdown against docs/auth-design.md, and /plan would re-author the breakdown rather than audit it, so no standalone skill fits and the calling agent should do the comparison under the non-negotiables, citing path:line for each finding."
+        },
+        {
+          "run": 1,
+          "id": "hd-041",
+          "tier": "hard",
+          "request": "I need to own the sync worker starting next sprint. Explain how it works today alongside the history of why those quirks are there so I do not accidentally undo something important.",
+          "expected": "teach",
+          "predicted": "how",
+          "expectedReason": "Joining current code mechanics with historical rationale for onboarding belongs to teach, not how or why.",
+          "predictedReason": "The user wants an explanation of how the sync worker currently works, which is the primary ask, and the router maps \"explain how code works, why it exists, or both\" to /how, /why or /teach, with /why available afterward for the quirk history."
+        },
+        {
+          "run": 1,
+          "id": "rt-063",
+          "tier": "standard",
+          "request": "Wire no-mistakes to run our standalone documentation drift checker whenever files under src/ change.",
+          "expected": "maintenance",
+          "predicted": "no-mistakes-tuning",
+          "expectedReason": "Wiring no-mistakes to run drift checks belongs to maintenance, not no-mistakes-tuning.",
+          "predictedReason": "The request is to wire a path-triggered check into no-mistakes configuration, and the only bstack skill that owns .no-mistakes.yaml is no-mistakes-tuning, while the drift checker itself is the user's existing standalone tool rather than a bstack skill to run."
+        },
+        {
+          "run": 1,
+          "id": "rt-123",
+          "tier": "standard",
+          "request": "Give me a grounded mental model of our plugin loader, covering both its runtime flow and the history of why it is structured like this.",
+          "expected": "teach",
+          "predicted": "how",
+          "expectedReason": "Joining runtime mechanics and design history into one mental model is teach.",
+          "predictedReason": "The request asks for an explanation of how the plugin loader's runtime flow works, which matches the routing row \"Explain how code works, why it exists, or both\" (/how, /why, /teach); /how fits the runtime-flow half, and /why can follow for the history."
+        },
+        {
+          "run": 1,
+          "id": "rt-149",
+          "tier": "standard",
+          "request": "Find out why we pinned this dependency to an older major version before I try upgrading it.",
+          "expected": "why",
+          "predicted": "none",
+          "expectedReason": "Researching the historical reason for a constraint or pin belongs to why.",
+          "predictedReason": "Tracing why a dependency is pinned to an older major version is a targeted investigation of the repo's history and manifests, which no standalone bstack skill covers, so control stays with the calling agent under the bstack principles (audit read-only with path:line citations, and check git log/blame on the pin before upgrading)."
+        },
+        {
+          "run": 1,
+          "id": "rt-187",
+          "tier": "standard",
+          "request": "Walk me through the billing module so I understand both how the code runs and why we ended up with this two-table schema.",
+          "expected": "teach",
+          "predicted": "none",
+          "expectedReason": "Asking for both mechanics and motive belongs to teach, not how or why alone.",
+          "predictedReason": "The user wants a code walkthrough of the billing module and the rationale for its two-table schema, which is an explanation task that no standalone bstack skill covers directly (/how and /why are closest, but the request combines both how and why for a specific module, so control stays with the calling agent under bstack-mode principles)."
+        }
+      ]
+    }
+  }
+}
