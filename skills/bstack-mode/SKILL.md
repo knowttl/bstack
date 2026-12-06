@@ -34,6 +34,7 @@ Do not force a standalone skill on a near-match when the request is ordinary cod
 | Scaffold a brand-new empty project or first working version for an approved idea (pick stack, layout and setup commands) | `/foundation` |
 | Create or maintain a real-product verification kit, audit slow, flaky or mocked tests, or add comment/slop checks | `/verification` (`create` or `maintain`) |
 | Turn a repeated mistake from commits, PRs or transcripts into a proven check | `/verification correct` |
+| Garden the repo: find weeds that recur twice or more across its history and code (reverts, workaround markers, skipped tests, god files, test-map gaps) and route each to its owner, or stop with no action | `/garden` |
 | Prove a high-stakes concurrency, retry, lock or state-machine property with a model checker, maintain a formal suite, or chart a TLC counterexample trace | `/formal-verification` |
 | Register docs and code scopes, wire no-mistakes doc-drift checks, or sweep the whole repo for stale docs and checks | `/maintenance` (`create` or `sweep`) |
 | Create, slim down or audit `AGENTS.md` / `CLAUDE.md` pointers | `/agents-md` |

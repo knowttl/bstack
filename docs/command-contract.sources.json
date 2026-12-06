@@ -53,5 +53,6 @@
   "runtime/scripts/commands/formal-chart.contract.md",
   "runtime/scripts/lib/formal-suite.contract.md",
   "runtime/scripts/commands/transcripts.contract.md",
+  "runtime/scripts/commands/garden-scan.contract.md",
   "runtime/prototype-skill.contract.md"
 ]
