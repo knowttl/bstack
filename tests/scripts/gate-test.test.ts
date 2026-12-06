@@ -361,3 +361,15 @@ test('a full run ignores cached passes and runs every suite', async t => {
   assert.match(result.stdout, /SUITE history\n/)
   assert.deepEqual(JSON.parse(await readFile(join(repo, '.cache/full-suite.json'), 'utf8')).suites, suites)
 })
+
+test('a cached always-run suite reruns when a skill it reads changes', async t => {
+  const repo = await fixture(t, { realRunner: true })
+  await put(repo, 'skills/glossary/agents/openai.yaml', 'policy:\n  allow_implicit_invocation: true\n')
+  await put(repo, 'tests/scripts/skill-skeleton.test.ts', "import test from 'node:test'\nimport assert from 'node:assert/strict'\nimport { readFileSync } from 'node:fs'\ntest('skeleton policy', () => assert.match(readFileSync('skills/glossary/agents/openai.yaml', 'utf8'), /allow_implicit_invocation: true/))\n")
+  const first = runner(repo, '--task', 'T3.1')
+  assert.equal(first.status, 0, first.stdout + first.stderr)
+  await put(repo, 'skills/glossary/agents/openai.yaml', 'policy:\n  allow_implicit_invocation: false\n')
+  const changed = runner(repo, '--task', 'T3.1')
+  assert.equal(changed.status, 1, changed.stdout + changed.stderr)
+  assert.match(changed.stdout, /not ok .*skeleton policy/)
+})

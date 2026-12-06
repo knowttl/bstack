@@ -7,9 +7,10 @@ type Passes = Record<string, string>
 
 export async function suiteKeys(root: string, suites: readonly string[]) {
   const affected = await loadAffected(root)
+  const all = (await inputs(root)).files
   const shared = []
   const byTask = new Map<string, { path: string }[]>()
-  for (const file of (await inputs(root)).files) {
+  for (const file of all) {
     let tasks
     try {
       tasks = affected.select(file.path).tasks
@@ -22,7 +23,8 @@ export async function suiteKeys(root: string, suites: readonly string[]) {
   const keys = new Map<string, string>()
   for (const suite of suites) {
     const owners = Object.keys(affected.registry).filter(id => affected.registry[id].includes(suite))
-    const files = [...new Set(owners.flatMap(id => byTask.get(id) ?? []))].sort((a, b) => a.path < b.path ? -1 : 1)
+    const files = owners.some(id => affected.always.includes(id)) ? all :
+      [...new Set(owners.flatMap(id => byTask.get(id) ?? []))].sort((a, b) => a.path < b.path ? -1 : 1)
     keys.set(suite, hash(JSON.stringify({ node: process.version, suite, shared, files })))
   }
   return keys

@@ -240,6 +240,7 @@ It passes suite paths relative to its checkout so Node's test-path globbing cann
 It runs suite files on at most a third of Node's available parallelism at once, so a run leaves most cores free; set `BSTACK_TEST_CONCURRENCY` to a positive integer to override that cap.
 A `--task` run skips each selected suite whose inputs are unchanged since it last passed, and reports it as cached.
 A suite's inputs are every repository file that `tests/affected.json` maps to a task registering that suite, every file the map cannot narrow (shared infrastructure or unmapped paths), and the Node version.
+A suite registered by an `always` task, which the gate selects for every change, takes every repository file as its inputs.
 Passing suites record a hash of those inputs in `.cache/suite-passes.json`; a missing, stale or unreadable entry runs the suite again.
 `npm test` without arguments ignores these records and runs every suite, as the full baseline and the evidence capture require.
 
