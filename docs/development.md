@@ -84,6 +84,8 @@ Review and update the developer checkout explicitly, then rerun with `--link` to
 An existing source runtime that differs from the pin is preserved; prepare it explicitly in that checkout before retrying.
 Link uninstall removes only the owned link and its external records, preserving the entire target, including its runtime and edits.
 Changed or replaced links block instead of being adopted.
+Rerunning with `--link` over an unedited copy install migrates it to a link and keeps the old copy in a `.bstack-backup-*` folder; edited or unknown folders block until their displayed `--replace` decision is given.
+That migration needs Linux with `python3` on `PATH` for its atomic swap, and only one installer run per scope proceeds at a time.
 The [installer contract](command-contract.md#installer-copy-and-preview-c25a) describes ownership, conflict decisions and failure recovery.
 An exact clean semantic Git tag is reported as the source version, while untagged or dirty sources are explicitly labelled development.
 Installation tests use disposable release snapshots and a locally packed fake runtime, and do not establish real Windows/macOS runs or current-agent skill loading.
