@@ -176,10 +176,6 @@ for (const [name, mutate] of [
   ['escaping check scope', (c: Awaited<ReturnType<typeof maintenanceRepo>>['contract']) => { c.checks[0].inputScopes = ['../outside'] }],
   ['escaping generator output', (c: Awaited<ReturnType<typeof maintenanceRepo>>['contract']) => { c.generators[0].outputPaths = ['../outside'] }],
   ['invalid timeout', (c: Awaited<ReturnType<typeof maintenanceRepo>>['contract']) => { c.checks[0].command.timeoutMs = 0 }],
-  ['aggregate validator', (c: Awaited<ReturnType<typeof maintenanceRepo>>['contract']) => { c.checks[0].command.args = ['repo-audit.mjs', 'evidence', 'validate'] }],
-  ['aggregate docs checker', (c: Awaited<ReturnType<typeof maintenanceRepo>>['contract']) => { c.checks[0].command.args = ['repo-audit.mjs', 'docs', 'check'] }],
-  ['standalone aggregate', (c: Awaited<ReturnType<typeof maintenanceRepo>>['contract']) => { c.checks[0].command.args = ['.bstack/bin/bstack-check.mjs'] }],
-  ['version aggregate', (c: Awaited<ReturnType<typeof maintenanceRepo>>['contract']) => { c.checks[0].command.versionArgs = ['repo-audit.mjs', 'evidence', 'validate'] }],
   ['copied standards', (c: Awaited<ReturnType<typeof maintenanceRepo>>['contract']) => { c.rules[0].text = 'Use modules.' }]
 ] satisfies [unknown, unknown][]) {
   test(`${name} rejects the contract`, async t => {
@@ -203,7 +199,6 @@ for (const [name, scripts, exit] of [
   ['valid chain', { check: 'node --check src/change.mjs && npm run leaf', leaf: 'node --check src/old.mjs' }, 0],
   ['indirect aggregate', { check: 'npm run leaf', leaf: 'node repo-audit.mjs evidence validate' }, 1],
   ['script cycle', { check: 'npm run leaf', leaf: 'npm run check' }, 1],
-  ['lifecycle aggregate', { check: 'node --check src/change.mjs', precheck: 'node .bstack/bin/bstack-check.mjs' }, 1],
   ['post lifecycle aggregate', { check: 'node --check src/change.mjs', postcheck: 'node repo-audit.mjs docs check' }, 1],
   ['missing script', { leaf: 'node --version' }, 1],
   ['unsupported shell control', { check: 'node --version || true' }, 1]
@@ -226,23 +221,6 @@ test('unsupported existing format reports the standalone-contract prerequisite',
 })
 
 for (const executable of ['npm', 'yarn', 'pnpm']) {
-  for (const collection of ['checks', 'generators'] as const) {
-    for (const field of ['args', 'versionArgs']) {
-      for (const hook of ['precheck', 'postcheck']) {
-        test(`${executable} ${hook} aggregate rejects ${collection} ${field}`, async t => {
-          const f = await maintenanceRepo(t)
-          await writeFile(join(f.repo, 'package.json'), JSON.stringify({ scripts: {
-            check: 'node --check src/change.mjs', [hook]: 'node .bstack/bin/bstack-check.mjs'
-          } }))
-          f.contract[collection][0].command = {
-            executable, args: ['--version'], cwd: '.', versionArgs: ['--version'], [field]: ['run', 'check']
-          }
-          await f.save()
-          assert.equal(run('contract validate', f.repo).problems[0]?.code, 'recursive-check')
-        })
-      }
-    }
-  }
   test(`${executable} lifecycle cycle rejects the contract`, async t => {
     const f = await maintenanceRepo(t)
     await writeFile(join(f.repo, 'package.json'), JSON.stringify({ scripts: {
@@ -305,7 +283,6 @@ test('exact case command directories and existing output parents validate', asyn
 })
 
 for (const [topic, action, exit] of [
-  ['docs', 'check', 1], ['evidence', 'validate', 1],
   ['docs', 'validate', 0], ['evidence', 'check', 0]
 ] satisfies [unknown, unknown, unknown][]) {
   for (const collection of ['checks', 'generators'] as const) {

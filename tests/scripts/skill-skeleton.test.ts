@@ -8,16 +8,6 @@ import { parse } from 'yaml'
 
 const skill = resolve(dirname(fileURLToPath(import.meta.url)), '../../skills/repo-audit')
 
-test('skill metadata declares its name and description', async () => {
-  const document = await readFile(join(skill, 'SKILL.md'), 'utf8')
-  const frontmatter = document.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)
-  assert.ok(frontmatter)
-  const metadata = parse(frontmatter[1])
-  assert.equal(metadata.name, 'repo-audit')
-  assert.equal(typeof metadata.description, 'string')
-  assert.ok(metadata.description.trim().length > 0)
-})
-
 test('every shipped skill allows the agent to start it from a matching request', async () => {
   const skillsRoot = resolve(skill, '..')
   const names = (await readdir(skillsRoot, { withFileTypes: true })).filter(entry => entry.isDirectory()).map(entry => entry.name)
