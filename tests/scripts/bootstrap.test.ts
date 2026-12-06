@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn, spawnSync } from 'node:child_process'
@@ -75,6 +75,63 @@ test('an empty selected suite fails', async t => {
   assert.equal(result.status, 1)
   assert.match(result.stderr, /No test suites selected/)
 })
+
+async function overlapSandbox(t: import('node:test').TestContext, suites: number) {
+  const directory = await sandbox(t)
+  await mkdir(join(directory, 'tests', 'scripts'), { recursive: true })
+  await mkdir(join(directory, 'active'))
+  const source = `import test from 'node:test'
+import { appendFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+test('records overlapping suites', async () => {
+  const active = ${JSON.stringify(join(directory, 'active'))}
+  await writeFile(join(active, String(process.pid)), '')
+  let peak = 0
+  for (const deadline = Date.now() + 3000; Date.now() < deadline && peak < Number(process.env.EXPECTED_OVERLAP);) {
+    peak = Math.max(peak, (await readdir(active)).length)
+    await new Promise(resolve => setTimeout(resolve, 20))
+  }
+  await appendFile(${JSON.stringify(join(directory, 'peaks'))}, peak + '\\n')
+  await new Promise(resolve => setTimeout(resolve, 200))
+  await rm(join(active, String(process.pid)))
+})
+`
+  for (let index = 0; index < suites; index++) await writeFile(join(directory, 'tests', 'scripts', `s${index}.test.ts`), source)
+  return directory
+}
+
+function runWithConcurrency(directory: string, expected: number, concurrency?: string) {
+  const { NODE_TEST_CONTEXT, BSTACK_TEST_CONCURRENCY, ...env } = process.env
+  return spawnSync(process.execPath, [join(directory, 'scripts', 'test.ts')], { encoding: 'utf8',
+    env: { ...env, EXPECTED_OVERLAP: String(expected), ...concurrency === undefined ? {} : { BSTACK_TEST_CONCURRENCY: concurrency } } })
+}
+
+async function peakOverlap(directory: string) {
+  return Math.max(...(await readFile(join(directory, 'peaks'), 'utf8')).trim().split('\n').map(Number))
+}
+
+test('suites run on at most a third of the available cores by default', async t => {
+  const expected = Math.max(1, Math.floor(availableParallelism() / 3))
+  const directory = await overlapSandbox(t, expected + 2)
+  const result = runWithConcurrency(directory, expected)
+  assert.equal(result.status, 0, result.stderr + result.stdout)
+  assert.equal(await peakOverlap(directory), expected)
+})
+
+test('BSTACK_TEST_CONCURRENCY overrides the default suite concurrency', async t => {
+  const directory = await overlapSandbox(t, 4)
+  const result = runWithConcurrency(directory, 2, '2')
+  assert.equal(result.status, 0, result.stderr + result.stdout)
+  assert.equal(await peakOverlap(directory), 2)
+})
+
+for (const value of ['0', '-1', 'two', '']) {
+  test(`BSTACK_TEST_CONCURRENCY rejects ${JSON.stringify(value)}`, async t => {
+    const result = runWithConcurrency(await overlapSandbox(t, 1), 1, value)
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /BSTACK_TEST_CONCURRENCY must be a positive integer/)
+  })
+}
 
 async function evidenceSandbox(t: import('node:test').TestContext, source = "import test from 'node:test'\ntest('recorded behaviour', () => {})\n") {
   const directory = await sandbox(t)
