@@ -37,8 +37,20 @@ async function compatibleEvidence(ledger: LedgerRow[], definitions: Scenario[], 
   const impact = new Map<string, Awaited<ReturnType<typeof affectedScenarios>>>()
   const compatible: CompatibleRow[] = []
   const recipeHash = hashBytes(await readFile(join(root, 'tests/eval/container/Dockerfile')))
+  const definitionMap = new Map(definitions.map((item) => [item.id, item]))
+  const criteriaHashes = new Map(definitions.map((item) => [item.id, hashBytes(canonicalJSON(item.checks))]))
+  const fixtureNames = new Set<string>()
   for (const row of ledger) {
-    const definition = definitions.find((item) => item.id === row.scenario)
+    const definition = definitionMap.get(row.scenario)
+    if (definition && definition.checks.some((check) => check.id === row.check && check.caseId === row.caseId)) {
+      fixtureNames.add(definition.fixture)
+    }
+  }
+  await Promise.all([...fixtureNames].map(async name => {
+    fixtures.set(name, await fixtureHash(name))
+  }))
+  for (const row of ledger) {
+    const definition = definitionMap.get(row.scenario)
     if (!definition || !definition.checks.some((check) => check.id === row.check && check.caseId === row.caseId)) continue
     if (!runners.has(row.candidate)) {
       const diff = spawnSync('git', ['diff', '--quiet', '--no-ext-diff', '--no-textconv', row.candidate, '--',
@@ -54,12 +66,19 @@ async function compatibleEvidence(ledger: LedgerRow[], definitions: Scenario[], 
       if (!impact.has(row.candidate)) impact.set(row.candidate, await affectedScenarios(root, row.candidate, definitions, true))
       if (impact.get(row.candidate)!.scenarios.includes(definition.id)) continue
     }
-    if (!fixtures.has(definition.fixture)) fixtures.set(definition.fixture, await fixtureHash(definition.fixture))
-    const bindings = []
-    let matches = true
+    const missingIds: string[] = []
     for (const id of row.runIds) {
       if (!/^[a-zA-Z0-9_.-]+$/.test(id) || id === '.' || id === '..') fail('Invalid contributing run ID.')
-      if (!records.has(id)) records.set(id, await readJSON(join(directory, id, 'run.json')))
+      if (!records.has(id) && !missingIds.includes(id)) missingIds.push(id)
+    }
+    if (missingIds.length) {
+      const loaded = await Promise.all(missingIds.map(async id => [id, await readJSON(join(directory, id, 'run.json'))] as const))
+      for (const [id, record] of loaded) records.set(id, record)
+    }
+    const bindings = []
+    let matches = true
+    const expectedCriteriaHash = criteriaHashes.get(definition.id)!
+    for (const id of row.runIds) {
       const run = records.get(id)!
       if (run.id !== id || run.sourceRevision !== row.candidate || run.scenario?.id !== row.scenario ||
           run.mode !== row.mode || run.model !== row.model || run.adapterHash !== row.adapterHash ||
@@ -73,7 +92,7 @@ async function compatibleEvidence(ledger: LedgerRow[], definitions: Scenario[], 
         (['foundation', 'final'].includes(stage) ? `Active checkpoint: ${stage}.\n` : '') + current.request
       const inputs = ['fixture', 'skills', 'request', 'answers', 'checkpoints', 'invocation', 'mode', 'checks'] as const
       if (run.fixture.name !== definition.fixture || row.fixtureHash !== fixtures.get(definition.fixture) || run.execution!.recipeHash !== recipeHash ||
-          row.criteriaHash !== hashBytes(canonicalJSON(definition.checks)) || run.stage !== stage || run.request !== request ||
+          row.criteriaHash !== expectedCriteriaHash || run.stage !== stage || run.request !== request ||
           inputs.some(name => canonicalJSON(run.scenario[name] ?? null) !== canonicalJSON(current[name] ?? null)) ||
           canonicalJSON(run.turns!.map((turn) => turn.message)) !== canonicalJSON([request, ...current.answers])) matches = false
       bindings.push(canonicalJSON([run.stage, run.scenario.request, run.scenario.answers, run.scenario.invocation,
@@ -150,12 +169,20 @@ export async function releaseGate(opts: { release: string; candidate: string; ch
   const gatingSet = []
   const carryover = []
   const impact = new Map<string, Awaited<ReturnType<typeof affectedScenarios>>>()
+  const ancestors = new Set<string>()
+  const snapshots = new Map<string, Scenario[]>()
   async function carryoverReason(definition: Scenario, source: string) {
-    const ancestor = spawnSync('git', ['merge-base', '--is-ancestor', source, opts.candidate], { cwd: root })
-    if (ancestor.status !== 0) fail(`Carryover candidate is not an ancestor: ${source}`)
-    const snapshot = spawnSync('git', ['show', `${source}:tests/eval/scenarios/scenarios.json`], { cwd: root, encoding: 'utf8' })
-    if (snapshot.status !== 0) fail('Cannot verify the carried scenario definition.')
-    const prior = JSON.parse(snapshot.stdout).scenarios.find((item: Scenario) => item.id === definition.id)
+    if (!ancestors.has(source)) {
+      const ancestor = spawnSync('git', ['merge-base', '--is-ancestor', source, opts.candidate], { cwd: root })
+      if (ancestor.status !== 0) fail(`Carryover candidate is not an ancestor: ${source}`)
+      ancestors.add(source)
+    }
+    if (!snapshots.has(source)) {
+      const snapshot = spawnSync('git', ['show', `${source}:tests/eval/scenarios/scenarios.json`], { cwd: root, encoding: 'utf8' })
+      if (snapshot.status !== 0) fail('Cannot verify the carried scenario definition.')
+      snapshots.set(source, JSON.parse(snapshot.stdout).scenarios)
+    }
+    const prior = snapshots.get(source)!.find((item: Scenario) => item.id === definition.id)
     const inputs = ['fixture', 'skills', 'request', 'answers', 'checkpoints', 'invocation', 'mode', 'checks'] as const
     if (!prior || inputs.some(name => canonicalJSON(prior[name] ?? null) !== canonicalJSON(definition[name] ?? null))) {
       return 'Changed scenario inputs require a fresh measurement.'

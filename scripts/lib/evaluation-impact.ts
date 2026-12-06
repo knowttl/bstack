@@ -28,25 +28,36 @@ function generatedFiles(skills: Record<string, SkillBundle>) {
     [`scripts/${skill}.mjs`, ...bundleFiles(bundle)].map(file => `skills/${skill}/${file}`)))
 }
 
-async function bundledSources(repo: string, entries: readonly string[]) {
+async function bundledSources(repo: string, entries: readonly string[], fileCache: Map<string, Promise<string>>) {
   const sources = new Set<string>()
   async function visit(file: string) {
     if (sources.has(file)) return
     sources.add(file)
-    const source = await readFile(join(repo, 'runtime', file), 'utf8')
+    let pending = fileCache.get(file)
+    if (!pending) {
+      pending = readFile(join(repo, 'runtime', file), 'utf8')
+      fileCache.set(file, pending)
+    }
+    const source = await pending
     for (const [, specifier] of source.matchAll(/(?:from|import\()\s*['"](\.[^'"]+)['"]/g)) await visit(posix.join(posix.dirname(file), specifier))
   }
   for (const entry of entries) await visit(entry)
   return [...sources]
 }
 
-async function scenarioCovers(repo: string, definition: Scenario, skills: Record<string, SkillBundle>) {
+async function scenarioCovers(repo: string, definition: Scenario, skills: Record<string, SkillBundle>, commands: Record<string, { module: string }>, skillCoverCache: Map<string, Promise<string[]>>, fileCache: Map<string, Promise<string>>) {
   if (definition.mode === 'without') return []
-  const { commands } = await import(pathToFileURL(join(repo, 'runtime/scripts/commands.ts')).href)
   const covers = ['install/']
   for (const skill of await evaluatedSkills(definition, definition.checkpoints.at(-1)!)) {
-    const modules = skills[skill].commands.map((name) => posix.join('scripts', commandModule(skills[skill], commands, name)))
-    covers.push(`${skill}/`, ...bundleFiles(skills[skill]), ...await bundledSources(repo, ['scripts/dispatch.ts', ...modules]))
+    let cached = skillCoverCache.get(skill)
+    if (!cached) {
+      cached = (async () => {
+        const modules = skills[skill].commands.map((name) => posix.join('scripts', commandModule(skills[skill], commands as never, name)))
+        return [`${skill}/`, ...bundleFiles(skills[skill]), ...await bundledSources(repo, ['scripts/dispatch.ts', ...modules], fileCache)]
+      })()
+      skillCoverCache.set(skill, cached)
+    }
+    covers.push(...await cached)
   }
   return covers
 }
@@ -63,8 +74,11 @@ export async function affectedScenarios(repo: string, base: string, definitions:
     git('ls-files', '--others', '--exclude-standard', '-z')).split('\0').filter(Boolean))].sort()
     .filter(path => !packageOnly || inPackage(path))
   const skills: Record<string, SkillBundle> = JSON.parse(await readFile(join(repo, 'runtime/skills.json'), 'utf8'))
+  const { commands } = await import(pathToFileURL(join(repo, 'runtime/scripts/commands.ts')).href)
+  const skillCoverCache = new Map<string, Promise<string[]>>()
+  const fileCache = new Map<string, Promise<string>>()
   const generated = generatedFiles(skills)
-  const covers = new Map<string, string[]>(await Promise.all(definitions.map(async (item) => [item.id, await scenarioCovers(repo, item, skills)] as const)))
+  const covers = new Map<string, string[]>(await Promise.all(definitions.map(async (item) => [item.id, await scenarioCovers(repo, item, skills, commands, skillCoverCache, fileCache)] as const)))
   const keys = []
   for (const path of paths) {
     if (generated.has(path)) continue

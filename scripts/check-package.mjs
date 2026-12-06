@@ -30,9 +30,10 @@ function scriptProblems(file, text, dependencies, add) {
   }
   function visit(node) {
     if (!node || typeof node !== 'object') return
+    const type = node.type
     let source
-    if (['ImportDeclaration', 'ExportNamedDeclaration', 'ExportAllDeclaration', 'ImportExpression'].includes(node.type)) source = node.source
-    if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'require') source = node.arguments[0] ?? { type: 'Missing' }
+    if (type === 'ImportDeclaration' || type === 'ExportNamedDeclaration' || type === 'ExportAllDeclaration' || type === 'ImportExpression') source = node.source
+    else if (type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'require') source = node.arguments[0] ?? { type: 'Missing' }
     if (source) {
       const specifier = source.type === 'Literal' && typeof source.value === 'string' ? source.value : null
       const packageName = specifier?.startsWith('@') ? specifier.split('/').slice(0, 2).join('/') : specifier?.split('/')[0]
@@ -40,9 +41,13 @@ function scriptProblems(file, text, dependencies, add) {
         add('script-import', file, `Unapproved import at line ${node.loc.start.line}: ${specifier}`, 'Use a Node built-in, a local literal path or a declared runtime dependency.')
       }
     }
-    for (const value of Object.values(node)) {
-      if (Array.isArray(value)) value.forEach(visit)
-      else if (value?.type) visit(value)
+    for (const key in node) {
+      if (key === 'loc' || key === 'start' || key === 'end' || key === 'type' || key === 'raw' || key === 'value' || key === 'name') continue
+      const value = node[key]
+      if (!value || typeof value !== 'object') continue
+      if (Array.isArray(value)) {
+        for (let i = 0; i < value.length; i++) visit(value[i])
+      } else if (value.type) visit(value)
     }
   }
   visit(program)
@@ -235,8 +240,7 @@ export async function checkPackage(skill, { sourcePreflight = false } = {}) {
   return problems
 }
 
-async function main() {
-  const args = process.argv.slice(2)
+export async function main(args = process.argv.slice(2)) {
   if (args.length === 1 && args[0] === '--help') {
     console.log('Usage: node scripts/check-package.mjs [--skill <folder>]\nChecks authored skill metadata, resources, imports, steps and language policy.\nDefault: every skill folder under skills/ in this checkout.\nExample: node scripts/check-package.mjs --skill tests/package-check/valid')
   } else if (args.length && (args.length !== 2 || args[0] !== '--skill' || !args[1] || args[1].startsWith('--'))) {
@@ -244,11 +248,11 @@ async function main() {
   } else {
     const skills = args.length ? [resolve(args[1])]
       : (await readdir(skillsRoot, { withFileTypes: true })).filter(entry => entry.isDirectory()).map(entry => join(skillsRoot, entry.name)).sort()
-    const problems = []
-    for (const skill of skills) {
+    const perSkill = await Promise.all(skills.map(async skill => {
       const label = args.length ? '' : `${basename(skill)}/`
-      problems.push(...(await checkPackage(skill)).map(problem => ({ ...problem, path: label + problem.path, message: label + problem.message })))
-    }
+      return (await checkPackage(skill)).map(problem => ({ ...problem, path: label + problem.path, message: label + problem.message }))
+    }))
+    const problems = perSkill.flat()
     emitResult({ command: 'check-package', status: problems.length ? 'failed' : 'passed', problems, inputs: { skills } }, false)
   }
 }

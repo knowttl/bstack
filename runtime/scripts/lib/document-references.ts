@@ -34,7 +34,12 @@ function* referenceTokens(tokens: Tokens.Generic[]): Generator<Tokens.Generic> {
   }
 }
 
+const anchorCache = new Map<string, Set<string>>()
+const coverageCache = new Map<string, string | null>()
+
 export function markdownAnchors(text: string) {
+  const cached = anchorCache.get(text)
+  if (cached) return new Set(cached)
   const anchors = new Set<string>()
   const counts = new Map<string, number>()
   walkTokens(markdownTokens(text), (token: Tokens.Generic) => {
@@ -47,17 +52,23 @@ export function markdownAnchors(text: string) {
     counts.set(slug, count + 1)
     anchors.add(anchor)
   })
-  return anchors
+  if (anchorCache.size >= 64) anchorCache.clear()
+  anchorCache.set(text, anchors)
+  return new Set(anchors)
 }
 
 export function markdownCoverageLimit(text: string) {
+  if (coverageCache.has(text)) return coverageCache.get(text)!
   let limited = false
   walkTokens(markdownTokens(text), (token: Tokens.Generic) => {
     if (token.type === 'html' && !token.text.startsWith('<!--')) limited = true
     const value = ['link', 'image', 'def'].includes(token.type) ? token.href : ['text', 'escape'].includes(token.type) && !token.tokens ? token.raw : ''
     if (/&[\w#]+;|\{#[^}]+\}/.test(value)) limited = true
   })
-  return limited ? 'HTML, entities and custom anchors require renderer review.' : null
+  const result = limited ? 'HTML, entities and custom anchors require renderer review.' : null
+  if (coverageCache.size >= 64) coverageCache.clear()
+  coverageCache.set(text, result)
+  return result
 }
 
 export function markdownLinks(text: string) {

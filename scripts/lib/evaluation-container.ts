@@ -2,15 +2,61 @@ import type { Check, ContainerTurn, Execution, HostedRecord, MachineCheck, Proce
 import { readFile, writeFile, rm, mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
+import { performance } from 'node:perf_hooks'
 import { root, fail } from './evaluation.ts'
 import { hashBytes, canonicalJSON } from '../../runtime/scripts/lib/fingerprint.ts'
-import { runCommand } from '../../runtime/scripts/lib/run.ts'
 
 export const image = 'bstack-eval-toolchain:node24-codex0.162.1'
 
+const dockerVersionCache = new Map<string, ProcessCapture>()
+const assertionProgramCache = new Map<string, Promise<string>>()
+
+function captureDirect(executable: string, args: readonly string[], cwd: string, timeoutMs: number, outputLimitBytes: number): Promise<ProcessCapture> {
+  return new Promise(done => {
+    const started = performance.now()
+    let stdout = Buffer.alloc(0)
+    let stderr = Buffer.alloc(0)
+    let timedOut = false
+    let error: string | null = null
+    let outputTruncated = false
+    const proc = spawn(executable, args, { cwd, env: process.env, shell: false, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] })
+    proc.stdout.on('data', chunk => { outputTruncated ||= stdout.length + chunk.length > outputLimitBytes; stdout = Buffer.concat([stdout, chunk]).subarray(-outputLimitBytes) })
+    proc.stderr.on('data', chunk => { outputTruncated ||= stderr.length + chunk.length > outputLimitBytes; stderr = Buffer.concat([stderr, chunk]).subarray(-outputLimitBytes) })
+    proc.on('error', failure => { error = failure.message })
+    const timer = setTimeout(() => {
+      timedOut = true
+      if (proc.pid) {
+        try { process.kill(process.platform === 'win32' ? proc.pid : -proc.pid, 'SIGKILL') } catch {}
+      }
+    }, timeoutMs)
+    proc.on('close', (exitCode, signal) => {
+      clearTimeout(timer)
+      done({
+        status: error ? 'blocked' : exitCode === 0 && !timedOut ? 'passed' : 'failed',
+        stdout: stdout.toString('utf8'),
+        stderr: stderr.toString('utf8'),
+        durationMs: performance.now() - started,
+        exitCode,
+        signal,
+        timedOut,
+        cancelled: false,
+        outputTruncated,
+        error
+      })
+    })
+  })
+}
+
 async function docker(args: readonly string[], timeoutMs = 120000, outputLimitBytes = 16777216): Promise<Execution> {
-  return runCommand({ root }, { executable: 'docker', args, cwd: '.', versionArgs: ['--version'], timeoutMs }, { outputLimitBytes })
+  const pathKey = process.env.PATH ?? ''
+  let toolVersion = pathKey ? dockerVersionCache.get(pathKey) : undefined
+  if (!toolVersion) {
+    toolVersion = await captureDirect('docker', ['--version'], root, timeoutMs, outputLimitBytes)
+    if (toolVersion.status !== 'passed') return { ...toolVersion, toolVersion }
+    if (pathKey) dockerVersionCache.set(pathKey, toolVersion)
+  }
+  return { ...await captureDirect('docker', args, root, timeoutMs, outputLimitBytes), toolVersion }
 }
 
 function completed(result: ProcessCapture, operation: string) {
@@ -57,9 +103,9 @@ export async function containerTurn(record: HostedRecord, args: readonly string[
       completed(prepared, 'locked Python fixture preparation')
       record.fixtureRuntime = { imageId: imageData.Id, python: '3.12.15', result: prepared }
     }
-    const query = 'const {execFileSync}=require("node:child_process");const [executable,...args]=JSON.parse(process.argv[1]);' +
-      'console.log(JSON.stringify({node:process.version,git:execFileSync("git",["--version"],{encoding:"utf8"}).trim(),' +
-      'npm:execFileSync("npm",["--version"],{encoding:"utf8"}).trim(),agent:execFileSync(executable,args,{encoding:"utf8"}).trim()}))'
+    const query = 'const {execFile}=require("node:child_process");const {promisify}=require("node:util");const run=promisify(execFile);const [executable,...args]=JSON.parse(process.argv[1]);' +
+      'Promise.all([run("git",["--version"],{encoding:"utf8"}),run("npm",["--version"],{encoding:"utf8"}),run(executable,args,{encoding:"utf8"})]).then(([g,n,a])=>' +
+      'console.log(JSON.stringify({node:process.version,git:g.stdout.trim(),npm:n.stdout.trim(),agent:a.stdout.trim()})))'
     const version = await docker(['exec', name,
       'node', '-e', query, JSON.stringify([record.adapter.executable, ...record.adapter.versionArgs])])
     const toolchain = JSON.parse(completed(version, 'toolchain version query'))
@@ -67,7 +113,16 @@ export async function containerTurn(record: HostedRecord, args: readonly string[
     turn.toolchain = toolchain
     record.execution.toolchain = toolchain
     const checks = record.scenario.checks.filter((check): check is Check & { machine: MachineCheck } => Boolean(check.machine))
-    const program = checks.length ? (await (await import('esbuild')).transform(committed('tests/eval/container/assertions.ts').toString('utf8'), { loader: 'ts', format: 'esm', target: 'node24' })).code : null
+    let program: string | null = null
+    if (checks.length) {
+      const cacheKey = `${root}\0${record.sourceRevision}`
+      let cached = assertionProgramCache.get(cacheKey)
+      if (!cached) {
+        cached = (async () => (await (await import('esbuild')).transform(committed('tests/eval/container/assertions.ts').toString('utf8'), { loader: 'ts', format: 'esm', target: 'node24' })).code)()
+        assertionProgramCache.set(cacheKey, cached)
+      }
+      program = await cached
+    }
     async function assertions(input: { action: 'snapshot' } | { action: 'evaluate'; checks: Check[]; before: unknown; events: unknown[]; installer?: Execution; skills?: Record<string, string> }) {
       const path = join(record.isolation.home, 'tmp', `${name}-assertions.json`)
       const grader = join(record.isolation.home, 'tmp', `${name}-grader`)

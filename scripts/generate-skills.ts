@@ -28,8 +28,17 @@ function entryFor(skill: string, names: readonly string[], registry: CommandRegi
     const { options, help } = registry[name]
     return `  ${JSON.stringify(name)}: { options: ${JSON.stringify(options)}, help: ${JSON.stringify(help.replaceAll('{entry}', `${skill}.mjs`))}, run: run${modules.indexOf(moduleOf(name))} }`
   })
-  return [`import { dispatch } from './dispatch.ts'`, ...modules.map((module, index) => `import { run as run${index} } from ${JSON.stringify(module)}`),
-    `await dispatch(process.argv.slice(2), ${JSON.stringify(skill)}, {\n${commands.join(',\n')}\n})`].join('\n') + '\n'
+  return [
+    `import { realpathSync } from 'node:fs'`,
+    `import { resolve } from 'node:path'`,
+    `import { fileURLToPath } from 'node:url'`,
+    `import { dispatch } from './dispatch.ts'`,
+    ...modules.map((module, index) => `import { run as run${index} } from ${JSON.stringify(module)}`),
+    `const skillCommands = {\n${commands.join(',\n')}\n}`,
+    `export async function main(argv = process.argv.slice(2)) {\n  await dispatch(argv, ${JSON.stringify(skill)}, skillCommands)\n}`,
+    `const resolveEntry = (target) => { try { return realpathSync(target) } catch { return resolve(target) } }`,
+    `if (process.argv[1] && resolveEntry(process.argv[1]) === resolveEntry(fileURLToPath(import.meta.url))) await main()`
+  ].join('\n') + '\n'
 }
 
 async function generatedFiles() {

@@ -5677,6 +5677,11 @@ var init_browser = __esm({
   }
 });
 
+// runtime/scripts/runtime/scripts/maintenance.mjs
+import { realpathSync } from "node:fs";
+import { resolve as resolve11 } from "node:path";
+import { fileURLToPath } from "node:url";
+
 // runtime/scripts/lib/result.ts
 var exitCodes = { passed: 0, failed: 1, blocked: 2, "usage-error": 3 };
 var CommandError = class extends Error {
@@ -7247,7 +7252,11 @@ function* referenceTokens(tokens) {
     else if (token.tokens) yield* referenceTokens(token.tokens);
   }
 }
+var anchorCache = /* @__PURE__ */ new Map();
+var coverageCache = /* @__PURE__ */ new Map();
 function markdownAnchors(text) {
+  const cached = anchorCache.get(text);
+  if (cached) return new Set(cached);
   const anchors = /* @__PURE__ */ new Set();
   const counts = /* @__PURE__ */ new Map();
   mn(markdownTokens(text), (token) => {
@@ -7260,16 +7269,22 @@ function markdownAnchors(text) {
     counts.set(slug, count + 1);
     anchors.add(anchor);
   });
-  return anchors;
+  if (anchorCache.size >= 64) anchorCache.clear();
+  anchorCache.set(text, anchors);
+  return new Set(anchors);
 }
 function markdownCoverageLimit(text) {
+  if (coverageCache.has(text)) return coverageCache.get(text);
   let limited = false;
   mn(markdownTokens(text), (token) => {
     if (token.type === "html" && !token.text.startsWith("<!--")) limited = true;
     const value = ["link", "image", "def"].includes(token.type) ? token.href : ["text", "escape"].includes(token.type) && !token.tokens ? token.raw : "";
     if (/&[\w#]+;|\{#[^}]+\}/.test(value)) limited = true;
   });
-  return limited ? "HTML, entities and custom anchors require renderer review." : null;
+  const result = limited ? "HTML, entities and custom anchors require renderer review." : null;
+  if (coverageCache.size >= 64) coverageCache.clear();
+  coverageCache.set(text, result);
+  return result;
 }
 function markdownLinks(text) {
   const links = [];
@@ -8224,7 +8239,7 @@ async function createScratch(target) {
 
 // runtime/scripts/lib/run.ts
 import { spawn } from "node:child_process";
-import { access } from "node:fs/promises";
+import { access, stat as stat6 } from "node:fs/promises";
 import { dirname as dirname4, join as join6 } from "node:path";
 import { performance } from "node:perf_hooks";
 var outputLimit = 65536;
@@ -8262,7 +8277,10 @@ async function runCommand(target, command, { signal, env = process.env, outputLi
   const cwd = await resolvePath(target.root, command.cwd);
   const selected = await selectCommand(command.executable, command.args, { env });
   const version = await selectCommand(command.executable, command.versionArgs, { env });
-  const toolVersion = await capture(version, { cwd, timeoutMs, signal, env, outputLimitBytes });
+  const nodeVersionLine = `${process.version}
+`;
+  const canInlineNodeVersion = version.executable === process.execPath && version.args.length === 1 && version.args[0] === "--version" && !env.NODE_OPTIONS && !signal?.aborted && timeoutMs >= 1e3 && outputLimitBytes >= Buffer.byteLength(nodeVersionLine) && await stat6(cwd).then((info) => info.isDirectory(), () => false);
+  const toolVersion = canInlineNodeVersion ? { status: "passed", stdout: nodeVersionLine, stderr: "", durationMs: 0, exitCode: 0, signal: null, timedOut: false, cancelled: false, outputTruncated: false, error: null } : await capture(version, { cwd, timeoutMs, signal, env, outputLimitBytes });
   if (toolVersion.status !== "passed") return { ...toolVersion, toolVersion };
   return { ...await capture(selected, { cwd, timeoutMs, signal, env, outputLimitBytes, exactOutput }), toolVersion };
 }
@@ -8289,8 +8307,8 @@ async function capture(command, { cwd, timeoutMs, signal, env, outputLimitBytes,
     error = failure.message;
   });
   let finish;
-  const completion = new Promise((resolve11) => {
-    finish = resolve11;
+  const completion = new Promise((resolve12) => {
+    finish = resolve12;
   });
   child.on("close", (code2, exitSignal2) => finish([code2, exitSignal2]));
   const cleanupFailed = (message) => {
@@ -8303,15 +8321,15 @@ async function capture(command, { cwd, timeoutMs, signal, env, outputLimitBytes,
   const stop = () => {
     if (!child.pid) return;
     if (process.platform === "win32") {
-      cleanup = new Promise((resolve11) => {
+      cleanup = new Promise((resolve12) => {
         const killer = spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { shell: false, stdio: "ignore" });
         killer.on("error", (failure) => {
           cleanupFailed(failure.message);
-          resolve11();
+          resolve12();
         });
         killer.on("close", (code2) => {
           if (code2 !== 0) cleanupFailed("Process-tree cleanup failed.");
-          resolve11();
+          resolve12();
         });
       });
     } else {
@@ -8907,7 +8925,7 @@ import { readFile as readFile7 } from "node:fs/promises";
 import { join as join10, relative as relative7, resolve as resolve8 } from "node:path";
 
 // runtime/scripts/commands/run-checks.ts
-import { readFile as readFile6, stat as stat6, writeFile as writeFile3 } from "node:fs/promises";
+import { readFile as readFile6, stat as stat7, writeFile as writeFile3 } from "node:fs/promises";
 import { basename as basename2, join as join9, relative as relative6, resolve as resolve7 } from "node:path";
 async function checkCommandPaths(target, checks, paths = []) {
   const known = new Set([
@@ -9004,7 +9022,7 @@ async function run5(options) {
     for (const id of check.acceptanceCases) if (!plan.acceptanceCases.some((item) => item.id === id)) problem2("missing-case-id", `Check ${check.id} names unknown case ${id}.`);
     const cwd = await resolvePath(target.root, check.command.cwd);
     try {
-      if (!(await stat6(cwd)).isDirectory()) problem2("invalid-cwd", `Check ${check.id} needs an existing working directory.`);
+      if (!(await stat7(cwd)).isDirectory()) problem2("invalid-cwd", `Check ${check.id} needs an existing working directory.`);
     } catch (error) {
       if (!["ENOENT", "ENOTDIR"].includes(error.code)) throw error;
       problem2("invalid-cwd", `Check ${check.id} needs an existing working directory.`);
@@ -10030,7 +10048,7 @@ async function run6(options) {
 }
 
 // runtime/scripts/commands/sweep.ts
-import { readdir as readdir7, readFile as readFile13, stat as stat7 } from "node:fs/promises";
+import { readdir as readdir7, readFile as readFile13, stat as stat8 } from "node:fs/promises";
 import { join as join14 } from "node:path";
 
 // runtime/scripts/commands/kit-check.ts
@@ -11048,7 +11066,7 @@ async function readIfPresent3(root, path) {
 }
 async function pathExists(root, path) {
   try {
-    await stat7(await resolvePath(root, path));
+    await stat8(await resolvePath(root, path));
   } catch (error) {
     if (error instanceof CommandError || error.code === "ENOTDIR") return null;
     if (error.code === "ENOENT") return false;
@@ -11178,7 +11196,7 @@ async function run9(options) {
 }
 
 // runtime/scripts/commands/probe.ts
-import { readFile as readFile14, writeFile as writeFile4, stat as stat8 } from "node:fs/promises";
+import { readFile as readFile14, writeFile as writeFile4, stat as stat9 } from "node:fs/promises";
 import { basename as basename3, join as join15, resolve as resolve9 } from "node:path";
 var schemas = {
   "probe-spec": new URL("../schemas/probe-spec.json", import.meta.url),
@@ -11250,7 +11268,7 @@ async function run10(options, commandName) {
   if (spec.timeoutMs !== void 0 && (!Number.isSafeInteger(spec.timeoutMs) || spec.timeoutMs <= 0)) {
     throw new CommandError("usage-error", [problem("invalid-timeout", "Probe timeout must be a positive safe integer.")]);
   }
-  if (!(await stat8(await resolvePath(target.root, spec.cwd))).isDirectory()) {
+  if (!(await stat9(await resolvePath(target.root, spec.cwd))).isDirectory()) {
     throw new CommandError("failed", [problem("invalid-cwd", "Probe working directory must be a directory.")]);
   }
   if (spec.sideEffects && !options["approved-by-user"]) {
@@ -11365,7 +11383,7 @@ import { dirname as dirname6, relative as relative8, resolve as resolve10 } from
 import { spawnSync as spawnSync5 } from "node:child_process";
 
 // runtime/scripts/lib/protected-write.ts
-import { readFile as readFile15, open, mkdir as mkdir2, rename, unlink, stat as stat9 } from "node:fs/promises";
+import { readFile as readFile15, open, mkdir as mkdir2, rename, unlink, stat as stat10 } from "node:fs/promises";
 import { basename as basename4, dirname as dirname5, join as join16 } from "node:path";
 import { randomUUID as randomUUID2 } from "node:crypto";
 async function fileBytes(path) {
@@ -11556,7 +11574,7 @@ async function applyWrites(target, plan, staged, directory, previous, affectedCh
         await syncDirectory(dirname5(path), limitations);
       } else {
         await durableDirectory(dirname5(path), limitations);
-        const mode = edit.originalHash === null ? void 0 : (await stat9(path)).mode;
+        const mode = edit.originalHash === null ? void 0 : (await stat10(path)).mode;
         await replaceFile(path, Buffer.from(edit.proposedContent), mode, limitations, beforeWrite, async (temporary) => {
           journal.edits[index].temporary = temporary;
           await save();
@@ -11862,7 +11880,7 @@ async function run13(options) {
 }
 
 // runtime/scripts/runtime/scripts/maintenance.mjs
-await dispatch(process.argv.slice(2), "maintenance", {
+var skillCommands = {
   "docs check": { options: ["contract"], help: "Check registered document paths, local Markdown links and supported glossary structures without writes.\nUsage: maintenance.mjs docs check --repo <path> [--contract <repo-relative-file>] [--json]\nDefaults to .bstack/project.json. Register glossary context and format on documents; markdown-bold and markdown-table are supported. Unsupported formats report coverage limits. Duplicate terms fail only within one context.", run: run2 },
   "docs generate": { options: ["contract", "check"], help: "Compare registered generated sections or render proposed documents in scratch.\nUsage: maintenance.mjs docs generate --repo <path> [--contract <repo-relative-file>] [--check] [--json]\nGenerator IDs identify markers in outputPaths; stdout is the exact section body. Without --check, review scratch proposals and apply through a selected change set with apply --plan <file>.", run: run3 },
   "contract validate": { options: ["contract"], help: "Validate project source pointers, scopes and leaf commands without execution.\nUsage: maintenance.mjs contract validate --repo <path> [--contract <repo-relative-file>] [--json]\nDefaults to .bstack/project.json; input follows schemas/project.schema.json. Unsupported config formats need a reviewed standalone contract.", run },
@@ -11875,4 +11893,18 @@ await dispatch(process.argv.slice(2), "maintenance", {
   "apply": { options: ["plan", "dry-run", "approved-fingerprint"], help: "Apply or resume a reviewed change set with recoverable originals.\nUsage: maintenance.mjs apply --repo <path>|--workspace <path> --plan <file> [--dry-run] [--approved-fingerprint <planDigest>] [--json]\nPlan follows schemas/change-set.schema.json. --dry-run previews exact bytes without writes. Assessment writes require --approved-fingerprint matching the preview planDigest; that value must come from the owner's approval reply for the exact preview, never from the agent's own approval. Repeating a plan resumes its digest-bound run and still requires the approved fingerprint for assessment writes.\nDigests use SHA-256 of UTF-8 JSON: recursively sort object keys, preserve array order, encode keys and primitive values with JSON.stringify and omit whitespace between tokens. Hash the complete findings object for findingsDigest; omit only the top-level planDigest when hashing each plan. Creation changeSetDigest equals the referenced change set's planDigest.", run: run11 },
   "state show": { options: ["run"], help: "Inspect actual pending, applied and conflicting edits without writes.\nUsage: maintenance.mjs state show --repo <path>|--workspace <path> --run <id> [--json]", run: run12 },
   "instructions measure": { options: [], help: "Measure the size of the instructions an agent loads in this repo without writes.\nUsage: maintenance.mjs instructions measure --repo <path>|--workspace <path> [--json]\nReports bytes, lines and approximate tokens (bytes divided by four, rounded up) for each AGENTS.md and CLAUDE.md file, each file a CLAUDE.md imports with @path (up to five hops, inside the repo only, skipping fenced and inline code) and the description of each model-invocable skill under .claude/skills and .agents/skills, with a total that counts every file once. CLAUDE.local.md and skills with disable-model-invocation: true are not measured. Paths matching instructions.exclude in .bstack/project.json, such as fixture trees, are left out of this command and of inventory. The total bytes are the value instructions.baseline.bytes records for the bstack-check --docs-only growth gate.", run: run13 }
-});
+};
+async function main(argv = process.argv.slice(2)) {
+  await dispatch(argv, "maintenance", skillCommands);
+}
+var resolveEntry = (target) => {
+  try {
+    return realpathSync(target);
+  } catch {
+    return resolve11(target);
+  }
+};
+if (process.argv[1] && resolveEntry(process.argv[1]) === resolveEntry(fileURLToPath(import.meta.url))) await main();
+export {
+  main
+};

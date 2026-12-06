@@ -1,15 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { cp, mkdir, readFile, writeFile, rm, readdir, chmod, symlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { maintenanceRepo } from './maintenance-fixture.ts'
-import { git, runMaintenance as run } from './discovery-fixture.ts'
+import { git, runMaintenance as run, runWorkerScript } from './discovery-fixture.ts'
 import { selectCommand } from '../../runtime/scripts/lib/run.ts'
 import { fingerprint } from '../../runtime/scripts/lib/fingerprint.ts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
+const rootChecker = join(root, 'skills/maintenance/scripts/bstack-check.mjs')
+const rootCheckerBytes = readFileSync(rootChecker, 'utf8')
 const assessmentPath = '.bstack/assessment.json'
 const checkerPath = '.bstack/bin/bstack-check.mjs'
 
@@ -28,8 +31,13 @@ function commit(repo: string) {
 }
 
 function check(f: Fixture, extra: readonly string[] = [], checker = join(f.repo, checkerPath), assessment = join(f.repo, assessmentPath)) {
-  const result = spawnSync(process.execPath, [checker, '--repo', f.repo, '--base', f.base,
-    '--assessment', assessment, '--json', ...extra], { cwd: f.directory, env: f.env, encoding: 'utf8' })
+  const args = ['--repo', f.repo, '--base', f.base, '--assessment', assessment, '--json', ...extra]
+  const canReuse = !f.env.NODE_OPTIONS && (() => {
+    try { return readFileSync(checker, 'utf8') === rootCheckerBytes } catch { return false }
+  })()
+  const result = canReuse
+    ? runWorkerScript(rootChecker, args, f.directory, f.env)
+    : spawnSync(process.execPath, [checker, ...args], { cwd: f.directory, env: f.env, encoding: 'utf8' })
   assert.equal(result.stderr, '')
   return { exit: result.status, ...JSON.parse(result.stdout) }
 }

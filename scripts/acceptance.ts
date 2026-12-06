@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { root, text, object, array, options, readJSON, checkRegistry, fail } from './lib/evaluation.ts'
 import { validateData } from '../runtime/scripts/lib/schema.ts'
 import { emitResult } from '../runtime/scripts/lib/result.ts'
@@ -36,21 +37,24 @@ async function selections(path: string, results: string) {
   return { selected: input.selections.length }
 }
 
-try {
-  const args = process.argv.slice(2)
-  if (args.includes('--help')) console.log(help)
-  else {
-    if (args.includes('--require-complete')) fail('--require-complete was removed. Use --release <version> --candidate <commit> --checks <file>.', 'usage-error')
-    const opts = options(args, ['registry', 'selections', 'results', 'release', 'candidate', 'checks'], ['check-registry'])
-    if ([opts['check-registry'], opts.selections, opts.release].filter(Boolean).length !== 1 ||
-        (opts.registry && !opts['check-registry']) || (opts.results && opts['check-registry']) ||
-        (!opts.release && (opts.candidate || opts.checks)) || (opts.release && (!opts.candidate || !opts.checks))) fail(help, 'usage-error')
-    const data = opts.release ? await releaseGate(opts as Required<Pick<typeof opts, 'release' | 'candidate' | 'checks'>>, resolve(opts.results ?? join(root, 'tests/eval/results')))
-      : opts['check-registry'] ? await checkRegistry(resolve(opts.registry ?? join(root, 'tests', 'acceptance', 'cases.json')))
-      : await selections(resolve(opts.selections!), resolve(opts.results ?? join(root, 'tests', 'eval', 'results', 'runs')))
-    emitResult({ command: 'acceptance', status: 'verdict' in data ? data.verdict ?? 'passed' : 'passed', data }, true)
+export async function main(args: readonly string[] = process.argv.slice(2)) {
+  try {
+    if (args.includes('--help')) console.log(help)
+    else {
+      if (args.includes('--require-complete')) fail('--require-complete was removed. Use --release <version> --candidate <commit> --checks <file>.', 'usage-error')
+      const opts = options(args, ['registry', 'selections', 'results', 'release', 'candidate', 'checks'], ['check-registry'])
+      if ([opts['check-registry'], opts.selections, opts.release].filter(Boolean).length !== 1 ||
+          (opts.registry && !opts['check-registry']) || (opts.results && opts['check-registry']) ||
+          (!opts.release && (opts.candidate || opts.checks)) || (opts.release && (!opts.candidate || !opts.checks))) fail(help, 'usage-error')
+      const data = opts.release ? await releaseGate(opts as Required<Pick<typeof opts, 'release' | 'candidate' | 'checks'>>, resolve(opts.results ?? join(root, 'tests/eval/results')))
+        : opts['check-registry'] ? await checkRegistry(resolve(opts.registry ?? join(root, 'tests', 'acceptance', 'cases.json')))
+        : await selections(resolve(opts.selections!), resolve(opts.results ?? join(root, 'tests', 'eval', 'results', 'runs')))
+      emitResult({ command: 'acceptance', status: 'verdict' in data ? data.verdict ?? 'passed' : 'passed', data }, true)
+    }
+  } catch (error) {
+    emitResult({ command: 'acceptance', status: (error as { status?: string }).status === 'usage-error' ? 'usage-error' : 'blocked',
+      problems: (error as { problems?: Problem[] }).problems ?? [{ code: 'acceptance-blocked', message: (error as Error).message, fix: help }] }, true)
   }
-} catch (error) {
-  emitResult({ command: 'acceptance', status: (error as { status?: string }).status === 'usage-error' ? 'usage-error' : 'blocked',
-    problems: (error as { problems?: Problem[] }).problems ?? [{ code: 'acceptance-blocked', message: (error as Error).message, fix: help }] }, true)
 }
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main()

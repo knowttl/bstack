@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-import { repositoryFixture } from './discovery-fixture.ts'
+import { repositoryFixture, runWorkerScript } from './discovery-fixture.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
 function run(...args: readonly string[]) {
-  const result = spawnSync(process.execPath, [join(root, 'scripts', 'acceptance.ts'), ...args], { encoding: 'utf8' })
+  const result = runWorkerScript(join(root, 'scripts', 'acceptance.ts'), args, process.cwd(), process.env)
   return { ...result, data: JSON.parse(result.stdout) }
 }
 

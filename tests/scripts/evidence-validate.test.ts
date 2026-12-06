@@ -1,12 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { cpSync } from 'node:fs'
 import { readFile, writeFile, rename, rm, mkdir, symlink } from 'node:fs/promises'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { maintenanceRepo } from './maintenance-fixture.ts'
 import { git, runMaintenance as run } from './discovery-fixture.ts'
+import { cloneSeed } from './fixture-seed.ts'
 import { hashBytes } from '../../runtime/scripts/lib/fingerprint.ts'
 import { baseText } from '../../runtime/scripts/lib/evidence-policy.ts'
 import { transform } from 'esbuild'
+
+const designPath = fileURLToPath(new URL('../fixtures/maintenance/DESIGN.md', import.meta.url))
+const pricePath = fileURLToPath(new URL('../fixtures/maintenance/price.ts', import.meta.url))
+const designContent = await readFile(designPath)
+const priceCode = (await transform(await readFile(pricePath, 'utf8'), { loader: 'ts', format: 'esm', target: 'node24' })).code
 
 type Fixture = Awaited<ReturnType<typeof maintenanceRepo>> & {
   base: string
@@ -29,30 +37,61 @@ function commit(repo: string) {
   return git(repo, 'rev-parse', 'HEAD')
 }
 
-async function fixture(t: import('node:test').TestContext, { initial = false, committedInitial = false, sampleContract = false, checker = false } = {}) {
-  const f = await maintenanceRepo(t) as Fixture
-  await writeFile(join(f.repo, 'README.md'), await readFile(new URL('../fixtures/maintenance/DESIGN.md', import.meta.url)))
-  await writeFile(join(f.repo, 'src/change.mjs'), (await transform(await readFile(new URL('../fixtures/maintenance/price.ts', import.meta.url), 'utf8'), { loader: 'ts', format: 'esm', target: 'node24' })).code)
-  await writeFile(join(f.repo, 'ACCEPTANCE.md'), 'A quote is quantity multiplied by 12.\n')
-  await writeFile(join(f.repo, 'APPROVAL.md'), 'Owner approved changing the quote multiplier from 12 to 13 for pricing work.\n')
-  f.contract.rules[0].pointer = '# Pricing contract'
-  f.contract.generators = []
-  f.contract.acceptanceSources[0] = { id: 'requirements', path: 'ACCEPTANCE.md', pointer: 'A quote' }
-  if (checker) {
-    await writeFile(join(f.repo, 'check.mjs'), 'process.exit(0)\n')
-    f.contract.checks[0].command.args = ['check.mjs']
+async function prepareRepo(repo: string, { initial = false, committedInitial = false, sampleContract = false, checker = false } = {}) {
+  await mkdir(join(repo, '.bstack'), { recursive: true })
+  await mkdir(join(repo, 'src'), { recursive: true })
+  await writeFile(join(repo, 'src/old.mjs'), 'old\n')
+  await writeFile(join(repo, 'src/delete.mjs'), 'delete\n')
+  await writeFile(join(repo, 'README.md'), designContent)
+  await writeFile(join(repo, 'src/change.mjs'), priceCode)
+  await writeFile(join(repo, 'ACCEPTANCE.md'), 'A quote is quantity multiplied by 12.\n')
+  await writeFile(join(repo, 'APPROVAL.md'), 'Owner approved changing the quote multiplier from 12 to 13 for pricing work.\n')
+  const contract: Fixture['contract'] = {
+    schemaVersion: 1,
+    documents: [{ id: 'design', path: 'README.md' }],
+    scopes: [{ id: 'code', paths: ['src/**'], documentIds: ['design'], ruleIds: ['boundary'] }],
+    rules: [{ id: 'boundary', path: 'README.md', pointer: '# Pricing contract', checkIds: ['syntax'] }],
+    checks: [{ id: 'syntax', command: { executable: 'node', args: checker ? ['check.mjs'] : ['--check', 'src/change.mjs'], cwd: '.', versionArgs: ['--version'] }, inputScopes: ['src/**'] }],
+    generators: [],
+    acceptanceSources: [{ id: 'requirements', path: 'ACCEPTANCE.md', pointer: 'A quote' }]
   }
-  await f.save()
+  if (checker) await writeFile(join(repo, 'check.mjs'), 'process.exit(0)\n')
+  await writeFile(join(repo, '.bstack/project.json'), JSON.stringify(contract))
+  let base: string
   if (committedInitial) {
     if (sampleContract) {
-      await mkdir(join(f.repo, 'fixtures'))
-      await writeFile(join(f.repo, 'fixtures/project.json'), JSON.stringify(f.contract))
+      await mkdir(join(repo, 'fixtures'))
+      await writeFile(join(repo, 'fixtures/project.json'), JSON.stringify(contract))
     }
-    await rm(join(f.repo, '.bstack/project.json'))
-    f.base = commit(f.repo)
-    await f.save()
-  } else f.base = initial ? 'empty' : commit(f.repo)
-  await writeFile(join(f.repo, 'src/change.mjs'), 'export function quote(quantity) { return quantity * 12; }\n')
+    await rm(join(repo, '.bstack/project.json'))
+    base = commit(repo)
+    await writeFile(join(repo, '.bstack/project.json'), JSON.stringify(contract))
+  } else base = initial ? 'empty' : commit(repo)
+  await writeFile(join(repo, 'src/change.mjs'), 'export function quote(quantity) { return quantity * 12; }\n')
+  return { base, contract }
+}
+
+async function fixture(t: import('node:test').TestContext, { initial = false, committedInitial = false, sampleContract = false, checker = false } = {}) {
+  const options = { initial, committedInitial, sampleContract, checker }
+  const directory = await cloneSeed(t, [designPath, pricePath], { evidenceValidate: options }, async seed => {
+    const repo = join(seed, 'target')
+    await mkdir(repo, { recursive: true })
+    git(repo, 'init', '-q', '--template=')
+    const { base, contract } = await prepareRepo(repo, options)
+    await writeFile(join(seed, 'meta.json'), JSON.stringify({ base, contract }))
+  }, async (seed, directory) => {
+    cpSync(join(seed, 'target'), join(directory, 'target'), { recursive: true })
+    cpSync(join(seed, 'meta.json'), join(directory, 'meta.json'))
+  })
+  const repo = join(directory, 'target')
+  const meta = JSON.parse(await readFile(join(directory, 'meta.json'), 'utf8')) as { base: string; contract: Fixture['contract'] }
+  const f = {
+    directory,
+    repo,
+    base: meta.base,
+    contract: meta.contract,
+    save: () => writeFile(join(repo, '.bstack/project.json'), JSON.stringify(f.contract))
+  } as Fixture
   f.priorOptions = () => f.previousContract ? ['--previous-contract', f.previousContract] : []
   f.validate = () => run('evidence validate', f.repo, process.env, ['--base', f.base, '--assessment', f.assessmentPath, '--contract', f.contractPath ?? '.bstack/project.json', ...f.priorOptions()])
   f.collect = async () => {

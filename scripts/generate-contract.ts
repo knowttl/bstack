@@ -45,13 +45,23 @@ async function missingContracts(sources: string[]) {
   return problems
 }
 
+async function unlistedContracts(directory: string, prefix: string, sources: string[]): Promise<string[]> {
+  const entries = await readdir(directory, { withFileTypes: true })
+  const found: string[] = []
+  await Promise.all(entries.map(async entry => {
+    if (entry.name === 'node_modules' || entry.name.startsWith('.')) return
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name
+    if (entry.isDirectory()) found.push(...await unlistedContracts(join(directory, entry.name), rel, sources))
+    else if (entry.name.endsWith('.contract.md') && !sources.includes(rel)) found.push(rel)
+  }))
+  return found
+}
+
 try {
   const args = process.argv.slice(2)
   if (args.length > 1 || (args.length === 1 && args[0] !== '--check')) throw new Error('Usage: node scripts/generate-contract.ts [--check]')
   const sources: string[] = JSON.parse(await readFile(join(root, order), 'utf8'))
-  const unlisted = (await readdir(root, { recursive: true }))
-    .map(path => path.split('\\').join('/'))
-    .filter(path => path.endsWith('.contract.md') && !path.split('/').some(part => part === 'node_modules' || part.startsWith('.')) && !sources.includes(path))
+  const unlisted = await unlistedContracts(root, '', sources)
   if (unlisted.length) throw new Error(`${order} must list ${unlisted.sort().join(', ')}`)
   const texts = await Promise.all(sources.map(path => readFile(join(root, path), 'utf8')))
   const next = [heading, ...sources.map((path, index) => combine(path, texts[index].trim(), sources))].join('\n\n') + '\n'
