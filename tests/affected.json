@@ -1,5 +1,6 @@
 {
   "always": ["T3.1"],
+  "reads": { "T3.1": ["^skills/"] },
   "full": ["(^|/)(package(-lock)?\\.json|npm-shrinkwrap\\.json|pnpm-lock\\.yaml|yarn\\.lock|bun\\.lockb?)$"],
   "paths": [
     { "pattern": "^install/", "tasks": ["C25a", "C25b", "C25c", "T0.4", "T0.5", "T1.2"] },
