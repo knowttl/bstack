@@ -270,12 +270,15 @@ try {
   const runTmpDir = await mkdtemp(join(baseTmp, 'bstack-test-'))
   const seedDir = join(runTmpDir, 'seeds')
   const xdgCache = join(runTmpDir, 'xdg-cache')
+  const compileCache = join(runTmpDir, 'node-compile-cache')
   await mkdir(seedDir, { recursive: true })
   await mkdir(xdgCache, { recursive: true })
+  await mkdir(compileCache, { recursive: true })
   const workerEnv: NodeJS.ProcessEnv = {
     ...process.env,
     BSTACK_SEED_DIR: seedDir,
     TMPDIR: runTmpDir,
+    ...(process.env.NODE_COMPILE_CACHE ? {} : { NODE_COMPILE_CACHE: compileCache }),
     ...(process.env.XDG_CACHE_HOME ? {} : { XDG_CACHE_HOME: xdgCache }),
     ...(process.env.LOCALAPPDATA ? {} : { LOCALAPPDATA: xdgCache })
   }

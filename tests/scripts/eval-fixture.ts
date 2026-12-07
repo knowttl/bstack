@@ -14,10 +14,24 @@ export const evalEntry = join(root, 'scripts', 'eval.ts')
 const evalNpmBinDir = process.platform === 'win32' ? null : sharedSeedSync('eval-fake-npm', directory => {
   const realNpm = spawnSync('which', ['npm'], { encoding: 'utf8' }).stdout.trim()
   const version = spawnSync('npm', ['--version'], { encoding: 'utf8' }).stdout.trim()
+  const visionDir = join(root, 'skills', 'vision')
   const bin = join(directory, 'bin')
   mkdirSync(bin, { recursive: true })
   const shim = join(bin, 'npm')
-  writeFileSync(shim, `#!/bin/sh\nif [ "$1" = "--version" ]; then\n  printf '%s\\n' ${JSON.stringify(version)}\n  exit 0\nfi\nexec ${JSON.stringify(realNpm)} "$@"\n`, 'utf8')
+  writeFileSync(shim, `#!/bin/sh
+if [ "$1" = "--version" ]; then
+  printf '%s\\n' ${JSON.stringify(version)}
+  exit 0
+fi
+if [ "$1" = "ci" ] && [ -f package.json ] && [ -f package-lock.json ] && [ -d ${JSON.stringify(join(visionDir, 'node_modules'))} ]; then
+  if cmp -s package.json ${JSON.stringify(join(visionDir, 'package.json'))} && cmp -s package-lock.json ${JSON.stringify(join(visionDir, 'package-lock.json'))}; then
+    rm -rf node_modules
+    cp -a ${JSON.stringify(join(visionDir, 'node_modules'))} ./node_modules
+    exit 0
+  fi
+fi
+exec ${JSON.stringify(realNpm)} "$@"
+`, 'utf8')
   chmodSync(shim, 0o755)
 })
 

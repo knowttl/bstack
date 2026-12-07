@@ -39,7 +39,10 @@ parentPort!.on('message', async message => {
   if (message === 'shutdown') {
     stdin.end()
     child.kill('SIGTERM')
-    process.exit(0)
+    const timer = setTimeout(() => process.exit(0), 200)
+    timer.unref()
+    child.once('exit', () => process.exit(0))
+    return
   }
   try {
     await new Promise<void>((resolve, reject) => {

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import json
 import os
+import subprocess
 import sys
 
 args = sys.argv[1:]
@@ -16,6 +17,40 @@ def execute(record):
     cmd = record["command"]
     if cmd[0] == "sh" and len(cmd) > 2 and "/opt/uv-cache" in cmd[2]:
         print("Locked Python fixture prepared")
+        sys.exit(0)
+    if (
+        cmd[0] == "node"
+        and len(cmd) == 4
+        and cmd[1] == "-e"
+        and 'Promise.all([run("git"' in cmd[2]
+    ):
+        os.chdir(record["cwd"])
+        cache_path = os.path.join(directory, "toolchain-base.json")
+        base = None
+        if os.path.exists(cache_path):
+            try:
+                with open(cache_path, "r", encoding="utf-8") as fh:
+                    cached = json.load(fh)
+                if cached.get("path") == record["env"].get("PATH"):
+                    base = cached["tools"]
+            except Exception:
+                base = None
+        if base is None:
+            node_v = subprocess.run(["node", "--version"], capture_output=True, text=True, env=record["env"], check=True).stdout.strip()
+            git_v = subprocess.run(["git", "--version"], capture_output=True, text=True, env=record["env"], check=True).stdout.strip()
+            npm_v = subprocess.run(["npm", "--version"], capture_output=True, text=True, env=record["env"], check=True).stdout.strip()
+            base = {"node": node_v, "git": git_v, "npm": npm_v}
+            tmp_path = f"{cache_path}.{os.getpid()}.tmp"
+            with open(tmp_path, "w", encoding="utf-8") as fh:
+                json.dump({"path": record["env"].get("PATH"), "tools": base}, fh)
+            os.replace(tmp_path, cache_path)
+        agent_cmd = json.loads(cmd[3])
+        agent_res = subprocess.run(agent_cmd, capture_output=True, text=True, env=record["env"])
+        if agent_res.returncode != 0:
+            if agent_res.stderr:
+                sys.stderr.write(agent_res.stderr)
+            sys.exit(agent_res.returncode)
+        print(json.dumps({**base, "agent": agent_res.stdout.strip()}))
         sys.exit(0)
     os.chdir(record["cwd"])
     os.execvpe(cmd[0], cmd, record["env"])

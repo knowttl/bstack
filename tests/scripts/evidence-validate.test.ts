@@ -153,6 +153,10 @@ async function fixture(t: import('node:test').TestContext, { initial = false, co
   return f
 }
 
+function passed(result: ReturnType<typeof run>) {
+  assert.equal(result.exit, 0, JSON.stringify(result))
+}
+
 function blocked(result: ReturnType<typeof JSON.parse>, code: string | "inventory-mismatch" | "coverage-mismatch") {
   assert.equal(result.exit, 2, JSON.stringify(result))
   assert.ok(result.problems.some((problem: NonNullable<typeof result.problems>[number]) => problem.code === code), JSON.stringify(result))
@@ -266,7 +270,7 @@ test('committed assessment execution changes avoid a self-referential review has
   const fingerprint = f.assessment.fingerprint
   await f.capture()
   assert.equal(f.validate().data.fingerprint, fingerprint)
-  assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+  passed(f.validate())
 })
 
 test('linked assessment aliases exclude derived fields from the review hash', async t => {
@@ -285,7 +289,7 @@ test('linked assessment aliases exclude derived fields from the review hash', as
   assert.equal(f.validate().data.fingerprint, fingerprint)
   await f.capture()
   assert.equal(f.validate().data.fingerprint, fingerprint)
-  assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+  passed(f.validate())
 })
 
 for (const change of ['substantive reason', 'link state']) {
@@ -299,7 +303,7 @@ for (const change of ['substantive reason', 'link state']) {
     await f.complete()
     await f.capture()
     await f.bind()
-    assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+    passed(f.validate())
     if (change === 'substantive reason') {
       f.assessment.documents[0].assessment.reason = 'A revised substantive explanation preserves the pricing contract.'
       await f.write()
@@ -549,7 +553,7 @@ for (const [name, before, after, oldExcerpt, newExcerpt] of [
     await f.write()
     await f.capture()
     await f.bind()
-    assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+    passed(f.validate())
   })
 }
 
@@ -610,7 +614,7 @@ for (const replacement of ['directory', 'ancestor file']) {
       await f.write()
       await f.capture()
       await f.bind()
-      assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+      passed(f.validate())
       if (result !== 'acceptance') {
         f.assessment.documents[0].assessment.citations[0].version = 'current'
         await f.write()
@@ -637,7 +641,7 @@ test('changed initialized submodule inputs bind and become stale after content e
   await f.complete()
   await f.capture()
   await f.bind()
-  assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+  passed(f.validate())
   await writeFile(join(f.repo, 'vendor/rule.txt'), 'another rule\n')
   const result = f.validate()
   blocked(result, 'stale-review')
@@ -814,7 +818,7 @@ test(`initial contract in ${name} requires an explicit selected foundation findi
   await f.write()
   await f.capture()
   await f.bind()
-  assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+  passed(f.validate())
   f.assessment.foundation.record.selectedFindingIds = []
   f.assessment.foundation.record.findings[0].status = 'proposed'
   await f.write()
@@ -874,7 +878,7 @@ test('moving the config preserves previous coverage and required checks', async 
   assert.equal(result.data.previousContract, '.bstack/project.json')
   blocked(f.validate(), 'required-check-missing')
   await f.capture()
-  assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+  passed(f.validate())
 })
 
 test('unchanged fixture policies do not conflict with the authoritative prior', async t => {
@@ -1122,7 +1126,7 @@ for (const [name, command, path, before, after] of [
     await f.complete()
     await f.capture()
     await f.bind()
-    assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+    passed(f.validate())
     await writeFile(join(f.repo, path), after)
     const stale = f.validate()
     blocked(stale, 'stale-review')
@@ -1154,7 +1158,7 @@ for (const [name, scripts] of [
     await f.complete()
     await f.capture()
     await f.bind()
-    assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+    passed(f.validate())
     await writeFile(join(f.repo, 'check.mjs'), 'process.exit(1)\n')
     blocked(f.validate(), 'stale-review')
     await f.bind()
@@ -1190,7 +1194,7 @@ test('changed check commands require both old and new successful captures', asyn
   await f.bind()
   blocked(f.validate(), 'required-check-missing')
   await f.capture(old)
-  assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+  passed(f.validate())
 })
 
 test('deleted scope inputs remain covered and invalidate old execution', async t => {
@@ -1205,7 +1209,7 @@ test('deleted scope inputs remain covered and invalidate old execution', async t
   await f.bind()
   blocked(f.validate(), 'required-check-missing')
   await f.capture(f.contract.checks.map(check => ({ ...check, inputScopes: [...check.inputScopes, 'src/delete.mjs'] })))
-  assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+  passed(f.validate())
 })
 
 test('an agent replacement cannot redefine the acceptance source without approval', async t => {
@@ -1221,7 +1225,7 @@ test('an agent replacement cannot redefine the acceptance source without approva
     approval: { path: 'APPROVAL.md', pointer: 'Owner approved changing the quote multiplier from 12 to 13 for pricing work.', version: 'base' } }]
   await f.write()
   await f.bind()
-  assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+  passed(f.validate())
 })
 
 for (const mutation of ['oldCase', 'newCase', 'approval', 'status']) {
