@@ -36,6 +36,11 @@ export const commands: Record<string, { module: string; options: string[]; help:
     options: ['plan'],
     help: 'Check a scratch plan record for units with no evidence, user-facing units with no kit feature when the project has a verification kit, dependency cycles and design citations that no longer resolve, without writes.\nUsage: {entry} plan check --repo <path>|--workspace <path> --plan <file> [--json]\nPlan follows schemas/plan.json. Each unit lists the check or kit feature that proves it and its design citations, which use the location and exact-byte state of cite-check. A unit marked userFacing must name a kit-feature evidence entry when .agents/skills holds a verify-<app> kit. Fails with unit-no-evidence, unit-no-kit-feature, unknown-dependency, dependency-cycle or the cite-check citation codes. A passing check returns the units in dependency order. It does not judge whether a citation supports the unit or whether the evidence exists yet.'
   },
+  'design check': {
+    module: './commands/design-check.ts',
+    options: ['design', 'principles', 'require-approved'],
+    help: 'Check a design document against the /plan contract invariants and privacy hygiene without writes.\nUsage: {entry} design check --repo <path>|--workspace <path> --design <target-relative-file> [--principles <file>] [--require-approved] [--json]\nRequires Status: and Target: header lines, the Summary with Open decisions, Story map, Non-functional requirements, How it works with Parts and When it fails, Build stages, Left to the builder and Out of scope sections in any order, unique US-N, AC-N.M and NFR-N IDs, a Check: on every Core acceptance case and each Core case in exactly one stage, and a Stage 1 live check. Non-functional requirements may say None. Fails on placeholders outside code, home paths, .ts.net hosts and concrete RFC1918 host IPs; CIDR ranges pass. --require-approved also requires Status: Approved and no open decisions. Principles resolve from --principles, then BSTACK_DESIGN_PRINCIPLES, then the target\'s CODING_STANDARDS.md or AGENTS.md, then built-in defaults; a missing or traversing configured path fails.'
+  },
   'rule-proof': {
     module: './commands/rule-proof.ts',
     options: ['check-plan', 'check-id', 'valid', 'violation', 'expect', 'replacement', 'no-replacement'],
@@ -121,6 +126,11 @@ export const commands: Record<string, { module: string; options: string[]; help:
     options: ['report'],
     help: 'Check file citation locations and exact-byte freshness without writes.\nUsage: {entry} cite-check --repo <path>|--workspace <path> --report <file> [--json]\nReport follows schemas/research-report.json. Web URL/date records are validated without fetching sources.'
   },
+  scan: {
+    module: './commands/garden-scan.ts',
+    options: ['extra-signals'],
+    help: 'Mine this repo for recurring weeds and cluster the ones seen twice or more, without writes.\nUsage: {entry} scan --repo <path> [--extra-signals <file>] [--json]\nMines revert commits, workaround and to-do comment markers, skipped tests, files over 500 lines and code files no test file names. --extra-signals merges {"findings":[{"class","ref","note"}]} from outside the repo, dropping any class and ref already found locally. Each class seen twice or more becomes a cluster with its count, routing target, up to 10 cited path:line or commit:<sha> refs and a bounded PR unit; the rest are listed below threshold, with reverts, landed exceptions and boundary violations flagged high severity. data.status is no-action when nothing recurs.'
+  },
   transcripts: {
     module: './commands/transcripts.ts',
     options: [],
@@ -154,7 +164,12 @@ export const commands: Record<string, { module: string; options: string[]; help:
   'kit check': {
     module: './commands/kit-check.ts',
     options: ['app'],
-    help: 'Check an applied verification kit for drift without running the product or writing.\nUsage: {entry} kit check --repo <path> --app <name> [--json]\nFails with one problem per drifted file, missing file, orphan feature file, missing AGENTS.md pointer or feature source path that matches no file: file-drift, file-missing, orphan-feature-file, pointer-missing, source-path-missing. It compares the kit with what kit.json renders and with the repo, and does not judge whether the feature files are true; drive them with kit prove.'
+    help: 'Check an applied verification kit for drift and its test map without running the product or writing to the repo.\nUsage: {entry} kit check --repo <path> --app <name> [--json]\nFails with one problem per drifted file, missing file, orphan feature file, missing AGENTS.md pointer or feature source path that matches no file: file-drift, file-missing, orphan-feature-file, pointer-missing, source-path-missing. It compares the kit with what kit.json renders and with the repo, and does not judge whether the feature files are true; drive them with kit prove. A kit with a selection of 5 minutes or more also fails with map-gap for each source file no map entry covers, and runs the tests selected for the seeded-fault file in a scratch copy: they must pass clean and fail with the fault (seeded-fault-control-failed, seeded-fault-missed, seeded-fault-invalid).'
+  },
+  'kit select': {
+    module: './commands/kit-select.ts',
+    options: ['app', 'base'],
+    help: 'List the test commands a change needs from the kit\'s test map, without running them or writing.\nUsage: {entry} kit select --repo <path> --app <name> --base <ref> [--json]\nChanged files are those since the merge base with --base, including uncommitted and untracked files. Returns the core suite plus the tests mapped to the changed source files, or the full suite when any changed source file is unmapped or the full suite takes under 5 minutes.'
   },
   'kit prove': {
     module: './commands/kit-prove.ts',

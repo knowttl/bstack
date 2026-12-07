@@ -10,7 +10,8 @@
   "scripts": {
     "check": "node scripts/check.ts",
     "test": "node scripts/test.ts",
-    "eval": "node scripts/eval.ts"
+    "eval": "node scripts/eval.ts",
+    "eval:routing": "node scripts/eval-routing.ts"
   },
   "devDependencies": {
     "@types/node": "24.13.2",

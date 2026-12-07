@@ -16,6 +16,7 @@
   "runtime/scripts/commands/scorecard.contract.md",
   "runtime/scripts/commands/cite-check.contract.md",
   "runtime/scripts/commands/plan-check.contract.md",
+  "runtime/scripts/commands/design-check.contract.md",
   "runtime/scripts/commands/vision-board-build.contract.md",
   "runtime/scripts/commands/vision-board-launch.contract.md",
   "runtime/scripts/commands/vision-board-verdicts.contract.md",
@@ -44,6 +45,7 @@
   "runtime/scripts/commands/baseline.contract.md",
   "runtime/scripts/commands/kit-scaffold.contract.md",
   "runtime/scripts/commands/kit-check.contract.md",
+  "runtime/scripts/commands/kit-select.contract.md",
   "runtime/scripts/commands/kit-prove.contract.md",
   "runtime/scripts/commands/comment-check.contract.md",
   "runtime/assets/map-coverage.contract.md",
@@ -52,5 +54,6 @@
   "runtime/scripts/commands/formal-chart.contract.md",
   "runtime/scripts/lib/formal-suite.contract.md",
   "runtime/scripts/commands/transcripts.contract.md",
+  "runtime/scripts/commands/garden-scan.contract.md",
   "runtime/prototype-skill.contract.md"
 ]

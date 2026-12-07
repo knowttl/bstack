@@ -765,6 +765,36 @@ Missing `--plan` is a usage error, exit 3.
 Successful JSON output records `units`, `citationsChecked` and `order`, which lists the units with every unit after the units it depends on.
 The command verifies that a unit names evidence and that its citations resolve; it does not verify that the named check or kit feature exists or passes, that a citation supports its unit, or that every non-functional target is carried by a unit.
 
+## Design check
+
+`design check --repo <path>|--workspace <path> --design <target-relative-file> [--principles <file>] [--require-approved] [--json]` checks one design document against the invariants `/plan` reads and against privacy hygiene, without target writes.
+The [design skill decisions](design.md#what-design-check-enforces-c2-c9) own these rules.
+The design path is target-relative and follows the [target-relative paths](#target-relative-paths) rules, so an absolute or traversing path is a usage error, exit 3, and a missing file is blocked with `design-unavailable`, exit 2.
+Missing `--design` is a usage error with `missing-design`, exit 3.
+
+The header above the first H2 section needs a `Status:` line and a `Target:` line, failing with `missing-status` or `missing-target`.
+The required sections are Summary with an Open decisions subsection, Story map, Non-functional requirements, How it works with Parts and When it fails subsections, Build stages, Left to the builder and Out of scope.
+A missing one fails with `missing-section`.
+Section order is not checked, and optional narrative sections may be absent.
+A `<placeholder>` token outside fenced or inline code fails with `placeholder`.
+
+Stories are lines that start `**US-N.`, a following `Release: Core.` line marks a Core story, and acceptance cases are list items that start `**AC-N.M.**`.
+Non-functional requirements are table rows whose first cell is `NFR-N`.
+A repeated `US-N`, `AC-N.M` or `NFR-N` fails with `duplicate-id`.
+A Core story with no acceptance case fails with `story-no-acceptance`, and a Core acceptance case with no `Check:` fails with `acceptance-no-check`.
+An NFR row whose Target or check column is empty, `-`, `none` or `tbd` fails with `nfr-incomplete`, as does a section with no NFR rows that does not say `None`.
+In the Build stages table, the row whose Stage cell starts with 1 needs a Live check that is not empty, `-`, `none` or `tbd`, whatever the stage is called, or fails with `stage-one-no-live-check`.
+Each Core acceptance case must appear in the acceptance column of exactly one stage, failing with `acceptance-unstaged` or `acceptance-multi-staged`.
+Any line, including code, with a home path fails with `home-path`, a `.ts.net` host with `internal-host` and a concrete RFC1918 host IP with `private-ip`, while CIDR ranges such as `10.0.0.0/8` pass.
+`--require-approved` also fails a status other than `Approved` with `not-approved` and any numbered or bulleted item under Open decisions with `open-decisions`.
+Each rule failure exits 1 and names the design line where one applies.
+
+Principles resolve from `--principles`, then the `BSTACK_DESIGN_PRINCIPLES` environment variable, both read from the caller's working directory, then the target's `CODING_STANDARDS.md`, then its `AGENTS.md`, then the built-in defaults.
+A configured path with a `..` component is a usage error with `unsafe-path`, and a missing configured file is blocked with `principles-unavailable`.
+No design configuration file or schema is read.
+Successful JSON output records `design`, `approved`, the `stories`, `acceptanceCases`, `nonFunctional` and `stages` counts, and `principles` with its `source` of `option`, `environment`, `target` or `built-in` and a target-relative `path` when the file is inside the target.
+The command checks structure only; it does not judge whether a story, check or stage is sound.
+
 ## VISION board build
 
 ```sh
@@ -1732,6 +1762,17 @@ A source path matches a file that equals it, lies under it or matches its `*`, `
 A passing check returns `data.app`, `data.features` and the number of files compared.
 An unreadable kit blocks with `kit-unavailable`.
 It compares the kit with its own plan and the repo; source reading and live proof establish whether a feature file is true.
+A plan `selection` whose `fullSuiteMinutes` is 5 or more also gets two map self-checks, and passing data carries `data.selection` with the mode, the number of source files and the seeded-fault outcome.
+Each repo file under the selection's `sources` that no `map` entry covers fails with `map-gap`.
+The core suite and the tests mapped to `seededFault.path` run without a shell in a scratch copy of the repo without `.git`: they must pass on the unchanged copy (`seeded-fault-control-failed`) and fail once the first `find` text in that file is replaced (`seeded-fault-missed`); a file without the `find` text fails with `seeded-fault-invalid`.
+A selection under 5 minutes is exempt, keeps no map and reports `data.selection.mode` `exempt`.
+
+`kit select --repo <path> --app <name> --base <ref>` reads the kit plan's `selection` and the files changed since the merge base of `--base` and `HEAD`, including staged, unstaged and untracked files, without running tests or writing.
+It returns `data.mode`, `data.reason`, the sorted `data.changed` paths, the `data.unmapped` source paths and the `data.commands` to run.
+A selection under 5 minutes always returns the full suite with reason `exempt`.
+Any changed file under the selection's `sources` that no `map` entry covers returns the full suite with reason `unmapped`.
+Otherwise it returns mode `selective` with the core suite followed by the tests of each map entry covering a changed source file, without duplicates.
+A kit plan without a selection fails with `selection-missing`, and a missing Git checkout or base ref blocks with `git-unavailable`.
 
 `kit prove --repo <path> --app <name> --feature <id>` runs the applied kit's `kit.json` once, replacing `{port}`, `{runDir}` and `{evidenceDir}` in commands.
 `{runDir}` is a fresh directory in the OS temporary folder; `{evidenceDir}` is a per-run directory under the kit's repo-relative evidence directory.
@@ -1826,6 +1867,21 @@ A digest holds `[timestamp] user: text` and `[timestamp] assistant: text` entrie
 The result carries `data.root` (the resolved repo root), `data.path` (the scratch folder), `data.sessions` (ordered by transcript file modification time, newest first, each with `host`, `cwd`, `started`, `turns`, `firstPrompt` cut at 120 characters and `digest`), `data.skippedLines` and `data.limitations`.
 A line that is not JSON, such as the partial last line of a live session, is skipped and counted.
 No matched session is a pass with a limitation, and `--workspace` is a usage error because the command needs a Git repo.
+
+## Garden skill command
+
+`node skills/garden/scripts/garden.mjs scan --repo <path> [--extra-signals <file>] [--json]` is the installed entry point of the garden skill, which ships only this command.
+It needs only Git and Node, and it writes nothing.
+
+`scan` mines the repo's own history and tracked files: revert commits as `commit:<sha>`, `TODO` comment markers as `todo`, `FIXME`, `HACK`, `XXX` and `WORKAROUND` markers as `workaround`, skipped tests in test files, code files over 500 lines as `god-file`, and code files that no test file names as `test-map-gap`.
+Files whose first three lines say they are generated are skipped, and `test-map-gap` is not reported in a repo without test files.
+`--extra-signals` reads a file that follows [garden-signals.json](../runtime/schemas/garden-signals.json), such as a cross-task feed, and drops any finding whose class and ref were already found locally.
+An unreadable file, an unknown class or a ref that is neither `path:line` nor `commit:<sha>` is a usage error with code `invalid-extra-signals`.
+
+Each class seen twice or more becomes a cluster in `data.clusters`, ranked by count, with `class`, `count`, `route` (`/verification correct`, `/architecture` or `/maintenance sweep`), up to 10 `evidence` entries and a `prUnit` capped below 300 changed lines that requires a failing-first proof and owner approval.
+Classes seen once are listed in `data.belowThreshold`, where reverts, landed exceptions and boundary violations carry `highSeverity: true`.
+`data.status` is `no-action` when no class recurs and `action` otherwise; both exit 0.
+PR review comments, flaky runs and boundary violations are not mined locally, which `data.limitations` states.
 
 ## Prototype skill commands
 

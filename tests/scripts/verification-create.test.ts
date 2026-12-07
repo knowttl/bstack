@@ -916,3 +916,73 @@ test('the coverage gate reports an unresolvable base as an error, not a pass', a
   assert.equal(result.exit, 2)
   assert.match(result.stderr, /^feature-map-coverage: /)
 })
+
+const greetingTest = { command: ['python3', '-c', 'from greeter.greeting import greeting; assert greeting("Ada") == "Hello, Ada!"'] }
+const importServer = { command: ['python3', '-c', 'import greeter.server'] }
+const fullSuite = { command: ['python3', '-m', 'compileall', '-q', 'greeter'] }
+
+function selective(value: PlanInput, greeting = greetingTest) {
+  Object.assign(value, { selection: {
+    fullSuite, fullSuiteMinutes: 12, fullSuiteRuns: ['post-merge', 'nightly', 'pre-release'], sources: ['greeter/**'], core: [importServer],
+    map: [{ sources: ['greeter/greeting.py'], tests: [greeting] }, { sources: ['greeter/server.py', 'greeter/__init__.py'], tests: [importServer] }],
+    seededFault: { path: 'greeter/greeting.py', find: 'Hello', replace: 'Goodbye' }
+  } })
+}
+
+async function selectiveKit(t: import('node:test').TestContext, adjust: (value: PlanInput) => void = selective) {
+  const f = await setup(t, adjust)
+  await createKit(f)
+  commit(f, 'add selective kit')
+  return { ...f, select: () => f.call('kit select', ['--app', 'greeter', '--base', 'HEAD']) }
+}
+
+test('kit check passes a selective kit whose map covers every source file and whose selected tests catch the seeded fault', async t => {
+  const f = await selectiveKit(t)
+  const checked = f.call('kit check', ['--app', 'greeter'])
+  assert.equal(checked.exit, 0, JSON.stringify(checked))
+  assert.deepEqual(checked.data.selection, { mode: 'selective', sources: 3, seededFault: 'caught' })
+  assert.equal(await readFile(join(f.repo, 'greeter/greeting.py'), 'utf8'), 'def greeting(name: str) -> str:\n    return f"Hello, {name}!"\n')
+  const kitSkill = await readFile(join(f.repo, kit, 'SKILL.md'), 'utf8')
+  assert.match(kitSkill, /## Selective tests/)
+  assert.match(kitSkill, /post-merge, nightly, pre-release/)
+  assert.match(kitSkill, /Map gap: /)
+})
+
+test('an unmapped source file fails kit check and makes kit select fall back to the full suite', async t => {
+  const f = await selectiveKit(t)
+  await writeFile(join(f.repo, 'greeter/farewell.py'), 'def farewell() -> str:\n    return "Bye"\n')
+  const checked = f.call('kit check', ['--app', 'greeter'])
+  assert.equal(checked.exit, 1, JSON.stringify(checked))
+  assert.deepEqual(checked.problems.map(({ code, path }: NonNullable<typeof checked.problems>[number]) => ({ code, path })), [{ code: 'map-gap', path: 'greeter/farewell.py' }])
+  const selected = f.select()
+  assert.equal(selected.exit, 0, JSON.stringify(selected))
+  assert.deepEqual(selected.data, { mode: 'full', reason: 'unmapped', changed: ['greeter/farewell.py'], unmapped: ['greeter/farewell.py'], commands: [fullSuite] })
+})
+
+test('kit select runs the core suite and the mapped tests for a mapped change, and nothing extra for a change outside the sources', async t => {
+  const f = await selectiveKit(t)
+  await appendFile(join(f.repo, 'pyproject.toml'), '\n')
+  assert.deepEqual(f.select().data.commands, [importServer])
+  await appendFile(join(f.repo, 'greeter/greeting.py'), '\n')
+  const selected = f.select()
+  assert.deepEqual(selected.data, { mode: 'selective', reason: 'mapped', changed: ['greeter/greeting.py', 'pyproject.toml'], unmapped: [], commands: [importServer, greetingTest] })
+})
+
+test('kit check fails when the selected tests miss a fault seeded in a mapped file', async t => {
+  const f = await selectiveKit(t, value => selective(value, { command: ['python3', '-c', 'import greeter.greeting'] }))
+  const checked = f.call('kit check', ['--app', 'greeter'])
+  assert.equal(checked.exit, 1, JSON.stringify(checked))
+  assert.deepEqual(checked.problems.map(({ code, path }: NonNullable<typeof checked.problems>[number]) => ({ code, path })), [{ code: 'seeded-fault-missed', path: 'greeter/greeting.py' }])
+})
+
+test('a full suite under five minutes is exempt from the map and always selects the full suite', async t => {
+  const f = await selectiveKit(t, value => Object.assign(value, { selection: { fullSuite, fullSuiteMinutes: 3, fullSuiteRuns: ['post-merge'] } }))
+  assert.deepEqual(f.call('kit check', ['--app', 'greeter']).data.selection, { mode: 'exempt' })
+  await appendFile(join(f.repo, 'greeter/greeting.py'), '\n')
+  assert.deepEqual(f.select().data, { mode: 'full', reason: 'exempt', changed: ['greeter/greeting.py'], unmapped: [], commands: [fullSuite] })
+  const value = plan() as PlanInput
+  selective(value)
+  Object.assign((value as PlanInput & { selection: { fullSuiteMinutes: number } }).selection, { fullSuiteMinutes: 3 })
+  await writeFile(f.file, JSON.stringify(value))
+  assert.equal(f.call('kit scaffold', ['--plan', f.file, '--update']).problems[0].code, 'selection-exempt')
+})

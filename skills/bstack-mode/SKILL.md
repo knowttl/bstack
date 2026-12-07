@@ -22,30 +22,35 @@ Apply these rules whenever routing or running bstack work:
 
 ## Route to the right skill
 
-Pick the single skill (or at most two in sequence) that matches the request, then hand off to it by name:
+Pick the single skill (or at most two in sequence) that matches the request, then hand off to it by name.
+Do not force a standalone skill on a near-match when the request is ordinary coding, a tiny direct edit, marketing copy or a general question outside this codebase; leave those on the calling agent instead.
 
 | User intent | Skill |
 |---|---|
 | First look at a repo, "what should I set up next?", lock-down scorecard | `/repo-audit` |
-| Define purpose, users, non-goals or stress-test an idea | `/vision` |
-| Define domain terms or fix inconsistent naming | `/glossary` |
-| Design or audit module boundaries, dependencies or ADRs | `/architecture` |
-| Scaffold a brand-new empty project from an approved vision | `/foundation` |
-| Create or maintain a real-product verification kit, audit tests or add comment/slop checks | `/verification` (`create` or `maintain`) |
+| Draft, revise or stress-test a repository's `VISION.md` (purpose, users, non-goals; not marketing blurbs) | `/vision` |
+| Define domain terms or fix inconsistent naming in `GLOSSARY.md` | `/glossary` |
+| Design or audit module boundaries, dependencies, shared edit targets or ADRs | `/architecture` |
+| Scaffold a brand-new empty project or first working version for an approved idea (pick stack, layout and setup commands) | `/foundation` |
+| Create or maintain a real-product verification kit, audit slow, flaky or mocked tests, or add comment/slop checks | `/verification` (`create` or `maintain`) |
 | Turn a repeated mistake from commits, PRs or transcripts into a proven check | `/verification correct` |
-| Prove a high-stakes concurrency, retry, lock or state-machine property | `/formal-verification` |
-| Register docs, check drift or sweep the whole repo | `/maintenance` (`create` or `sweep`) |
+| Garden the repo: find weeds that recur twice or more across its history and code (reverts, workaround markers, skipped tests, god files, test-map gaps) and route each to its owner, or stop with no action | `/garden` |
+| Prove a high-stakes concurrency, retry, lock or state-machine property with a model checker, maintain a formal suite, or chart a TLC counterexample trace | `/formal-verification` |
+| Register docs and code scopes, wire no-mistakes doc-drift checks, or sweep the whole repo for stale docs and checks | `/maintenance` (`create` or `sweep`) |
 | Create, slim down or audit `AGENTS.md` / `CLAUDE.md` pointers | `/agents-md` |
-| Create or audit `README.md` | `/readme` |
-| Tune `.no-mistakes.yaml` review noise, fix rounds or ignore patterns | `/no-mistakes-tuning` |
-| Break an approved design into small, verifiable PR units | `/plan` |
-| Compare 2-3 throwaway design approaches with real measurements | `/prototype` |
-| Find and rank measured bottlenecks and research ways to improve them | `/optimize-audit` |
-| Iteratively improve a frozen metric and review the resulting patch | `/hill-climb` |
-| Explain how code works, why it exists, or both | `/how`, `/why`, `/teach` |
-| Catch up from past Claude Code or Codex transcripts | `/recall` |
+| Create or audit a repository's `README.md` for clarity, installation and agent setup | `/readme` |
+| Tune `.no-mistakes.yaml` review noise, fix rounds or ignore patterns for trivial files (not doc-drift wiring or unrelated config keys) | `/no-mistakes-tuning` |
+| Break an approved design into small, verifiable PR units, or check and update an implementation plan against its design | `/plan` |
+| Compare 2-3 throwaway design approaches in scratch with real measurements | `/prototype` |
+| Find what is slow or bottlenecked in a job, service or workload, rank optimization options and report trade-offs read-only | `/optimize-audit` |
+| Iteratively improve a frozen performance metric in scratch clones and return a reviewed patch | `/hill-climb` |
+| Explain how part of this codebase works (mechanics only, cited to code) | `/how` |
+| Explain why code, a rule, a pin or a decision exists in this codebase (motive from git history, PRs or tickets) | `/why` |
+| Build a cited mental model covering both how part of this codebase works and why it is built that way (choose `/teach`, not `/how` or `/why`, when both are requested) | `/teach` |
+| Catch up from past Claude Code or Codex transcripts for this project | `/recall` |
 
-When no standalone skill matches, such as for a direct bug fix, refactor or retry improvement, select the applicable principles below and end routing here.
+When no standalone skill matches, select the applicable principles below and end routing here.
+That includes direct bug fixes, feature changes, local refactors, retry or idempotency fixes, PR or diff reviews (open `references/review.md`), running or fixing an individual test, tiny one-line doc or config edits (such as bumping a timeout or copyright year), marketing blurbs, and general programming questions outside this codebase.
 Return control to the calling agent to do the requested work under the six non-negotiables and the selected principles (do not start `/repo-audit` unless the request asks for a repo-wide audit).
 
 ## Load when

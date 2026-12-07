@@ -1,0 +1,1594 @@
+{
+  "schemaVersion": 1,
+  "evalSetVersion": "1.2.0",
+  "labellerModel": "gpt-6.1-sol",
+  "labellerModelFamily": "openai",
+  "labels": [
+    {
+      "id": "hd-001",
+      "label": "agents-md",
+      "reason": "Shrink oversized agent instructions into a root index of rule and test-command pointers."
+    },
+    {
+      "id": "hd-002",
+      "label": "agents-md",
+      "reason": "Consolidate duplicate assistant instructions and retain pointers to authoritative docs."
+    },
+    {
+      "id": "hd-003",
+      "label": "architecture",
+      "reason": "Redesign package boundaries and enforce import direction to address cross-package coupling."
+    },
+    {
+      "id": "hd-004",
+      "label": "architecture",
+      "reason": "Record an architectural trade-off as a decision and enforce its module boundary."
+    },
+    {
+      "id": "hd-005",
+      "label": "architecture",
+      "reason": "Measure shared edit targets and change coupling to propose better package ownership."
+    },
+    {
+      "id": "hd-006",
+      "label": "formal-verification",
+      "reason": "Exhaustively model worker lease interleavings to prove payout safety and retain a rerunnable suite."
+    },
+    {
+      "id": "hd-007",
+      "label": "formal-verification",
+      "reason": "Model-check escrow safety across cancellation states, retries and crashes."
+    },
+    {
+      "id": "hd-008",
+      "label": "foundation",
+      "reason": "Choose a stack and build the first real journey in an empty approved project workspace."
+    },
+    {
+      "id": "hd-009",
+      "label": "foundation",
+      "reason": "Propose and then create an approved minimal project scaffold with exact setup commands."
+    },
+    {
+      "id": "hd-010",
+      "label": "glossary",
+      "reason": "Resolve competing domain names into a canonical repository vocabulary."
+    },
+    {
+      "id": "hd-011",
+      "label": "glossary",
+      "reason": "Disambiguate overloaded business concepts and reconcile their definitions."
+    },
+    {
+      "id": "hd-012",
+      "label": "hill-climb",
+      "reason": "Iterate bounded optimization experiments against an agreed latency metric and return a verified patch."
+    },
+    {
+      "id": "hd-013",
+      "label": "hill-climb",
+      "reason": "Iteratively reduce allocations against a fixed benchmark while preserving behavior."
+    },
+    {
+      "id": "hd-014",
+      "label": "hill-climb",
+      "reason": "Run repeated throughput experiments in scratch copies until gains plateau with correctness preserved."
+    },
+    {
+      "id": "hd-015",
+      "label": "how",
+      "reason": "Trace the current upload-to-database execution path without historical motive."
+    },
+    {
+      "id": "hd-016",
+      "label": "how",
+      "reason": "Explain retry scheduling and dead-letter mechanics using current code citations."
+    },
+    {
+      "id": "hd-017",
+      "label": "how",
+      "reason": "Explain the current eviction behavior at the disk threshold from implementation evidence."
+    },
+    {
+      "id": "hd-018",
+      "label": "maintenance",
+      "reason": "Register document ownership by source scope and wire drift detection into the gate."
+    },
+    {
+      "id": "hd-019",
+      "label": "maintenance",
+      "reason": "Sweep registered documentation and verification assets for repository-wide drift."
+    },
+    {
+      "id": "hd-020",
+      "label": "maintenance",
+      "reason": "Install a standalone document-contract checker and enforce code-to-doc consistency."
+    },
+    {
+      "id": "hd-021",
+      "label": "no-mistakes-tuning",
+      "reason": "Tune review noise, trivial-change exclusions and bounded fix loops."
+    },
+    {
+      "id": "hd-022",
+      "label": "no-mistakes-tuning",
+      "reason": "Use gate history to tune review ignore patterns and shorten fix rounds."
+    },
+    {
+      "id": "hd-023",
+      "label": "optimize-audit",
+      "reason": "Measure export bottlenecks and rank optimization options without product edits."
+    },
+    {
+      "id": "hd-024",
+      "label": "optimize-audit",
+      "reason": "Profile the real workload and compare bottleneck remedies before optimization work."
+    },
+    {
+      "id": "hd-025",
+      "label": "optimize-audit",
+      "reason": "Gather read-only performance evidence and prioritize optimization opportunities."
+    },
+    {
+      "id": "hd-026",
+      "label": "plan",
+      "reason": "Translate an approved specification into ordered implementation units with boundaries and proof checks."
+    },
+    {
+      "id": "hd-027",
+      "label": "plan",
+      "reason": "Check an implementation breakdown against its design for missing requirements and unresolved guesses."
+    },
+    {
+      "id": "hd-028",
+      "label": "plan",
+      "reason": "Decompose an approved design into reviewable units and identify measured spikes without execution."
+    },
+    {
+      "id": "hd-029",
+      "label": "prototype",
+      "reason": "Build and measure two disposable storage designs with real app checks in scratch."
+    },
+    {
+      "id": "hd-030",
+      "label": "prototype",
+      "reason": "Compare two throwaway export designs using real measurements without target edits."
+    },
+    {
+      "id": "hd-031",
+      "label": "prototype",
+      "reason": "Measure three disposable cache designs with the end-to-end driver and recommend one."
+    },
+    {
+      "id": "hd-032",
+      "label": "readme",
+      "reason": "Audit the repository introduction and fresh-clone installation experience."
+    },
+    {
+      "id": "hd-033",
+      "label": "readme",
+      "reason": "Rewrite the project introduction for fast understanding and independent setup."
+    },
+    {
+      "id": "hd-034",
+      "label": "recall",
+      "reason": "Recover interrupted project work and user corrections from prior local assistant sessions."
+    },
+    {
+      "id": "hd-035",
+      "label": "recall",
+      "reason": "Summarize recent local coding transcripts privately without repository edits."
+    },
+    {
+      "id": "hd-036",
+      "label": "repo-audit",
+      "reason": "Inspect overall repository readiness read-only and order the next setup steps."
+    },
+    {
+      "id": "hd-037",
+      "label": "repo-audit",
+      "reason": "Assess engineering guardrails across areas and return a prioritized skill checklist."
+    },
+    {
+      "id": "hd-038",
+      "label": "repo-audit",
+      "reason": "Produce a read-only constraint coverage scorecard and identify missing setup areas."
+    },
+    {
+      "id": "hd-039",
+      "label": "teach",
+      "reason": "Build a settlement-engine mental model combining present mechanics and design motives."
+    },
+    {
+      "id": "hd-040",
+      "label": "teach",
+      "reason": "Explain hook execution together with historical trade-offs in one cited overview."
+    },
+    {
+      "id": "hd-041",
+      "label": "teach",
+      "reason": "Explain current sync-worker behavior alongside the historical reasons for its quirks."
+    },
+    {
+      "id": "hd-042",
+      "label": "verification",
+      "reason": "Create a real-product end-to-end driver and replace weak test habits with effective verification."
+    },
+    {
+      "id": "hd-043",
+      "label": "verification",
+      "reason": "Turn a repeated historical rounding defect into a proven automated check."
+    },
+    {
+      "id": "hd-044",
+      "label": "verification",
+      "reason": "Audit slow, flaky, mock-heavy tests and establish testing and slop checks."
+    },
+    {
+      "id": "hd-045",
+      "label": "vision",
+      "reason": "Clarify intended users, purpose and explicit refusals through a project-scope interview."
+    },
+    {
+      "id": "hd-046",
+      "label": "vision",
+      "reason": "Revise project purpose and non-goals to guide contribution acceptance."
+    },
+    {
+      "id": "hd-047",
+      "label": "why",
+      "reason": "Investigate history and review evidence for the motive behind an unexplained delay."
+    },
+    {
+      "id": "hd-048",
+      "label": "why",
+      "reason": "Recover the historical rationale for a rate-limiter design choice rather than its mechanics."
+    },
+    {
+      "id": "hd-049",
+      "label": "none",
+      "reason": "Running existing tests and reporting failures does not create or audit a verification kit."
+    },
+    {
+      "id": "hd-050",
+      "label": "none",
+      "reason": "A specified README heading repair is a small direct edit rather than a README audit."
+    },
+    {
+      "id": "hd-051",
+      "label": "none",
+      "reason": "Adding a help-page section is a content edit rather than resolving repository domain vocabulary."
+    },
+    {
+      "id": "hd-052",
+      "label": "none",
+      "reason": "Diagnose and fix a build type error rather than investigate a historical design motive."
+    },
+    {
+      "id": "hd-053",
+      "label": "none",
+      "reason": "This is a general JavaScript semantics question rather than a codebase mechanics walkthrough."
+    },
+    {
+      "id": "hd-054",
+      "label": "none",
+      "reason": "General PostgreSQL education does not build a cited mental model of this codebase."
+    },
+    {
+      "id": "hd-055",
+      "label": "none",
+      "reason": "A direct CSS animation edit is not a measured comparison of disposable design variants."
+    },
+    {
+      "id": "hd-056",
+      "label": "none",
+      "reason": "Reviewing a pull request for defects is ordinary change review rather than a repository setup audit."
+    },
+    {
+      "id": "hd-057",
+      "label": "none",
+      "reason": "Apply a specified retry-policy change rather than formally prove a safety property."
+    },
+    {
+      "id": "hd-058",
+      "label": "none",
+      "reason": "A specified timeout bump is outside the review-tuning keys owned by no-mistakes-tuning."
+    },
+    {
+      "id": "hd-059",
+      "label": "none",
+      "reason": "Listing cherry-pick commands is not decomposing an approved product design into implementation units."
+    },
+    {
+      "id": "hd-060",
+      "label": "none",
+      "reason": "Writing release marketing copy does not establish project purpose and contribution non-goals."
+    },
+    {
+      "id": "hd-061",
+      "label": "none",
+      "reason": "Scaffolding one component inside an existing project is ordinary feature implementation."
+    },
+    {
+      "id": "hd-062",
+      "label": "none",
+      "reason": "Replacing a switch with a typed map is a localized refactor rather than a module-boundary audit."
+    },
+    {
+      "id": "hd-063",
+      "label": "none",
+      "reason": "Recalling a protocol fact and editing a handler does not recover prior project transcripts."
+    },
+    {
+      "id": "hd-064",
+      "label": "none",
+      "reason": "Implement a specified database index rather than audit bottlenecks or run iterative metric experiments."
+    },
+    {
+      "id": "hd-065",
+      "label": "none",
+      "reason": "Diagnosing and fixing one assertion is ordinary debugging rather than historical rationale research."
+    },
+    {
+      "id": "hd-066",
+      "label": "none",
+      "reason": "Checking a staged diff for caller-breaking defects is ordinary change review rather than a standalone skill."
+    },
+    {
+      "id": "hd-067",
+      "label": "none",
+      "reason": "Rethink and repair a reconnect bug using router principles rather than start a standalone skill."
+    },
+    {
+      "id": "hd-068",
+      "label": "none",
+      "reason": "Review crash safety in one commit; no exhaustive model-checking proof or retained formal suite is requested."
+    },
+    {
+      "id": "hd-069",
+      "label": "verification",
+      "reason": "Requests a repo-wide improvement of testing quality and excessive mocking."
+    },
+    {
+      "id": "hd-070",
+      "label": "none",
+      "reason": "Reports a sudden checkout latency regression for direct diagnosis; optimize-audit is an alternative if measured bottleneck ranking is intended."
+    },
+    {
+      "id": "hd-071",
+      "label": "hill-climb",
+      "reason": "Requests iterative benchmark improvements toward a fixed latency target."
+    },
+    {
+      "id": "hd-072",
+      "label": "how",
+      "reason": "Asks for the mechanics of auth middleware without requesting historical rationale; teach would fit if both are wanted."
+    },
+    {
+      "id": "hd-073",
+      "label": "verification",
+      "reason": "Requests a proven check against a recurring webhook null-check mistake."
+    },
+    {
+      "id": "hd-074",
+      "label": "maintenance",
+      "reason": "Requests keeping endpoint documentation synchronized with code changes."
+    },
+    {
+      "id": "hd-075",
+      "label": "no-mistakes-tuning",
+      "reason": "Requests reducing review noise and bounding repeated fix rounds for trivial configuration edits."
+    },
+    {
+      "id": "hd-076",
+      "label": "recall",
+      "reason": "Asks to recover completed work from the previous session."
+    },
+    {
+      "id": "hd-077",
+      "label": "formal-verification",
+      "reason": "Explicitly requests proof that concurrent queue workers cannot acquire the same job."
+    },
+    {
+      "id": "hd-078",
+      "label": "teach",
+      "reason": "Explicitly requests both billing mechanics and the rationale behind its structure."
+    },
+    {
+      "id": "hd-079",
+      "label": "plan",
+      "reason": "Requests decomposing a named design document into small independently shippable PR units."
+    },
+    {
+      "id": "hd-080",
+      "label": "prototype",
+      "reason": "Requests measuring two alternative session-store designs to compare their behaviour."
+    },
+    {
+      "id": "hd-081",
+      "label": "agents-md",
+      "reason": "Requests reconciling and reducing bloated agent instruction files."
+    },
+    {
+      "id": "hd-082",
+      "label": "readme",
+      "reason": "Installation failures at the repository front page call for auditing its README setup guidance."
+    },
+    {
+      "id": "hd-083",
+      "label": "none",
+      "reason": "Requests review of one PR diff, which uses review principles rather than a listed standalone skill."
+    },
+    {
+      "id": "hd-084",
+      "label": "verification",
+      "reason": "Requests improving the speed and reliability of the test suite, explicitly covered by verification."
+    },
+    {
+      "id": "hd-085",
+      "label": "repo-audit",
+      "reason": "Requests an initial repo overview and an ordered recommendation of what to establish first."
+    },
+    {
+      "id": "hd-086",
+      "label": "vision",
+      "reason": "Requests defining intended users and explicit product non-goals."
+    },
+    {
+      "id": "hd-087",
+      "label": "foundation",
+      "reason": "Requests stack selection and the first working journey for an empty project with an approved vision."
+    },
+    {
+      "id": "hd-088",
+      "label": "glossary",
+      "reason": "Requests resolving inconsistent domain terms for tenant and org."
+    },
+    {
+      "id": "hd-089",
+      "label": "why",
+      "reason": "Asks for the reason a specific retry sleep exists, rather than requesting a fix."
+    },
+    {
+      "id": "hd-090",
+      "label": "architecture",
+      "reason": "Requests resolving circular package dependencies and defining better module boundaries."
+    },
+    {
+      "id": "hd-091",
+      "label": "maintenance",
+      "reason": "Requests a current sweep for documentation drift and broken documentation links."
+    },
+    {
+      "id": "hd-092",
+      "label": "no-mistakes-tuning",
+      "reason": "Requests review-gate ignore patterns for fixtures and lockfiles."
+    },
+    {
+      "id": "hd-093",
+      "label": "optimize-audit",
+      "reason": "Requests measured diagnosis of sync bottlenecks while explicitly excluding optimization edits."
+    },
+    {
+      "id": "hd-094",
+      "label": "none",
+      "reason": "Requests one regression unit test for a specific fixed bug, rather than a verification-kit or recurring-error workflow."
+    },
+    {
+      "id": "hd-095",
+      "label": "none",
+      "reason": "Requests a direct retry implementation change guided by bstack principles."
+    },
+    {
+      "id": "hd-096",
+      "label": "none",
+      "reason": "Requests a localized duplicate-helper refactor without an architecture audit."
+    },
+    {
+      "id": "hd-097",
+      "label": "none",
+      "reason": "Requests fixing one failing test, a direct bug fix outside verification-kit scope."
+    },
+    {
+      "id": "hd-098",
+      "label": "none",
+      "reason": "Requests a trivial copyright text edit, rather than creating or auditing the README."
+    },
+    {
+      "id": "hd-099",
+      "label": "none",
+      "reason": "Requests review of one commit, handled through review principles rather than a listed standalone skill."
+    },
+    {
+      "id": "hd-100",
+      "label": "none",
+      "reason": "Requests a direct CLI feature and help update with no matching standalone routing label."
+    },
+    {
+      "id": "rt-001",
+      "label": "agents-md",
+      "reason": "Creating root agent instructions as pointers to rules and checks is this skill's core task."
+    },
+    {
+      "id": "rt-002",
+      "label": "agents-md",
+      "reason": "Slimming duplicated CLAUDE.md guidance and merging it into AGENTS.md belongs to instruction consolidation."
+    },
+    {
+      "id": "rt-003",
+      "label": "agents-md",
+      "reason": "Measuring instruction size and replacing copied guidance with document pointers matches the instruction audit."
+    },
+    {
+      "id": "rt-004",
+      "label": "agents-md",
+      "reason": "The requested output is concise repository agent instructions pointing to authoritative rules."
+    },
+    {
+      "id": "rt-005",
+      "label": "agents-md",
+      "reason": "Auditing scoped instruction files for duplicate or stale rules is explicitly within the skill's scope."
+    },
+    {
+      "id": "rt-006",
+      "label": "agents-md",
+      "reason": "Reconciling AGENTS.md and CLAUDE.md into consistent agent guidance matches the merge workflow."
+    },
+    {
+      "id": "rt-007",
+      "label": "agents-md",
+      "reason": "Assessing safe CLAUDE.md removal after consolidation includes this skill's host-loading check."
+    },
+    {
+      "id": "rt-008",
+      "label": "agents-md",
+      "reason": "Short agent onboarding pointers to evidence and test rules are owned by agents-md."
+    },
+    {
+      "id": "rt-009",
+      "label": "architecture",
+      "reason": "Circular dependencies concern module boundaries and dependency direction."
+    },
+    {
+      "id": "rt-010",
+      "label": "architecture",
+      "reason": "Designing boundaries between core logic, handlers and adapters is architectural design."
+    },
+    {
+      "id": "rt-011",
+      "label": "architecture",
+      "reason": "Writing an ADR and a design standard belongs to architecture; why would explain history without recording the decision."
+    },
+    {
+      "id": "rt-012",
+      "label": "architecture",
+      "reason": "Auditing imports across domain and infrastructure boundaries matches dependency-direction enforcement."
+    },
+    {
+      "id": "rt-013",
+      "label": "architecture",
+      "reason": "Shared edit targets and change overlap are explicit architectural audit concerns."
+    },
+    {
+      "id": "rt-014",
+      "label": "architecture",
+      "reason": "Untangling package dependencies through enforceable module boundaries matches architecture."
+    },
+    {
+      "id": "rt-015",
+      "label": "architecture",
+      "reason": "Coupling and co-change measurements inform this skill's boundary audit and proposed module split."
+    },
+    {
+      "id": "rt-016",
+      "label": "architecture",
+      "reason": "Design standards, explicit state models and enforced module boundaries are owned by architecture."
+    },
+    {
+      "id": "rt-017",
+      "label": "formal-verification",
+      "reason": "The request states a distributed-lock safety property and explicitly asks for model checking."
+    },
+    {
+      "id": "rt-018",
+      "label": "formal-verification",
+      "reason": "Proving charge-once behavior under retries is a high-stakes state-machine property."
+    },
+    {
+      "id": "rt-019",
+      "label": "formal-verification",
+      "reason": "TLA+ and TLC verification of leader-election safety directly matches formal model checking."
+    },
+    {
+      "id": "rt-020",
+      "label": "formal-verification",
+      "reason": "Proving crash-recovery reservation safety concerns a high-stakes multi-step state machine."
+    },
+    {
+      "id": "rt-021",
+      "label": "formal-verification",
+      "reason": "Maintaining an existing formal-ledger suite after a new transition matches formal-verification maintain."
+    },
+    {
+      "id": "rt-022",
+      "label": "formal-verification",
+      "reason": "A mathematical impossibility guarantee for a concurrent authentication race calls for formal verification."
+    },
+    {
+      "id": "rt-023",
+      "label": "formal-verification",
+      "reason": "Exhaustive message-order exploration with a rerunnable safety check matches model checking."
+    },
+    {
+      "id": "rt-024",
+      "label": "formal-verification",
+      "reason": "A TLC counterexample is evidence from a concurrency model-checking suite; none is a plausible alternative for visualization alone."
+    },
+    {
+      "id": "rt-025",
+      "label": "foundation",
+      "reason": "An approved vision and an empty destination match new-project scaffolding."
+    },
+    {
+      "id": "rt-026",
+      "label": "foundation",
+      "reason": "Selecting the stack, layout and setup commands and building the first journey matches foundation."
+    },
+    {
+      "id": "rt-027",
+      "label": "foundation",
+      "reason": "The requested result is a minimal first end-to-end journey in a new empty project."
+    },
+    {
+      "id": "rt-028",
+      "label": "foundation",
+      "reason": "Initial skeleton, build scripts and a first runnable journey are foundation deliverables."
+    },
+    {
+      "id": "rt-029",
+      "label": "foundation",
+      "reason": "Creating a starter repository and choosing its stack from an approved vision matches foundation."
+    },
+    {
+      "id": "rt-030",
+      "label": "foundation",
+      "reason": "Bootstrapping an empty project with starter files and a first vertical slice fits foundation, subject to its vision prerequisite."
+    },
+    {
+      "id": "rt-031",
+      "label": "foundation",
+      "reason": "Creating the minimal working repository for an approved new concept is foundation work."
+    },
+    {
+      "id": "rt-032",
+      "label": "foundation",
+      "reason": "The blank workspace and approval of exact starter files match foundation's creation workflow."
+    },
+    {
+      "id": "rt-033",
+      "label": "glossary",
+      "reason": "The explicit deliverable is a canonical document defining domain terms."
+    },
+    {
+      "id": "rt-034",
+      "label": "glossary",
+      "reason": "Resolving two meanings of account is domain vocabulary disambiguation."
+    },
+    {
+      "id": "rt-035",
+      "label": "glossary",
+      "reason": "Standardizing shipment and dispatch terminology best matches glossary; none would apply if the request explicitly required code renames."
+    },
+    {
+      "id": "rt-036",
+      "label": "glossary",
+      "reason": "Maintaining a glossary map for bounded contexts and overlapping terms belongs to glossary."
+    },
+    {
+      "id": "rt-037",
+      "label": "glossary",
+      "reason": "Discovering domain jargon and writing a canonical vocabulary is the glossary create workflow."
+    },
+    {
+      "id": "rt-038",
+      "label": "glossary",
+      "reason": "Defining distinct meanings for plan, tier and subscription is domain term resolution."
+    },
+    {
+      "id": "rt-039",
+      "label": "glossary",
+      "reason": "Comparing the glossary with current names and definitions matches glossary maintain."
+    },
+    {
+      "id": "rt-040",
+      "label": "glossary",
+      "reason": "Different meanings of order across real contexts call for context-specific glossaries."
+    },
+    {
+      "id": "rt-041",
+      "label": "hill-climb",
+      "reason": "Repeated scratch experiments to reduce a fixed latency metric while preserving tests match a climb."
+    },
+    {
+      "id": "rt-042",
+      "label": "hill-climb",
+      "reason": "The request explicitly asks to hill-climb throughput and return a reviewed patch."
+    },
+    {
+      "id": "rt-043",
+      "label": "hill-climb",
+      "reason": "A frozen allocation benchmark and iterative behavior-preserving tuning match hill-climb."
+    },
+    {
+      "id": "rt-044",
+      "label": "hill-climb",
+      "reason": "Bounded optimization rounds against an existing benchmark with a measured patch match hill-climb."
+    },
+    {
+      "id": "rt-045",
+      "label": "hill-climb",
+      "reason": "Iterative candidate changes against a frozen build metric and verification guards match hill-climb."
+    },
+    {
+      "id": "rt-046",
+      "label": "hill-climb",
+      "reason": "Bottleneck discovery is already complete and the request now seeks an optimization loop and patch."
+    },
+    {
+      "id": "rt-047",
+      "label": "hill-climb",
+      "reason": "Repeated incremental benchmark improvements in scratch with a winning diff match hill-climb."
+    },
+    {
+      "id": "rt-048",
+      "label": "hill-climb",
+      "reason": "The task optimizes runner duration through repeated measurements; verification is secondary because assertions are a preservation guard."
+    },
+    {
+      "id": "rt-049",
+      "label": "how",
+      "reason": "The question asks for the current mechanics of token calculation and refill windows."
+    },
+    {
+      "id": "rt-050",
+      "label": "how",
+      "reason": "Tracing the import pipeline from upload to insertion is a code mechanics walkthrough."
+    },
+    {
+      "id": "rt-051",
+      "label": "how",
+      "reason": "A stepwise cited explanation of a function's behavior directly matches how."
+    },
+    {
+      "id": "rt-052",
+      "label": "how",
+      "reason": "The request traces signature-validation execution before handler dispatch."
+    },
+    {
+      "id": "rt-053",
+      "label": "how",
+      "reason": "Explaining job selection from pending queues concerns present runtime mechanics."
+    },
+    {
+      "id": "rt-054",
+      "label": "how",
+      "reason": "The user explicitly asks only for cookie-rotation mechanics and excludes historical motive."
+    },
+    {
+      "id": "rt-055",
+      "label": "how",
+      "reason": "Locating link-rewriting code and explaining its inputs is a mechanics question."
+    },
+    {
+      "id": "rt-056",
+      "label": "how",
+      "reason": "Explaining middleware control flow for HTTP 429 is current behavior analysis."
+    },
+    {
+      "id": "rt-057",
+      "label": "maintenance",
+      "reason": "Registering documents, scopes and checks for ongoing synchronization is maintenance create."
+    },
+    {
+      "id": "rt-058",
+      "label": "maintenance",
+      "reason": "A whole-repo sweep for stale docs, broken links and drifted checks matches maintenance sweep."
+    },
+    {
+      "id": "rt-059",
+      "label": "maintenance",
+      "reason": "Documentation drift checks and no-mistakes document wiring are maintenance responsibilities."
+    },
+    {
+      "id": "rt-060",
+      "label": "maintenance",
+      "reason": "Checking registered documentation and contracts after changes matches maintenance sweep."
+    },
+    {
+      "id": "rt-061",
+      "label": "maintenance",
+      "reason": "Creating the document-to-source maintenance contract is explicitly owned by maintenance."
+    },
+    {
+      "id": "rt-062",
+      "label": "maintenance",
+      "reason": "Preventing design documents and generated tables from drifting concerns ongoing documentation checks."
+    },
+    {
+      "id": "rt-063",
+      "label": "maintenance",
+      "reason": "Wiring the documentation drift checker into no-mistakes belongs to maintenance rather than review-profile tuning."
+    },
+    {
+      "id": "rt-064",
+      "label": "maintenance",
+      "reason": "A freshness sweep spanning registered scopes, kits and formal suites matches maintenance sweep."
+    },
+    {
+      "id": "rt-065",
+      "label": "no-mistakes-tuning",
+      "reason": "Reducing style noise by tuning .no-mistakes.yaml directly matches review-profile tuning."
+    },
+    {
+      "id": "rt-066",
+      "label": "no-mistakes-tuning",
+      "reason": "Bounding fix rounds and skipping trivial config changes are explicit tuning capabilities."
+    },
+    {
+      "id": "rt-067",
+      "label": "no-mistakes-tuning",
+      "reason": "Using review history to focus the gate on practical defects matches this skill."
+    },
+    {
+      "id": "rt-068",
+      "label": "no-mistakes-tuning",
+      "reason": "Changing ignore patterns to skip review for selected file-only changes belongs to tuning."
+    },
+    {
+      "id": "rt-069",
+      "label": "no-mistakes-tuning",
+      "reason": "Reducing wasted fix rounds and rebalancing the review profile matches tuning."
+    },
+    {
+      "id": "rt-070",
+      "label": "no-mistakes-tuning",
+      "reason": "Auditing gate settings against review runs and proposing a leaner profile is the tuning workflow."
+    },
+    {
+      "id": "rt-071",
+      "label": "no-mistakes-tuning",
+      "reason": "Reducing formatting and typo false positives concerns reviewer instructions and profile tuning."
+    },
+    {
+      "id": "rt-072",
+      "label": "no-mistakes-tuning",
+      "reason": "The requested change is review-gate configuration with bounded rounds and lower false positives."
+    },
+    {
+      "id": "rt-073",
+      "label": "optimize-audit",
+      "reason": "The request measures and ranks ETL bottlenecks without editing code."
+    },
+    {
+      "id": "rt-074",
+      "label": "optimize-audit",
+      "reason": "Choosing what to optimize first from measured search bottlenecks matches optimize-audit."
+    },
+    {
+      "id": "rt-075",
+      "label": "optimize-audit",
+      "reason": "CPU investigation and a ranked optimization shortlist are performance audit outputs."
+    },
+    {
+      "id": "rt-076",
+      "label": "optimize-audit",
+      "reason": "Phase benchmarks and research into optimization trade-offs match optimize-audit."
+    },
+    {
+      "id": "rt-077",
+      "label": "optimize-audit",
+      "reason": "Gathering timing evidence before selecting performance work is bottleneck discovery."
+    },
+    {
+      "id": "rt-078",
+      "label": "optimize-audit",
+      "reason": "Read-only memory profiling and ranking candidate fixes by effort and payoff match optimize-audit."
+    },
+    {
+      "id": "rt-079",
+      "label": "optimize-audit",
+      "reason": "Testing a suspected performance cause with real measurements is optimization discovery."
+    },
+    {
+      "id": "rt-080",
+      "label": "optimize-audit",
+      "reason": "Measuring bottlenecks and researching industry optimization approaches matches optimize-audit; no throwaway variants are requested."
+    },
+    {
+      "id": "rt-081",
+      "label": "plan",
+      "reason": "The request converts a named design into independently verifiable implementation units."
+    },
+    {
+      "id": "rt-082",
+      "label": "plan",
+      "reason": "Ordered units with boundaries and done-when evidence from an approved design match plan."
+    },
+    {
+      "id": "rt-083",
+      "label": "plan",
+      "reason": "Checking design citations and verification criteria in an existing implementation plan matches plan validation."
+    },
+    {
+      "id": "rt-084",
+      "label": "plan",
+      "reason": "A phased implementation plan with spike units and completion criteria is plan's deliverable."
+    },
+    {
+      "id": "rt-085",
+      "label": "plan",
+      "reason": "Recording a spike outcome in the plan belongs to plan, although its ban on progress tracking makes none a scope-edge alternative."
+    },
+    {
+      "id": "rt-086",
+      "label": "plan",
+      "reason": "Breaking approved OAuth design into sequential verifiable PR slices matches implementation planning."
+    },
+    {
+      "id": "rt-087",
+      "label": "plan",
+      "reason": "Checking task coverage against a design's acceptance criteria is plan validation."
+    },
+    {
+      "id": "rt-088",
+      "label": "plan",
+      "reason": "Drafting units from an approved redesign without implementing is plan work."
+    },
+    {
+      "id": "rt-089",
+      "label": "prototype",
+      "reason": "Two throwaway caching variants measured with the verification kit directly match prototype."
+    },
+    {
+      "id": "rt-090",
+      "label": "prototype",
+      "reason": "Building competing storage designs in scratch for a measured recommendation matches prototype."
+    },
+    {
+      "id": "rt-091",
+      "label": "prototype",
+      "reason": "A three-variant throwaway design experiment with no target edits matches prototype."
+    },
+    {
+      "id": "rt-092",
+      "label": "prototype",
+      "reason": "Executing a measured scratch experiment to settle a plan's spike is explicitly prototype work."
+    },
+    {
+      "id": "rt-093",
+      "label": "prototype",
+      "reason": "Driving two alternative live-feed designs with the kit matches prototype."
+    },
+    {
+      "id": "rt-094",
+      "label": "prototype",
+      "reason": "A measured bake-off of two local-search implementation variants matches prototype."
+    },
+    {
+      "id": "rt-095",
+      "label": "prototype",
+      "reason": "Comparing schema variants in scratch and leaving the repo untouched matches prototype."
+    },
+    {
+      "id": "rt-096",
+      "label": "prototype",
+      "reason": "A throwaway comparison using the real product driver matches prototype."
+    },
+    {
+      "id": "rt-097",
+      "label": "readme",
+      "reason": "Auditing README clarity and clean installation for newcomers is readme's core scope."
+    },
+    {
+      "id": "rt-098",
+      "label": "readme",
+      "reason": "Creating a README with accurate quickstart commands directly matches readme."
+    },
+    {
+      "id": "rt-099",
+      "label": "readme",
+      "reason": "Making README setup sufficient for a fresh coding agent is an explicit readme goal."
+    },
+    {
+      "id": "rt-100",
+      "label": "readme",
+      "reason": "Checking README commands, links and misplaced content matches the README audit."
+    },
+    {
+      "id": "rt-101",
+      "label": "readme",
+      "reason": "README discoverability and recommendations for host description and topics belong to readme."
+    },
+    {
+      "id": "rt-102",
+      "label": "readme",
+      "reason": "Overhauling the repository entry page and repairing its quickstart instructions matches readme."
+    },
+    {
+      "id": "rt-103",
+      "label": "readme",
+      "reason": "Verifying the README's prerequisites and installation block is a focused README audit."
+    },
+    {
+      "id": "rt-104",
+      "label": "readme",
+      "reason": "Making README a concise entry page and identifying deeper content to move matches readme."
+    },
+    {
+      "id": "rt-105",
+      "label": "recall",
+      "reason": "Summarizing prior local Claude Code and Codex sessions directly matches recall."
+    },
+    {
+      "id": "rt-106",
+      "label": "recall",
+      "reason": "Recovering the stopping point from previous agent sessions is recall."
+    },
+    {
+      "id": "rt-107",
+      "label": "recall",
+      "reason": "Reading local transcripts for failed attempts and user corrections matches recall's context summary."
+    },
+    {
+      "id": "rt-108",
+      "label": "recall",
+      "reason": "A handoff summary from past sessions for a fresh chat is recall's purpose."
+    },
+    {
+      "id": "rt-109",
+      "label": "recall",
+      "reason": "Finding an abandoned approach in earlier local Codex conversations matches recall."
+    },
+    {
+      "id": "rt-110",
+      "label": "recall",
+      "reason": "Summarizing attempts already ruled out in prior project chats matches recall."
+    },
+    {
+      "id": "rt-111",
+      "label": "recall",
+      "reason": "A scratch-only digest of previous Claude Code sessions explicitly matches recall."
+    },
+    {
+      "id": "rt-112",
+      "label": "recall",
+      "reason": "Recovering the user's corrections from earlier debugging sessions belongs to recall."
+    },
+    {
+      "id": "rt-113",
+      "label": "repo-audit",
+      "reason": "An overview audit with an ordered bstack skill checklist directly matches repo-audit."
+    },
+    {
+      "id": "rt-114",
+      "label": "repo-audit",
+      "reason": "A first-look assessment of project guardrails and setup priorities matches repo-audit."
+    },
+    {
+      "id": "rt-115",
+      "label": "repo-audit",
+      "reason": "The router explicitly assigns the repository lock-down scorecard to repo-audit."
+    },
+    {
+      "id": "rt-116",
+      "label": "repo-audit",
+      "reason": "A read-only overview and cited setup-gap checklist match repo-audit."
+    },
+    {
+      "id": "rt-117",
+      "label": "repo-audit",
+      "reason": "Inventorying docs and selecting the next bstack skill matches overview routing by repo-audit."
+    },
+    {
+      "id": "rt-118",
+      "label": "repo-audit",
+      "reason": "Inspecting existing guardrails and listing skills in setup order matches repo-audit."
+    },
+    {
+      "id": "rt-119",
+      "label": "repo-audit",
+      "reason": "Read-only discovery and setup sequencing for an inherited service match repo-audit."
+    },
+    {
+      "id": "rt-120",
+      "label": "repo-audit",
+      "reason": "Overall hygiene, review history and constraint coverage form an overview repository audit."
+    },
+    {
+      "id": "rt-121",
+      "label": "teach",
+      "reason": "The request explicitly combines a mental model of runtime mechanics with design rationale."
+    },
+    {
+      "id": "rt-122",
+      "label": "teach",
+      "reason": "Understanding both ledger operation and its design reasoning matches teach."
+    },
+    {
+      "id": "rt-123",
+      "label": "teach",
+      "reason": "A grounded model joining runtime flow and structural history directly matches teach."
+    },
+    {
+      "id": "rt-124",
+      "label": "teach",
+      "reason": "Onboarding that explains both token flow and pattern choices matches teach."
+    },
+    {
+      "id": "rt-125",
+      "label": "teach",
+      "reason": "Explicit teaching and preparation to contribute best fit teach; how is plausible because design rationale is implicit."
+    },
+    {
+      "id": "rt-126",
+      "label": "teach",
+      "reason": "The new contributor requests both code paths and the trade-offs that shaped them."
+    },
+    {
+      "id": "rt-127",
+      "label": "teach",
+      "reason": "The walkthrough joins current cache behavior and historical incidents behind safeguards."
+    },
+    {
+      "id": "rt-128",
+      "label": "teach",
+      "reason": "Learning both dispatcher mechanics and the reasons for command separation matches teach."
+    },
+    {
+      "id": "rt-129",
+      "label": "verification",
+      "reason": "Creating a kit to launch and drive the real web app is verification create."
+    },
+    {
+      "id": "rt-130",
+      "label": "verification",
+      "reason": "Auditing slow flaky database-mocked tests and adopting testing guidance matches verification."
+    },
+    {
+      "id": "rt-131",
+      "label": "verification",
+      "reason": "Turning a recurring tenant-validation mistake into a proven check matches verification correct."
+    },
+    {
+      "id": "rt-132",
+      "label": "verification",
+      "reason": "The router explicitly assigns comment-ban and slop checks with rule proof to verification."
+    },
+    {
+      "id": "rt-133",
+      "label": "verification",
+      "reason": "Updating a kit's feature map and driver after product changes is verification maintain."
+    },
+    {
+      "id": "rt-134",
+      "label": "verification",
+      "reason": "Mining repeated bugs and proving a lint rule against them matches verification correct."
+    },
+    {
+      "id": "rt-135",
+      "label": "verification",
+      "reason": "Adding real integration probes to reveal drift hidden by mocks improves verification of real behavior."
+    },
+    {
+      "id": "rt-136",
+      "label": "verification",
+      "reason": "Auditing assertion quality, private spying and duplicate test coverage matches verification's test guidance."
+    },
+    {
+      "id": "rt-137",
+      "label": "vision",
+      "reason": "Drafting VISION.md and stress-testing purpose and non-goals on a board directly matches vision."
+    },
+    {
+      "id": "rt-138",
+      "label": "vision",
+      "reason": "Defining purpose, primary users and explicit refusals is the vision contribution policy."
+    },
+    {
+      "id": "rt-139",
+      "label": "vision",
+      "reason": "Revising VISION.md after a product pivot is vision maintenance."
+    },
+    {
+      "id": "rt-140",
+      "label": "vision",
+      "reason": "Stress-testing an idea before stack selection or implementation matches vision."
+    },
+    {
+      "id": "rt-141",
+      "label": "vision",
+      "reason": "Product scope and explicit non-goals belong to vision rather than architectural module boundaries."
+    },
+    {
+      "id": "rt-142",
+      "label": "vision",
+      "reason": "Interviewing for intended users and v1 exclusions before drafting the vision matches vision."
+    },
+    {
+      "id": "rt-143",
+      "label": "vision",
+      "reason": "Resolving target users and expressing the mission in VISION.md belongs to vision."
+    },
+    {
+      "id": "rt-144",
+      "label": "vision",
+      "reason": "Challenging differentiation assumptions and producing an approved vision statement matches vision."
+    },
+    {
+      "id": "rt-145",
+      "label": "why",
+      "reason": "The question asks for the motive behind an existing retry parameter choice."
+    },
+    {
+      "id": "rt-146",
+      "label": "why",
+      "reason": "Explaining why a lint rule was introduced from git and PR evidence matches why."
+    },
+    {
+      "id": "rt-147",
+      "label": "why",
+      "reason": "The requested history of an existing representation decision belongs to why."
+    },
+    {
+      "id": "rt-148",
+      "label": "why",
+      "reason": "The request seeks historical rationale for duplicate middleware registration with commit or review citations."
+    },
+    {
+      "id": "rt-149",
+      "label": "why",
+      "reason": "Discovering the rationale behind a dependency pin is a decision-history explanation."
+    },
+    {
+      "id": "rt-150",
+      "label": "why",
+      "reason": "The user explicitly excludes mechanics and asks only for the reason TTL was chosen."
+    },
+    {
+      "id": "rt-151",
+      "label": "why",
+      "reason": "Investigating blame and past PRs for the reason a fallback remains directly matches why."
+    },
+    {
+      "id": "rt-152",
+      "label": "why",
+      "reason": "Finding the incident or review that motivated validation is historical rationale analysis."
+    },
+    {
+      "id": "rt-153",
+      "label": "none",
+      "reason": "A direct pagination bug fix stays with the calling agent under bstack principles."
+    },
+    {
+      "id": "rt-154",
+      "label": "none",
+      "reason": "Adding a CLI flag and its focused test is feature implementation, not verification-kit work."
+    },
+    {
+      "id": "rt-155",
+      "label": "none",
+      "reason": "Reviewing a PR diff uses bstack's review reference and has no standalone routing skill."
+    },
+    {
+      "id": "rt-156",
+      "label": "none",
+      "reason": "Removing duplicated formatter logic is a direct product-code refactor."
+    },
+    {
+      "id": "rt-157",
+      "label": "none",
+      "reason": "Implementing webhook idempotency is a direct behavior change; formal-verification would require a proof request."
+    },
+    {
+      "id": "rt-158",
+      "label": "none",
+      "reason": "Debugging and fixing a failing backup is direct bug repair, not a read-only optimization audit."
+    },
+    {
+      "id": "rt-159",
+      "label": "none",
+      "reason": "A regression test accompanying a specific parser fix remains direct bug-fix work."
+    },
+    {
+      "id": "rt-160",
+      "label": "none",
+      "reason": "Upgrading a dependency and running existing tests is ordinary maintenance work outside the standalone skills."
+    },
+    {
+      "id": "rt-161",
+      "label": "none",
+      "reason": "Migrating callers and deleting a legacy API is a direct code migration governed by a router principle."
+    },
+    {
+      "id": "rt-162",
+      "label": "none",
+      "reason": "Reviewing branch changes against main uses the review reference rather than a standalone audit skill."
+    },
+    {
+      "id": "rt-163",
+      "label": "none",
+      "reason": "Repairing a strict-null type error is a direct code fix."
+    },
+    {
+      "id": "rt-164",
+      "label": "none",
+      "reason": "Changing a record type and its callers is a direct refactor under boundary-and-type discipline."
+    },
+    {
+      "id": "rt-165",
+      "label": "none",
+      "reason": "Drafting a commit message and PR summary is outside all standalone skill scopes."
+    },
+    {
+      "id": "rt-166",
+      "label": "none",
+      "reason": "Correcting a product error-message typo is a small direct code edit."
+    },
+    {
+      "id": "rt-167",
+      "label": "none",
+      "reason": "Implementing upload retries is direct feature work under retry and root-cause principles."
+    },
+    {
+      "id": "rt-168",
+      "label": "none",
+      "reason": "A general Node.js API comparison is not an explanation of a specific codebase area."
+    },
+    {
+      "id": "rt-169",
+      "label": "none",
+      "reason": "Removing an unused flag and its dead branches is a direct cleanup refactor."
+    },
+    {
+      "id": "rt-170",
+      "label": "none",
+      "reason": "The user requests a concrete concurrency fix through separate scratch paths, not a formal proof."
+    },
+    {
+      "id": "rt-171",
+      "label": "none",
+      "reason": "Adding endpoint output support is direct feature implementation."
+    },
+    {
+      "id": "rt-172",
+      "label": "none",
+      "reason": "Finding and fixing a leaked server handle is debugging, not historical decision explanation despite the word why."
+    },
+    {
+      "id": "rt-173",
+      "label": "none",
+      "reason": "Resolving a lockfile merge conflict is routine coding workflow work outside the standalone skills."
+    },
+    {
+      "id": "rt-174",
+      "label": "none",
+      "reason": "Implementing a password-reset rate limit is a direct product behavior change."
+    },
+    {
+      "id": "rt-175",
+      "label": "none",
+      "reason": "Adding strict boundary parsing is direct implementation governed by boundary-and-type discipline."
+    },
+    {
+      "id": "rt-176",
+      "label": "none",
+      "reason": "Replacing a helper across callers is a direct internal API migration."
+    },
+    {
+      "id": "rt-177",
+      "label": "none",
+      "reason": "Repairing one documentation link is a focused edit rather than a registered whole-repo drift sweep."
+    },
+    {
+      "id": "rt-178",
+      "label": "none",
+      "reason": "Repeated failed patches trigger premise and root-cause principles while the requested action remains a direct fix."
+    },
+    {
+      "id": "rt-179",
+      "label": "none",
+      "reason": "Adding a worker healthcheck and shutdown handler is direct implementation in an existing project."
+    },
+    {
+      "id": "rt-180",
+      "label": "none",
+      "reason": "Changing CSV column order and escaping is a direct export behavior change."
+    },
+    {
+      "id": "rt-181",
+      "label": "glossary",
+      "reason": "Resolve and document shared domain nouns and definitions."
+    },
+    {
+      "id": "rt-182",
+      "label": "prototype",
+      "reason": "Build and measure two throwaway designs to answer a design question."
+    },
+    {
+      "id": "rt-183",
+      "label": "optimize-audit",
+      "reason": "Profile and identify performance bottlenecks before editing code."
+    },
+    {
+      "id": "rt-184",
+      "label": "verification",
+      "reason": "Turn a recurring authorization mistake into a permanent proven check."
+    },
+    {
+      "id": "rt-185",
+      "label": "architecture",
+      "reason": "Map module seams and establish enforceable import boundaries."
+    },
+    {
+      "id": "rt-186",
+      "label": "none",
+      "reason": "Review an existing branch for correctness using router review principles; no standalone review skill matches."
+    },
+    {
+      "id": "rt-187",
+      "label": "teach",
+      "reason": "Explain both billing mechanics and the historical motive for its schema."
+    },
+    {
+      "id": "rt-188",
+      "label": "recall",
+      "reason": "Recover where work stopped from a previous coding session."
+    },
+    {
+      "id": "rt-189",
+      "label": "no-mistakes-tuning",
+      "reason": "Reduce review noise and bound fix rounds for trivial configuration changes."
+    },
+    {
+      "id": "rt-190",
+      "label": "vision",
+      "reason": "Challenge intended users, purpose and v1 refusals before scaffolding."
+    },
+    {
+      "id": "rt-191",
+      "label": "foundation",
+      "reason": "Choose a stack and scaffold a minimal new project from an approved vision."
+    },
+    {
+      "id": "rt-192",
+      "label": "why",
+      "reason": "Investigate the historical reason for an existing sleep."
+    },
+    {
+      "id": "rt-193",
+      "label": "hill-climb",
+      "reason": "Iteratively improve latency in bounded measured rounds while preserving output."
+    },
+    {
+      "id": "rt-194",
+      "label": "maintenance",
+      "reason": "Establish ongoing checks that keep architecture and API documents aligned with source changes."
+    },
+    {
+      "id": "rt-195",
+      "label": "verification",
+      "reason": "Audit test realism and establish verification that drives the real HTTP server."
+    },
+    {
+      "id": "rt-196",
+      "label": "repo-audit",
+      "reason": "Provide a repository overview and prioritize the next bstack skills."
+    },
+    {
+      "id": "rt-197",
+      "label": "plan",
+      "reason": "Convert an approved RFC into verifiable mergeable units without implementation."
+    },
+    {
+      "id": "rt-198",
+      "label": "formal-verification",
+      "reason": "Model-check a high-stakes concurrency and crash-safety property."
+    },
+    {
+      "id": "rt-199",
+      "label": "agents-md",
+      "reason": "Consolidate agent instructions into a short root pointer index."
+    },
+    {
+      "id": "rt-200",
+      "label": "readme",
+      "reason": "Audit and repair README installation guidance for contributors and agents."
+    },
+    {
+      "id": "rt-201",
+      "label": "none",
+      "reason": "Implement a specific endpoint cache; this is product work rather than an optimization audit or measured climb."
+    },
+    {
+      "id": "rt-202",
+      "label": "none",
+      "reason": "Add ordinary function-level unit tests rather than establish or maintain a real-product verification kit."
+    },
+    {
+      "id": "rt-203",
+      "label": "none",
+      "reason": "Compare correctness of existing diffs; prototype instead builds and measures throwaway designs."
+    },
+    {
+      "id": "rt-204",
+      "label": "none",
+      "reason": "Perform a concrete code rename; glossary explicitly excludes code renaming."
+    },
+    {
+      "id": "rt-205",
+      "label": "none",
+      "reason": "Diagnose and fix an immediate CI failure rather than improve the verification system."
+    },
+    {
+      "id": "rt-206",
+      "label": "none",
+      "reason": "Fix a concrete retry bug under router principles rather than explain mechanics or prove a formal property."
+    },
+    {
+      "id": "rt-207",
+      "label": "none",
+      "reason": "A surgical README flag-table update is a direct documentation edit; readme is the alternative if a broader README audit is intended."
+    },
+    {
+      "id": "rt-208",
+      "label": "how",
+      "reason": "Explain the existing state-transition mechanics without historical rationale or a proof request."
+    },
+    {
+      "id": "rt-209",
+      "label": "architecture",
+      "reason": "Organization and navigability suggest reviewing module boundaries; none is the alternative if only a direct code cleanup is intended."
+    },
+    {
+      "id": "rt-210",
+      "label": "none",
+      "reason": "Draft an ordinary feature design note; architecture is the alternative if module boundaries or dependency decisions are the intended focus."
+    },
+    {
+      "id": "rt-211",
+      "label": "garden",
+      "reason": "Requests recurring codebase pattern discovery and routing to appropriate follow-up skills."
+    },
+    {
+      "id": "rt-212",
+      "label": "garden",
+      "reason": "Requests mining history and code for recurring problems and identifying the appropriate fixes."
+    },
+    {
+      "id": "hd-101",
+      "label": "garden",
+      "reason": "Requests finding problems that recur at least twice and routing them without a specific mistake to encode."
+    },
+    {
+      "id": "hd-102",
+      "label": "garden",
+      "reason": "Requests a recurring history and source sweep that ignores isolated issues and routes repeated patterns."
+    }
+  ],
+  "resolutions": [
+    {
+      "id": "rt-210",
+      "authorLabel": "architecture",
+      "blindLabel": "none",
+      "finalLabel": "none",
+      "resolutionReason": "Resolved by owner label: a short feature design note is direct writing work, and bstack has no feature-design skill yet, so it routes to none until one is added."
+    },
+    {
+      "id": "hd-070",
+      "authorLabel": "optimize-audit",
+      "blindLabel": "none",
+      "finalLabel": "optimize-audit",
+      "resolutionReason": "Resolved by owner label: ranking the measured bottleneck behind a latency regression matches the skills/optimize-audit/SKILL.md scope."
+    }
+  ]
+}

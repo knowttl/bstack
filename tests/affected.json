@@ -4,7 +4,9 @@
   "full": ["(^|/)(package(-lock)?\\.json|npm-shrinkwrap\\.json|pnpm-lock\\.yaml|yarn\\.lock|bun\\.lockb?)$"],
   "paths": [
     { "pattern": "^install/", "tasks": ["C25a", "C25b", "C25c", "T0.4", "T0.5", "T1.2"] },
-    { "pattern": "^(README\\.md|docs/(?!design\\.md$|implementation-plan\\.md$|command-contract\\.md$|evaluation\\.md$).+\\.md)$", "tasks": ["T3.1", "generate-readme"] }
+    { "pattern": "^(README\\.md|docs/(?!design\\.md$|implementation-plan\\.md$|command-contract\\.md$|evaluation\\.md$).+\\.md)$", "tasks": ["T3.1", "generate-readme"] },
+    { "pattern": "^(?:scripts/eval-routing\\.ts|scripts/lib/routing-eval\\.ts|scripts/lib/privacy\\.ts|tests/eval/routing/.+)$", "tasks": ["eval-routing"] },
+    { "pattern": "^(?:scripts/privacy-check\\.ts|scripts/lib/privacy\\.ts|skills/design/.+|runtime/scripts/commands/design-check\\..+|tests/fixtures/design-.+|tests/eval/routing/.+)$", "tasks": ["design-privacy"] }
   ],
   "commands": {
     "cite-check": { "tasks": ["T2.1", "optimize-skills"], "dependents": ["plan-check", "formal-check", "formal-scaffold", "findings", "vision-board-build", "evaluation"] },
@@ -18,6 +20,8 @@
     "findings": { "tasks": ["T2.5", "T2.8"], "dependents": ["apply", "baseline", "evidence-validate", "evaluation"] },
     "apply": { "tasks": ["T2.6", "T2.8", "T3.4", "T3a.5", "C24a", "C24b", "T2.13", "C25a"], "dependents": ["project", "docs-generate", "kit-scaffold", "formal-scaffold", "state", "no-mistakes-tuning-apply"] },
     "no-mistakes-tuning-apply": { "tasks": ["T2.19"], "dependents": [] },
+    "garden-scan": { "tasks": ["garden"], "dependents": [] },
+    "design-check": { "tasks": ["design"], "dependents": [] },
     "state": { "tasks": ["T2.6"], "dependents": [] },
     "run-checks": { "tasks": ["T2.7", "T2.8", "T3.3", "C24a", "C24b", "foundation"], "dependents": ["evidence-validate", "project", "rule-proof"] },
     "probe": { "tasks": ["T2.7"], "dependents": ["run-checks", "evidence-validate"] },
@@ -40,6 +44,7 @@
     "transcripts": { "tasks": ["T2.15"], "dependents": [] },
     "kit-scaffold": { "tasks": ["T2.10", "T2.13", "verification-constraints", "C24a"], "dependents": ["kit-check", "kit-prove"] },
     "kit-check": { "tasks": ["T2.10", "T2.13", "T2.16", "optimize-skills"], "dependents": ["sweep", "kit-prove"] },
+    "kit-select": { "tasks": ["T2.13"], "dependents": [] },
     "kit-prove": { "tasks": ["T2.10", "T2.13", "T2.16", "C24b", "optimize-skills"], "dependents": [] },
     "comment-check": { "tasks": ["C24a", "C24b", "verification-constraints"], "dependents": [] },
     "contract-test": { "tasks": ["T0.4", "T2.6"], "dependents": ["evaluation"] },
@@ -68,6 +73,7 @@
     "agents-md": ["agents-md"],
     "plan": ["T2.11"],
     "formal-verification": ["T2.17"],
+    "garden": ["garden"],
     "hill-climb": ["optimize-skills"],
     "how": ["T2.14"],
     "why": ["T2.14"],
