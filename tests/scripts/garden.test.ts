@@ -236,6 +236,37 @@ test('skipped-test treats a Go helper skip as conditional when statements sit be
   assert.deepEqual(refs('skipped-test'), ['pkg/parcel_test.go:23', 'pkg/parcel_test.go:27'])
 })
 
+test('skipped-test treats a Go helper skip as conditional when the condition spans several lines', async t => {
+  const refs = await scanClasses(t, {
+    'orchard_test.go': [
+      'package orchard', '', 'import "testing"', '',
+      'func requireOrchard(t testing.TB, ready, available bool) {',
+      '	if !ready ||',
+      '		!available {',
+      '		t.Log("orchard unavailable")',
+      '		t.Skip("orchard unavailable")',
+      '	}',
+      '}', '',
+      'func requireBasket(t *testing.T, mode string, ready bool) {',
+      '	switch {',
+      '	case mode == "slow" &&',
+      '		ready:',
+      '		t.Skip("no")',
+      '	}',
+      '	if ready &&',
+      '		mode != "" {',
+      '		t.Log("x")',
+      '	}',
+      '	t.Skip("always")',
+      '}', '',
+      'func TestOrchard(t *testing.T) {',
+      '	t.Skip("broken orchard")',
+      '}', ''
+    ].join('\n')
+  })
+  assert.deepEqual(refs('skipped-test'), ['orchard_test.go:23', 'orchard_test.go:27'])
+})
+
 test('test-map-gap resolves relative directory imports to index files', async t => {
   const refs = await scanClasses(t, {
     'tests/widgets.test.ts': "import { cart } from '../src/cart'\nconst ledger = require('../src/ledger')\nimport { shelf } from '../src/shelf/'\nimport { crate } from '../src/crate.ts'\nexport { cart, ledger, shelf, crate }\n",
