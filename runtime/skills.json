@@ -182,7 +182,7 @@
   },
   "garden": {
     "commands": ["scan"],
-    "schemas": ["garden-signals.json"],
+    "schemas": ["garden-signals.json", "project.schema.json"],
     "assets": [],
     "references": []
   },

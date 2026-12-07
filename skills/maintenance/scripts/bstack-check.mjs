@@ -7894,6 +7894,14 @@ var project_schema_default = {
         }
       }
     },
+    garden: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        testHelpers: { type: "array", uniqueItems: true, items: { type: "string", minLength: 1 } },
+        gateTools: { type: "array", uniqueItems: true, items: { type: "string", minLength: 1 } }
+      }
+    },
     acceptanceSources: {
       type: "array",
       items: {
@@ -10183,4 +10191,4 @@ export {
 };
 
 // Build identity binds validator sources, schemas and generation inputs.
-export const buildVersion = {"version":"0.0.0","bundler":"0.28.2","inputs":"5724d12efb76a98d46e4115e67ca17d5fe7ba68ffd978d9a636bff850744d183"}
+export const buildVersion = {"version":"0.0.0","bundler":"0.28.2","inputs":"d69a516230bd53b12607c369992dabdeda328f6f927840c6ebe54612f4cbcac2"}
