@@ -165,6 +165,16 @@ test('test-map-gap resolves relative directory imports to index files', async t 
   assert.deepEqual(refs('test-map-gap').sort(), ['src/other/index.ts:1', 'src/unused/index.js:1'])
 })
 
+test('test-map-gap resolves a trailing slash import to the directory index even when a sibling file exists', async t => {
+  const refs = await scanClasses(t, {
+    'tests/widgets.test.cjs': "const cart = require('../src/cart/')\nmodule.exports = cart\n",
+    'src/cart.js': 'module.exports = 1\n',
+    'src/cart/index.js': 'module.exports = 2\n',
+    'src/other/index.js': 'module.exports = 3\n'
+  })
+  assert.deepEqual(refs('test-map-gap').sort(), ['src/other/index.js:1'])
+})
+
 test('god-file excludes tests and vendored or minified files and cites the largest file first', async t => {
   const lines = (count: number, name: string) => Array.from({ length: count }, (_, index) => `export const ${name}${index} = ${index}\n`).join('')
   const files: Record<string, string> = {
