@@ -55,10 +55,11 @@ async function treeFindings(root: string, found: Finding[]) {
     const lines = bytes.toString('utf8').split('\n')
     if (generated.test(lines.slice(0, 3).join('\n'))) continue
     const isTest = testFile.test(path)
-    let rawOpen = false
+    let open = ''
+    const fences = path.endsWith('.py') ? /"""|'''/g : /`/g
     lines.forEach((line, index) => {
-      const insideRaw = rawOpen
-      rawOpen = line.split('`').length % 2 === 0 ? !rawOpen : rawOpen
+      const insideRaw = open !== ''
+      for (const [fence] of line.matchAll(fences)) open = open === '' ? fence : open === fence ? '' : open
       const marker = markdown.test(path) ? undefined : markers.exec(line)?.[1]
       if (marker) add(marker === 'TODO' ? 'todo' : 'workaround', `${path}:${index + 1}`, line.trim().slice(0, 160))
       const skip = isTest ? skips.exec(line) : null
