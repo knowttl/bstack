@@ -253,3 +253,33 @@ test('skipped-test ignores Python decorators inside triple-quoted strings but ke
     assert.deepEqual(refs('skipped-test'), ['tests/test_fixture.py:7'])
   }
 })
+
+test('skipped-test ignores triple quotes inside Python comments', async t => {
+  const refs = await scanClasses(t, {
+    'tests/test_fixture.py': [
+      '# docs use """ for examples',
+      'source = """',
+      '@pytest.mark.skip(reason="example one")',
+      'def test_inner_one(): pass',
+      '@pytest.mark.skip(reason="example two")',
+      'def test_inner_two(): pass',
+      '"""', ''
+    ].join('\n')
+  })
+  assert.deepEqual(refs('skipped-test'), [])
+})
+
+test('skipped-test ignores triple quotes inside ordinary Python strings', async t => {
+  for (const delimiter of [`'"""'`, `"'''"`, `r'"""'`, `'a\\'"""'`]) {
+    const refs = await scanClasses(t, {
+      'tests/test_fixture.py': [
+        `delimiter = ${delimiter}`,
+        '@pytest.mark.skip(reason="real one")',
+        'def test_one(): pass',
+        '@pytest.mark.skip(reason="real two")',
+        'def test_two(): pass', ''
+      ].join('\n')
+    })
+    assert.deepEqual(refs('skipped-test'), ['tests/test_fixture.py:2', 'tests/test_fixture.py:4'])
+  }
+})
