@@ -120,7 +120,8 @@ Missing or unsupported arguments are a usage error (exit 3).`);
 }
 
 // runtime/scripts/commands/rule-proof.ts
-import { cp, lstat as lstat3, readFile as readFile2, rm, symlink, writeFile, realpath as realpath5, stat as stat5 } from "node:fs/promises";
+import { constants } from "node:fs";
+import { copyFile, mkdir as mkdir2, readdir as readdir2, readFile as readFile2, rm, symlink, writeFile, realpath as realpath5, stat as stat5 } from "node:fs/promises";
 import { dirname as dirname3, join as join5, relative as relative3 } from "node:path";
 
 // runtime/scripts/lib/paths.ts
@@ -606,6 +607,26 @@ async function capture(command, { cwd, timeoutMs, signal, env, outputLimitBytes,
 }
 
 // runtime/scripts/commands/rule-proof.ts
+async function copyFixtureTree(sourceRoot, sourceDir, destRoot, destDir) {
+  await mkdir2(destDir, { recursive: true });
+  const entries = await readdir2(sourceDir, { withFileTypes: true });
+  await Promise.all(entries.map(async (entry) => {
+    const source = join5(sourceDir, entry.name);
+    const destination = join5(destDir, entry.name);
+    if (entry.isDirectory()) return copyFixtureTree(sourceRoot, source, destRoot, destination);
+    if (entry.isFile()) return copyFile(source, destination, constants.COPYFILE_FICLONE);
+    if (entry.isSymbolicLink()) {
+      const resolved = await realpath5(source);
+      if (isInside(sourceRoot, resolved)) {
+        const copiedTarget = join5(destRoot, relative3(sourceRoot, resolved));
+        return symlink(relative3(dirname3(destination), copiedTarget), destination, (await stat5(resolved)).isDirectory() ? "dir" : "file");
+      }
+      const info = await stat5(resolved);
+      if (info.isDirectory()) return copyFixtureTree(sourceRoot, resolved, destRoot, destination);
+      return copyFile(resolved, destination, constants.COPYFILE_FICLONE);
+    }
+  }));
+}
 async function run(options) {
   if (!["check-plan", "check-id", "valid", "violation", "expect"].every((key) => options[key]?.trim()) || Boolean(options.replacement?.trim()) === Boolean(options["no-replacement"]?.trim())) {
     throw new CommandError("usage-error", [{ code: "missing-proof-options", message: "A proof needs a check plan, check ID, valid directory, violation directory, specific diagnostic and exactly one of the replacement that diagnostic names or the reason no replacement exists.", fix: "Supply --check-plan <file> --check-id <id> --valid <dir> --violation <dir> --expect <text> and either --replacement <file, type or function to use instead> or --no-replacement <reason>." }]);
@@ -636,14 +657,7 @@ async function run(options) {
       let reason = null;
       let status2 = "blocked";
       try {
-        await cp(sources[index], root, { recursive: true, dereference: true, filter: async (source, destination) => {
-          if (!(await lstat3(source)).isSymbolicLink()) return true;
-          const resolved = await realpath5(source);
-          if (!isInside(sources[index], resolved)) return true;
-          const copiedTarget = join5(root, relative3(sources[index], resolved));
-          await symlink(relative3(dirname3(destination), copiedTarget), destination, (await stat5(resolved)).isDirectory() ? "dir" : "file");
-          return false;
-        } });
+        await copyFixtureTree(sources[index], sources[index], root, root);
         execution = await runCommand({ root }, check.command, { signal: controller.signal });
         const normal = execution.toolVersion.status === "passed" && execution.exitCode !== null && !execution.error && !execution.signal && !execution.timedOut && !execution.cancelled;
         const output = `${execution.stdout}
@@ -1383,7 +1397,7 @@ import { readFile as readFile7, stat as stat9, writeFile as writeFile4 } from "n
 import { basename as basename3, join as join8, relative as relative5, resolve as resolve7 } from "node:path";
 
 // runtime/scripts/commands/contract.ts
-import { readFile as readFile6, readdir as readdir2, stat as stat8 } from "node:fs/promises";
+import { readFile as readFile6, readdir as readdir3, stat as stat8 } from "node:fs/promises";
 import { dirname as dirname4, join as join7, relative as relative4, resolve as resolve6, sep as sep3 } from "node:path";
 
 // runtime/scripts/lib/check-integration.ts
@@ -1542,7 +1556,7 @@ async function packageManifestPath(root, cwd, name) {
   let directory = cwd;
   if (name === "npm" || name === "yarn") {
     while (directory !== root) {
-      const entries = await readdir2(directory);
+      const entries = await readdir3(directory);
       if (entries.includes("package.json") || name === "npm" && entries.includes("node_modules")) break;
       directory = dirname4(directory);
     }
@@ -1608,7 +1622,7 @@ async function leafCommand(root, command, stack = [], discovery = false) {
 async function exactPathCase(root, input2, allowMissing = false) {
   let parent = root;
   for (const segment of relative4(root, resolve6(root, input2)).split(sep3).filter(Boolean)) {
-    const entries = await readdir2(parent);
+    const entries = await readdir3(parent);
     if (!entries.includes(segment)) {
       if (allowMissing && !entries.some((entry) => entry.toLowerCase() === segment.toLowerCase())) return;
       reject2("missing-path", input2, "Path is absent or has different path case.");
@@ -1863,7 +1877,7 @@ import { spawnSync as spawnSync4 } from "node:child_process";
 import { extname as extname2 } from "node:path";
 
 // runtime/scripts/lib/document-references.ts
-import { readFile as readFile8, readdir as readdir3, stat as stat10 } from "node:fs/promises";
+import { readFile as readFile8, readdir as readdir4, stat as stat10 } from "node:fs/promises";
 import { dirname as dirname5, extname, join as join9, relative as relative6, resolve as resolve8 } from "node:path";
 
 // node_modules/marked/lib/marked.esm.js
@@ -3281,7 +3295,7 @@ async function checkLocalLink(root, source, href, documents = /* @__PURE__ */ ne
     if (documents.has(resolved) && documents.get(resolved) === null) return problem2("Missing destination in proposed documents");
     let parent = root;
     for (const segment of local.split("/").filter(Boolean)) {
-      if (!(await readdir3(parent)).includes(segment)) {
+      if (!(await readdir4(parent)).includes(segment)) {
         if (documents.has(resolved)) {
           try {
             await stat10(join9(parent, segment));
@@ -3473,7 +3487,7 @@ function exactDiff(path, original2, proposed) {
 }
 
 // runtime/scripts/lib/protected-write.ts
-import { readFile as readFile9, open, mkdir as mkdir2, rename as rename2, unlink, stat as stat11 } from "node:fs/promises";
+import { readFile as readFile9, open, mkdir as mkdir3, rename as rename2, unlink, stat as stat11 } from "node:fs/promises";
 import { basename as basename4, dirname as dirname6, join as join10 } from "node:path";
 import { randomUUID as randomUUID3 } from "node:crypto";
 async function fileBytes(path) {
@@ -3554,7 +3568,7 @@ async function durableFile(path, bytes, mode) {
   }
 }
 async function durableDirectory(directory, limitations) {
-  const created = await mkdir2(directory, { recursive: true });
+  const created = await mkdir3(directory, { recursive: true });
   if (!created) return;
   for (let path = directory; ; path = dirname6(path)) {
     await syncDirectory(dirname6(path), limitations);
@@ -3872,7 +3886,7 @@ async function run7(options) {
 }
 
 // runtime/scripts/commands/kit-scaffold.ts
-import { readdir as readdir4, readFile as readFile12, writeFile as writeFile5 } from "node:fs/promises";
+import { readdir as readdir5, readFile as readFile12, writeFile as writeFile5 } from "node:fs/promises";
 import { join as join12 } from "node:path";
 import { spawnSync as spawnSync5 } from "node:child_process";
 
@@ -4490,7 +4504,7 @@ ${pointer}
   else await stage("AGENTS.md", "append-line-once", { line: pointer });
   if (update) {
     const known = new Set(managed.map((file) => file.path));
-    const present = await readdir4(join12(target.root, kit, "features")).catch((error) => error.code === "ENOENT" ? [] : Promise.reject(error));
+    const present = await readdir5(join12(target.root, kit, "features")).catch((error) => error.code === "ENOENT" ? [] : Promise.reject(error));
     const obsolete = /* @__PURE__ */ new Set([...previous ? managedFiles(previous).map((file) => file.path) : [], ...present.map((name) => `${kit}/features/${name}`)]);
     for (const path2 of [...obsolete].sort()) if (!known.has(path2) && await original(await resolveFilePath(target.root, path2)) !== null) await stage(path2, "delete", {});
   }
@@ -4532,7 +4546,7 @@ ${pointer}
 
 // runtime/scripts/commands/kit-check.ts
 import { spawnSync as spawnSync6 } from "node:child_process";
-import { cp as cp2, readdir as readdir5, readFile as readFile13, rm as rm3, writeFile as writeFile6 } from "node:fs/promises";
+import { cp, readdir as readdir6, readFile as readFile13, rm as rm3, writeFile as writeFile6 } from "node:fs/promises";
 import { basename as basename5, join as join13, resolve as resolve10 } from "node:path";
 var testTimeoutMs = 18e5;
 var repair = "If the product changed, edit the kit plan and run kit scaffold --update; if the file was edited by hand, restore it the same way, then re-drive the feature with kit prove.";
@@ -4559,7 +4573,7 @@ async function seededFault(root, selection, problems) {
   const directory = await createScratch({ root });
   const copy = join13(directory, "repo");
   try {
-    await cp2(root, copy, { recursive: true, verbatimSymlinks: true, filter: (source) => basename5(source) !== ".git" });
+    await cp(root, copy, { recursive: true, verbatimSymlinks: true, filter: (source) => basename5(source) !== ".git" });
     if (!passes(copy, commands)) return problem2("seeded-fault-control-failed", `The tests selected for ${fault.path} fail on the unchanged repo, so the seeded fault proves nothing.`, "Make the core suite and mapped tests pass on a clean copy, then rerun kit check.");
     await writeFile6(join13(copy, fault.path), original2.replace(fault.find, fault.replace));
     if (passes(copy, commands)) return problem2("seeded-fault-missed", `The tests selected for ${fault.path} still pass with ${JSON.stringify(fault.find)} replaced by ${JSON.stringify(fault.replace)}.`, "Map the file to tests that exercise it, preferring the native dependency graph, and run kit scaffold --update.");
@@ -4591,7 +4605,7 @@ async function run9(options) {
     }
   }
   const known = new Set(managed.map((file) => file.path));
-  const listed = await readdir5(join13(target.root, kit, "features")).catch((error) => error.code === "ENOENT" ? [] : Promise.reject(error));
+  const listed = await readdir6(join13(target.root, kit, "features")).catch((error) => error.code === "ENOENT" ? [] : Promise.reject(error));
   for (const name of listed.sort()) {
     if (!known.has(`${kit}/features/${name}`)) problems.push({ code: "orphan-feature-file", path: `${kit}/features/${name}`, message: `${kit}/features/${name} describes no feature in kit.json.`, fix: repair });
   }
@@ -4638,7 +4652,7 @@ async function run10(options) {
 // runtime/scripts/commands/kit-prove.ts
 import { spawn as spawn2 } from "node:child_process";
 import { createHash as createHash3, randomUUID as randomUUID4 } from "node:crypto";
-import { mkdtemp, mkdir as mkdir3, readdir as readdir6, readFile as readFile14, realpath as realpath6, rm as rm4, stat as stat12, writeFile as writeFile7 } from "node:fs/promises";
+import { mkdtemp, mkdir as mkdir4, readdir as readdir7, readFile as readFile14, realpath as realpath6, rm as rm4, stat as stat12, writeFile as writeFile7 } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join as join14, relative as relative8, resolve as resolve11 } from "node:path";
@@ -4758,7 +4772,7 @@ async function evidenceHashes(directory) {
       const actual = await realpath6(path);
       if (ancestors.has(actual)) return;
       const parents = new Set(ancestors).add(actual);
-      for (const name of await readdir6(path)) await visit(join14(path, name), parents);
+      for (const name of await readdir7(path)) await visit(join14(path, name), parents);
     } else {
       const bytes = await readFile14(path).catch((error) => {
         if (error.code === "ENOENT") return null;
@@ -4787,7 +4801,7 @@ async function run11(options) {
   let reserved = false;
   const launchRecord = () => launched ? { command: launched.command, exit: launched.exit, ...launched.output } : null;
   try {
-    await mkdir3(values.evidenceDir, { recursive: true });
+    await mkdir4(values.evidenceDir, { recursive: true });
     await writeFile7(recordPath, reservation, { flag: "wx" });
     reserved = true;
     launched = start(prepare(plan.launch, values, target.root));

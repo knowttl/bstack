@@ -346,6 +346,7 @@ if (!process.argv.includes('--version')) {
   await writeFile(process.env.HOME + '/research-report.json', ${JSON.stringify(JSON.stringify(report))});
 }
 `)
+    adapter.executable = 'node'
     adapter.args[0] = host
     adapter.invocation.resumeArgs[0] = host
     adapter.versionArgs[0] = host

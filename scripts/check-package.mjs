@@ -1,9 +1,9 @@
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isBuiltin } from 'node:module'
-import { createHash } from 'node:crypto'
-import { parse } from 'acorn'
+import { createHash, randomUUID } from 'node:crypto'
 import { lexer, marked } from 'marked'
 import { parse as parseYaml } from 'yaml'
 import { emitResult } from '../runtime/scripts/lib/result.ts'
@@ -21,14 +21,26 @@ const descriptionNonCapabilityOpeners = /^(?:use|when|this|a|an|the)\b/i
 const descriptionMaxLength = 1024
 
 const scriptAstCache = new Map()
+let acornParse = null
 
-function analyzeScript(isCjs, text) {
-  const key = `${isCjs ? 'c' : 'm'}:${createHash('sha256').update(text).digest('hex')}`
+async function analyzeScript(isCjs, text) {
+  const hash = createHash('sha256').update(text).digest('hex')
+  const key = `${isCjs ? 'c' : 'm'}:${hash}`
   const cached = scriptAstCache.get(key)
   if (cached) return cached
+  const seedRoot = process.env.BSTACK_SEED_DIR
+  const cacheFile = seedRoot ? join(seedRoot, 'ast-cache', `${isCjs ? 'c' : 'm'}-${hash}.json`) : null
+  if (cacheFile) {
+    try {
+      const parsed = JSON.parse(readFileSync(cacheFile, 'utf8'))
+      scriptAstCache.set(key, parsed)
+      return parsed
+    } catch {}
+  }
+  if (!acornParse) acornParse = (await import('acorn')).parse
   let program
   try {
-    program = parse(text, { ecmaVersion: 'latest', sourceType: isCjs ? 'script' : 'module', allowReturnOutsideFunction: isCjs, locations: true })
+    program = acornParse(text, { ecmaVersion: 'latest', sourceType: isCjs ? 'script' : 'module', allowReturnOutsideFunction: isCjs, locations: true })
   } catch (error) {
     const entry = { syntaxError: error.message, imports: [] }
     scriptAstCache.set(key, entry)
@@ -60,11 +72,19 @@ function analyzeScript(isCjs, text) {
   visit(program)
   const entry = { syntaxError: null, imports }
   scriptAstCache.set(key, entry)
+  if (cacheFile) {
+    try {
+      mkdirSync(dirname(cacheFile), { recursive: true })
+      const tempFile = `${cacheFile}.${process.pid}.${randomUUID()}.tmp`
+      writeFileSync(tempFile, JSON.stringify(entry))
+      renameSync(tempFile, cacheFile)
+    } catch {}
+  }
   return entry
 }
 
-function scriptProblems(file, text, dependencies, add) {
-  const analyzed = analyzeScript(file.endsWith('.cjs'), text)
+async function scriptProblems(file, text, dependencies, add) {
+  const analyzed = await analyzeScript(file.endsWith('.cjs'), text)
   if (analyzed.syntaxError !== null) {
     add('script-syntax', file, analyzed.syntaxError, 'Use valid JavaScript supported by the package checker.')
     return
@@ -233,7 +253,7 @@ export async function checkPackage(skill, { sourcePreflight = false } = {}) {
     if (implementationRouting.test(text)) add('implementation-routing', file, 'Package resource directs work into an implementation playbook.', 'Remove general development routing and keep instructions within the bounded audit.')
     const tools = languageToolReferences.some(reference => skillName === reference.skill && file === reference.file) ? [] : [...new Set([...text.matchAll(lintTools)].map(match => match[0].toLowerCase()))]
     if (tools.length) add('language-policy', file, `Bundled language tool or preset names: ${tools.join(', ')}`, 'Remove bundled tool names and select tools through project research.')
-    if (/\.(?:mjs|cjs|js)$/.test(file)) scriptProblems(file, text, dependencies, add)
+    if (/\.(?:mjs|cjs|js)$/.test(file)) await scriptProblems(file, text, dependencies, add)
     if (reference && lines(text) > 100 && !/^#{1,6} (?:Table of contents|Contents|TOC)\s*$/im.test(text.split(/\r?\n/).slice(0, 20).join('\n'))) {
       add('reference-toc', file, 'Reference exceeds 100 lines without an early contents heading.', 'Add a contents heading in its first 20 lines.')
     }

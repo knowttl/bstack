@@ -8638,8 +8638,9 @@ import { join as join9, relative as relative6, resolve as resolve7 } from "node:
 
 // runtime/scripts/lib/evidence-policy.ts
 import { posix as posix3, win32 as win323 } from "node:path";
-function baseText(root, base, path) {
+function baseText(root, base, path, cache) {
   if (base.kind === "empty-tree") return "";
+  if (cache?.texts.has(path)) return cache.texts.get(path);
   function unavailable(message) {
     throw new CommandError("blocked", [{
       code: "previous-source-unavailable",
@@ -8662,15 +8663,33 @@ function baseText(root, base, path) {
     }
     parts.push(part);
     const current = parts.join("/");
-    const tree = readGit(root, ["--literal-pathspecs", "ls-tree", "-z", base.objectId, "--", current]);
-    if (tree.status !== 0) unavailable("The comparison tree cannot be read.");
-    if (!tree.stdout) {
-      if (links.size) unavailable("The comparison link target is missing.");
+    let mode;
+    let kind;
+    if (cache?.entries) {
+      const entry = cache.entries.get(current);
+      if (!entry) {
+        if (links.size) unavailable("The comparison link target is missing.");
+        cache.texts.set(path, "");
+        return "";
+      }
+      mode = entry.mode;
+      kind = entry.kind;
+    } else {
+      const tree = readGit(root, ["--literal-pathspecs", "ls-tree", "-z", base.objectId, "--", current]);
+      if (tree.status !== 0) unavailable("The comparison tree cannot be read.");
+      if (!tree.stdout) {
+        if (links.size) unavailable("The comparison link target is missing.");
+        cache?.texts.set(path, "");
+        return "";
+      }
+      ;
+      [mode, kind] = tree.stdout.split(" ");
+    }
+    if (kind === "tree") continue;
+    if (kind !== "blob") {
+      cache?.texts.set(path, "");
       return "";
     }
-    const [mode, kind] = tree.stdout.split(" ");
-    if (kind === "tree") continue;
-    if (kind !== "blob") return "";
     const result = readGit(root, ["show", `${base.objectId}:${current}`]);
     if (result.status !== 0) unavailable("The comparison source cannot be read.");
     if (mode === "120000") {
@@ -8679,20 +8698,36 @@ function baseText(root, base, path) {
       if (posix3.isAbsolute(result.stdout) || win323.isAbsolute(result.stdout)) unavailable("The comparison link escapes the repository.");
       parts.pop();
       pending.unshift(...result.stdout.split("/"));
-    } else return pending.length ? "" : result.stdout;
+    } else {
+      const value = pending.length ? "" : result.stdout;
+      cache?.texts.set(path, value);
+      return value;
+    }
   }
+  cache?.texts.set(path, "");
   return "";
 }
-async function previousPolicy(root, base, contractPath2, inventory, priorPath) {
+async function previousPolicy(root, base, contractPath2, inventory, priorPath, cache) {
   if (base.kind === "empty-tree") return null;
-  const tree = readGit(root, ["ls-tree", "-r", "--name-only", "-z", base.objectId]);
+  const tree = readGit(root, ["ls-tree", "-r", "-t", "-z", base.objectId]);
   if (tree.status !== 0) throw new CommandError("blocked", [{
     code: "previous-contract-unavailable",
     message: "Previous policy tree is unavailable.",
     fix: "Restore the comparison tree and previous contract objects."
   }]);
   const candidates = [];
-  const paths = tree.stdout.split("\0").filter(Boolean);
+  const paths = [];
+  const entries = cache ? /* @__PURE__ */ new Map() : void 0;
+  for (const raw of tree.stdout.split("\0")) {
+    if (!raw) continue;
+    const tab = raw.indexOf("	");
+    if (tab < 0) continue;
+    const [mode, kind] = raw.slice(0, tab).split(" ");
+    const name = raw.slice(tab + 1);
+    entries?.set(name, { mode, kind });
+    if (kind !== "tree") paths.push(name);
+  }
+  if (cache && entries) cache.entries = entries;
   const removed = new Set(inventory.changes.filter((change) => change.status === "D" || change.status.startsWith("R")).map((change) => change.oldPath ?? change.path));
   const relocated = new Set(inventory.changes.filter((change) => change.status.startsWith("R") && change.path === contractPath2).map((change) => change.oldPath));
   if (priorPath) await resolvePath(root, priorPath, void 0, true);
@@ -8713,7 +8748,7 @@ async function previousPolicy(root, base, contractPath2, inventory, priorPath) {
       message: "The selected previous contract is absent from the comparison base.",
       fix: "Select the authoritative contract path at the comparison base."
     }]);
-    const text = baseText(root, base, path);
+    const text = baseText(root, base, path, cache);
     let value;
     try {
       value = inspectJSON(text).value;
@@ -8826,7 +8861,7 @@ function collectInventory(root, base) {
       else changes.push({ source, status, path });
     }
   }
-  if (head) diff("committed", [resolvedBase.objectId, head]);
+  if (head && head !== resolvedBase.objectId) diff("committed", [resolvedBase.objectId, head]);
   diff("staged", ["--cached", head ?? resolvedBase.objectId]);
   diff("unstaged", []);
   for (const path of git(["ls-files", "--others", "--exclude-standard", "-z"]).split("\0").filter(Boolean)) changes.push({ source: "new", status: "A", path });
@@ -9627,12 +9662,13 @@ async function run3(options) {
     inventory.changes = inventory.changes.filter((change) => change.path !== path && change.oldPath !== path);
     inventory.paths = inventory.paths.filter((item) => item !== path);
   }
-  if (inventory.head && readGit(target.root, ["merge-base", "--is-ancestor", inventory.base.objectId, inventory.head]).status !== 0) {
+  if (inventory.head && inventory.base.objectId !== inventory.head && readGit(target.root, ["merge-base", "--is-ancestor", inventory.base.objectId, inventory.head]).status !== 0) {
     throw new CommandError("blocked", [{ code: "unsupported-comparison-base", message: "The base must be an ancestor of HEAD.", fix: "Select the agreed ancestor commit, or empty only before the first commit." }]);
   }
   const removed = new Set(inventory.changes.filter((change) => change.status === "D" || change.oldPath).map((change) => change.oldPath ?? change.path));
   const proposed = await loadContract(target, options.contract, removed);
-  const previous = await previousPolicy(target.root, inventory.base, proposed.path, inventory, options["previous-contract"]);
+  const baseCache = { texts: /* @__PURE__ */ new Map() };
+  const previous = await previousPolicy(target.root, inventory.base, proposed.path, inventory, options["previous-contract"], baseCache);
   const contracts = [proposed.contract, ...previous ? [previous.contract] : []];
   const mapping = mapInventory(inventory, contracts);
   validateIds(assessment.decisions, "decisions");
@@ -9658,7 +9694,7 @@ async function run3(options) {
     validateData(impact_assessment_default.properties.citations.items, cite);
     const path = await resolvePath(target.root, cite.path);
     citedPaths.push(cite.path);
-    const text = cite.version === "base" ? baseText(target.root, inventory.base, cite.path) : await readFile8(path, "utf8").catch(() => "");
+    const text = cite.version === "base" ? baseText(target.root, inventory.base, cite.path, baseCache) : await readFile8(path, "utf8").catch(() => "");
     if (!text.includes(cite.pointer)) problem("citation-unavailable", `Citation ${cite.path} does not contain the ${cite.version} source pointer.`);
   }
   async function impact(entry, document) {
@@ -9678,7 +9714,7 @@ async function run3(options) {
       problem("decision-needed", `Decision for ${entry.path} blocks ${value.dependentWork.join(", ") || "dependent work"}.`);
     }
     if (value.result === "updated") {
-      const before = baseText(target.root, inventory.base, entry.path);
+      const before = baseText(target.root, inventory.base, entry.path, baseCache);
       const after = await readFile8(await resolvePath(target.root, entry.path), "utf8").catch(() => "");
       const delta = value.delta;
       const oldDocument = meaningful(before, void 0, entry.path);
@@ -9694,7 +9730,7 @@ async function run3(options) {
   for (const entry of assessment.unmappedAssessments) await impact(entry, false);
   const sources = contracts.flatMap((contract) => contract.acceptanceSources);
   for (const source of sources) {
-    const before = baseText(target.root, inventory.base, source.path);
+    const before = baseText(target.root, inventory.base, source.path, baseCache);
     const after = await readFile8(await resolvePath(target.root, source.path), "utf8").catch(() => "");
     if (before === after) continue;
     const decision = assessment.decisions.find((item) => item.source === source.path && item.status === "approved");
@@ -10116,4 +10152,4 @@ export {
 };
 
 // Build identity binds validator sources, schemas and generation inputs.
-export const buildVersion = {"version":"0.0.0","bundler":"0.28.2","inputs":"10b15a06f47c519b0fe2200427a7141b95e2a9af0555dfc1a93fa21081c7be4a"}
+export const buildVersion = {"version":"0.0.0","bundler":"0.28.2","inputs":"c236c7c1ae72ede7b5f230700d15e7dc3c9f1ce1bd66457e1b9fa3cd9a26ad73"}

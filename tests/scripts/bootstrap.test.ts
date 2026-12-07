@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { cpSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { availableParallelism, cpus, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -8,6 +9,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { hash } from '../../scripts/lib/test-evidence.ts'
+import { cloneSeed } from './fixture-seed.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
@@ -111,7 +113,9 @@ async function peakOverlap(directory: string) {
 }
 
 test('suites run on at most a third of the available cores by default', async t => {
-  const expected = Math.max(1, Math.min(availableParallelism(), Math.floor(cpus().length / 3)))
+  const expected = availableParallelism() < cpus().length
+    ? Math.max(1, Math.min(availableParallelism(), Math.floor(cpus().length / 2)))
+    : Math.max(1, Math.floor(availableParallelism() / 3))
   const directory = await overlapSandbox(t, expected + 2)
   const result = runWithConcurrency(directory, expected)
   assert.equal(result.status, 0, result.stderr + result.stdout)
@@ -133,20 +137,27 @@ for (const value of ['0', '-1', 'two', '']) {
   })
 }
 
+const evidenceSeedInputs = ['scripts', 'runtime/scripts/lib'].map(path => join(root, path))
+
 async function evidenceSandbox(t: import('node:test').TestContext, source = "import test from 'node:test'\ntest('recorded behaviour', () => {})\n") {
-  const directory = await sandbox(t)
-  await cp(join(root, 'scripts'), join(directory, 'scripts'), { recursive: true })
-  await cp(join(root, 'node_modules', 'acorn'), join(directory, 'node_modules', 'acorn'), { recursive: true })
-  await cp(join(root, 'runtime', 'scripts', 'lib'), join(directory, 'runtime', 'scripts', 'lib'), { recursive: true })
-  await mkdir(join(directory, 'tests', 'scripts'), { recursive: true })
-  await writeFile(join(directory, 'tests', 'scripts', 'selected.test.ts'), source)
-  await writeFile(join(directory, '.gitignore'), '.cache/\nnode_modules/\n')
-  for (const args of [['init', '-q'], ['add', '.'], ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'initial'],
-    ['update-ref', 'refs/remotes/origin/main', 'HEAD']]) {
-    const result = spawnSync('git', args, { cwd: directory, encoding: 'utf8' })
-    assert.equal(result.status, 0, result.stderr)
-  }
-  return directory
+  const directory = await cloneSeed(t, evidenceSeedInputs, { evidenceSandbox: source }, async seed => {
+    const target = join(seed, 'target')
+    await mkdir(target, { recursive: true })
+    await cp(join(root, 'scripts'), join(target, 'scripts'), { recursive: true })
+    await cp(join(root, 'node_modules', 'acorn'), join(target, 'node_modules', 'acorn'), { recursive: true })
+    await cp(join(root, 'runtime', 'scripts', 'lib'), join(target, 'runtime', 'scripts', 'lib'), { recursive: true })
+    await mkdir(join(target, 'tests', 'scripts'), { recursive: true })
+    await writeFile(join(target, 'tests', 'scripts', 'selected.test.ts'), source)
+    await writeFile(join(target, '.gitignore'), '.cache/\nnode_modules/\n')
+    for (const args of [['init', '-q', '--template='], ['add', '.'], ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'initial'],
+      ['update-ref', 'refs/remotes/origin/main', 'HEAD']]) {
+      const result = spawnSync('git', args, { cwd: target, encoding: 'utf8' })
+      assert.equal(result.status, 0, result.stderr)
+    }
+  }, async (seed, destination) => {
+    cpSync(join(seed, 'target'), join(destination, 'target'), { recursive: true, verbatimSymlinks: true })
+  })
+  return join(directory, 'target')
 }
 
 function attach(directory: string, runPath = '.cache/run.json') {

@@ -56,7 +56,7 @@ export function collectInventory(root: string, base: string) {
       else changes.push({ source, status, path })
     }
   }
-  if (head) diff('committed', [resolvedBase.objectId, head])
+  if (head && head !== resolvedBase.objectId) diff('committed', [resolvedBase.objectId, head])
   diff('staged', ['--cached', head ?? resolvedBase.objectId])
   diff('unstaged', [])
   for (const path of git(['ls-files', '--others', '--exclude-standard', '-z']).split('\0').filter(Boolean)) changes.push({ source: 'new', status: 'A', path })

@@ -215,7 +215,9 @@ try {
     if (cached.length) console.log(`Cached ${cached.length} passing suite(s) with unchanged inputs: ${cached.map(suiteName).join(', ')}`)
     if (!files.length) process.exit(0)
   }
-  const defaultConcurrency = Math.max(1, Math.min(availableParallelism(), Math.floor(cpus().length / 3)))
+  const defaultConcurrency = availableParallelism() < cpus().length
+    ? Math.max(1, Math.min(availableParallelism(), Math.floor(cpus().length / 2)))
+    : Math.max(1, Math.floor(availableParallelism() / 3))
   const concurrency = process.env.BSTACK_TEST_CONCURRENCY ?? String(defaultConcurrency)
   if (!/^[1-9]\d*$/.test(concurrency)) throw new Error('BSTACK_TEST_CONCURRENCY must be a positive integer')
   console.log(`Selected ${files.length} suite(s): ${files.map(path => relative(root, path)).join(', ')}`)
@@ -294,15 +296,24 @@ try {
         mergedEventsText = buildMergedEvents([rawEvents], files.map(suiteName), performance.now() - startedAt, process.exitCode === 0)
       }
     } else {
-      const buckets: string[][] = Array.from({ length: workerCount }, () => [])
-      const loads = new Array<number>(workerCount).fill(0)
-      for (const path of scheduled) {
-        let lightest = 0
-        for (let i = 1; i < workerCount; i++) {
-          if (loads[i] < loads[lightest]) lightest = i
+      const batches: string[][] = []
+      if (scheduled.length <= workerCount * 2) {
+        for (const path of scheduled) batches.push([path])
+      } else {
+        for (let i = 0; i < workerCount; i++) batches.push([scheduled[i]])
+        const rest = scheduled.slice(workerCount)
+        const packCount = Math.min(rest.length, workerCount)
+        const packed: string[][] = Array.from({ length: packCount }, () => [])
+        const loads = new Array<number>(packCount).fill(0)
+        for (const path of rest) {
+          let lightest = 0
+          for (let i = 1; i < packCount; i++) {
+            if (loads[i] < loads[lightest]) lightest = i
+          }
+          packed[lightest].push(path)
+          loads[lightest] += weights.get(path) ?? 0
         }
-        buckets[lightest].push(path)
-        loads[lightest] += weights.get(path) ?? 0
+        batches.push(...packed)
       }
       const transcript = capture ? createWriteStream(`${capture}.tap`) : null
       const emit = (text: string) => {
@@ -313,11 +324,13 @@ try {
       let rootIndex = 0
       const totalCounts: TapCounts = { tests: 0, suites: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0 }
       const workerEventPaths: string[] = []
-      const codes = await Promise.all(buckets.map((bucket, index) => new Promise<number>((resolveCode, reject) => {
+      const codes: number[] = []
+      let nextBatch = 0
+      const runBatch = (batch: string[], index: number) => new Promise<number>((resolveCode, reject) => {
         const eventPath = capture ? `${capture}.worker-${index}.events` : null
         if (eventPath) workerEventPaths.push(eventPath)
         const runnerArgs = ['--test', '--test-isolation=none', '--test-reporter=tap', ...(eventPath ? ['--test-reporter-destination=stdout',
-          `--test-reporter=${join(root, 'scripts', 'test-reporter.ts')}`, `--test-reporter-destination=${eventPath}`] : []), ...bucket.map(path => relative(root, path))]
+          `--test-reporter=${join(root, 'scripts', 'test-reporter.ts')}`, `--test-reporter-destination=${eventPath}`] : []), ...batch.map(path => relative(root, path))]
         const child = spawn(process.execPath, runnerArgs, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: workerEnv })
         const outChunks: Buffer[] = []
         child.stdout!.on('data', chunk => outChunks.push(chunk))
@@ -339,7 +352,13 @@ try {
           totalCounts.todo += parsed.counts.todo
           resolveCode(code ?? 1)
         })
-      })))
+      })
+      await Promise.all(Array.from({ length: Math.min(workerCount, batches.length) }, async () => {
+        while (nextBatch < batches.length) {
+          const index = nextBatch++
+          codes.push(await runBatch(batches[index], index))
+        }
+      }))
       const elapsedMs = performance.now() - startedAt
       emit(`1..${rootIndex}\n# tests ${totalCounts.tests}\n# suites ${totalCounts.suites}\n# pass ${totalCounts.pass}\n# fail ${totalCounts.fail}\n# cancelled ${totalCounts.cancelled}\n# skipped ${totalCounts.skipped}\n# todo ${totalCounts.todo}\n# duration_ms ${elapsedMs}\n`)
       transcript?.end()

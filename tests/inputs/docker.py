@@ -112,7 +112,7 @@ elif args[0] == "exec":
     if "--input-type=module" in record["command"]:
         with open(record["command"][-1], "r", encoding="utf-8") as fh:
             operation = json.load(fh)["action"]
-    elif any(arg.endswith("/evaluation-host.ts") for arg in record["command"]):
+    elif any(arg.endswith("/evaluation-host.ts") or arg.endswith("/evaluation-host.py") for arg in record["command"]):
         operation = "host"
     with open(os.path.join(directory, "docker-events.jsonl"), "a", encoding="utf-8") as fh:
         fh.write(json.dumps({"operation": operation, "container": name}) + "\n")

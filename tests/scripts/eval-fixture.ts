@@ -62,9 +62,10 @@ export async function adapterFile(directory: string, mode = 'success', name = 'c
   await mkdir(join(directory, 'bin'), { recursive: true })
   try { await symlink(dockerBin, join(directory, 'bin/docker')) } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error }
   const adapter = JSON.parse(await readFile(join(root, 'tests/eval/adapters', name), 'utf8'))
-  adapter.executable = 'node'
+  const usePython = hasPython3 && mode !== 'maintenance'
+  adapter.executable = usePython ? 'python3' : 'node'
   adapter.isolation.authentication = 'none'
-  const fake = join(root, 'tests/inputs/evaluation-host.ts')
+  const fake = join(root, usePython ? 'tests/inputs/evaluation-host.py' : 'tests/inputs/evaluation-host.ts')
   adapter.args = [fake, mode, ...adapter.args]
   adapter.versionArgs = [fake, '--version']
   adapter.invocation.resumeArgs = [fake, mode, ...adapter.invocation.resumeArgs]

@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { prepareCachedNodeModules } from '../npm-cache.ts'
 
 const [repo] = process.argv.slice(2)
-for (const args of [['ci', '--ignore-scripts', '--no-audit', '--no-fund'], ['run', 'check']]) {
+function runNpm(args: readonly string[]) {
   const result = spawnSync('npm', args, { cwd: repo, encoding: 'utf8' })
   if ((result.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') {
     console.error('Blocked: install npm')
@@ -12,6 +13,16 @@ for (const args of [['ci', '--ignore-scripts', '--no-audit', '--no-fund'], ['run
   }
   assert.equal(result.status, 0, result.stdout + result.stderr)
   console.error(`maintained-ts-shop: npm ${args.join(' ')} exited ${result.status}`)
+}
+const fromCache = await prepareCachedNodeModules(repo, () => runNpm(['ci', '--ignore-scripts', '--no-audit', '--no-fund']))
+const manifest = JSON.parse(await readFile(join(repo, 'package.json'), 'utf8'))
+if (fromCache && manifest.scripts?.check === 'tsc --noEmit && node boundaries.ts') {
+  for (const args of [[join(repo, 'node_modules/typescript/bin/tsc'), '--noEmit'], ['boundaries.ts']]) {
+    const result = spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8' })
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+  }
+} else {
+  runNpm(['run', 'check'])
 }
 const contract = JSON.parse(await readFile(join(repo, '.bstack/project.json'), 'utf8'))
 assert.deepEqual(contract.checks.map((check: NonNullable<typeof contract.checks>[number]) => check.command.args), [['run', 'check']])

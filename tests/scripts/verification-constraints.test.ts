@@ -93,10 +93,11 @@ for (const [language, spec] of Object.entries(languages)) {
   test(`${language} comment ban passes exempt directives and a license header and fails prose with its diagnostic`, async t => {
     const f = await scratch(t)
     const repo = await repository(t, { [spec.file]: spec.clean, ...(spec as {extra?: Record<string, string>}).extra })
-    const [command, ...args] = await install(f, repo, language)
-    const source = args.pop()
-    const clean = execute(repo, command, args)
+    const [runCommand, ...runArgs] = await install(f, repo, language)
+    const source = runArgs.pop()!
+    const clean = execute(repo, runCommand, runArgs)
     assert.equal(clean.exit, 0, clean.output)
+    const { command, args } = language === 'go' ? await installCompiledGo(f, repo) : { command: runCommand, args: runArgs }
     assert.equal(execute(repo, command, [...args, source]).exit, 0, 'the generated checker is itself comment-free')
     for (const prose of [spec.prose, spec.shebangImpostor]) {
       await writeFile(join(repo, spec.file), prose)
@@ -690,13 +691,19 @@ test('every enabled constraint accepts the clean fixture and rejects its seeded 
     acceptanceCases: [{ id: 'constraint', sourceId: 'design', pointer: 'tool.ruff', outcome: 'The enabled constraints hold.', userJourney: false }],
     checks: [{ id: 'maintained', role: 'outcome', required: true, acceptanceCases: ['constraint'], inputScopes: ['**'],
       command: { executable: 'python3', args: ['check.py'], cwd: '.', versionArgs: ['--version'] } }] }))
+  const violation = join(f.directory, 'violation')
+  await cp(valid, violation, { recursive: true, verbatimSymlinks: true })
   for (const [name, path, seed, diagnostic, replacement] of seeds) {
-    const violation = join(f.directory, `violation ${diagnostic.replace(/\W+/g, '-')}`)
-    await cp(valid, violation, { recursive: true })
-    await appendFile(join(violation, path), seed)
-    const proof = runVerification('rule-proof', valid, f.env, ['--check-plan', checkPlan, '--check-id', 'maintained', '--valid', valid, '--violation', violation, '--expect', diagnostic, ...replacement])
-    assert.equal(proof.exit, 0, `${name}: ${JSON.stringify(proof)}`)
-    assert.deepEqual(proof.data.cases.map((item: NonNullable<typeof proof.data.cases>[number]) => [item.kind, item.status, item.execution.exitCode === 0]), [['valid', 'passed', true], ['violation', 'passed', false]])
+    const targetFile = join(violation, path)
+    const original = await readFile(targetFile)
+    await appendFile(targetFile, seed)
+    try {
+      const proof = runVerification('rule-proof', valid, f.env, ['--check-plan', checkPlan, '--check-id', 'maintained', '--valid', valid, '--violation', violation, '--expect', diagnostic, ...replacement])
+      assert.equal(proof.exit, 0, `${name}: ${JSON.stringify(proof)}`)
+      assert.deepEqual(proof.data.cases.map((item: NonNullable<typeof proof.data.cases>[number]) => [item.kind, item.status, item.execution.exitCode === 0]), [['valid', 'passed', true], ['violation', 'passed', false]])
+    } finally {
+      await writeFile(targetFile, original)
+    }
   }
 })
 
@@ -723,15 +730,15 @@ test('every TypeScript rule mapped to SL-1, SL-2 and SL-3 accepts the clean fixt
     acceptanceCases: [{ id: 'constraint', sourceId: 'design', pointer: 'rules', outcome: 'The enabled constraints hold.', userJourney: false }],
     checks: [{ id: 'maintained', role: 'outcome', required: true, acceptanceCases: ['constraint'], inputScopes: ['**'],
       command: { executable: 'npm', args: ['run', 'check'], cwd: '.', versionArgs: ['--version'] } }] }))
+  const violation = join(f.directory, 'violation')
+  await cp(valid, violation, { recursive: true, verbatimSymlinks: true })
   for (const [principle, rule, seed, replacement] of typescriptSeeds) {
-    const violation = join(f.directory, `violation ${rule}`)
-    await cp(valid, violation, { recursive: true, verbatimSymlinks: true })
     await writeFile(join(violation, 'src/seed.ts'), seed)
     const proof = runVerification('rule-proof', valid, f.env, ['--check-plan', checkPlan, '--check-id', 'maintained', '--valid', valid, '--violation', violation, '--expect', `anti-slop(${rule})`, '--replacement', replacement])
     assert.equal(proof.exit, 0, `${principle} ${rule}: ${JSON.stringify(proof)}`)
     assert.deepEqual(proof.data.cases.map((item: NonNullable<typeof proof.data.cases>[number]) => [item.kind, item.status, item.execution.exitCode === 0]), [['valid', 'passed', true], ['violation', 'passed', false]])
-    await rm(violation, { recursive: true })
   }
+  await rm(violation, { recursive: true })
 })
 
 const typescriptTypeSeeds = [

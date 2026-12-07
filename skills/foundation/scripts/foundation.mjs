@@ -120,7 +120,8 @@ Missing or unsupported arguments are a usage error (exit 3).`);
 }
 
 // runtime/scripts/commands/rule-proof.ts
-import { cp, lstat as lstat3, readFile as readFile2, rm, symlink, writeFile, realpath as realpath5, stat as stat5 } from "node:fs/promises";
+import { constants } from "node:fs";
+import { copyFile, mkdir as mkdir2, readdir as readdir2, readFile as readFile2, rm, symlink, writeFile, realpath as realpath5, stat as stat5 } from "node:fs/promises";
 import { dirname as dirname3, join as join5, relative as relative3 } from "node:path";
 
 // runtime/scripts/lib/paths.ts
@@ -606,6 +607,26 @@ async function capture(command, { cwd, timeoutMs, signal, env, outputLimitBytes,
 }
 
 // runtime/scripts/commands/rule-proof.ts
+async function copyFixtureTree(sourceRoot, sourceDir, destRoot, destDir) {
+  await mkdir2(destDir, { recursive: true });
+  const entries = await readdir2(sourceDir, { withFileTypes: true });
+  await Promise.all(entries.map(async (entry) => {
+    const source = join5(sourceDir, entry.name);
+    const destination = join5(destDir, entry.name);
+    if (entry.isDirectory()) return copyFixtureTree(sourceRoot, source, destRoot, destination);
+    if (entry.isFile()) return copyFile(source, destination, constants.COPYFILE_FICLONE);
+    if (entry.isSymbolicLink()) {
+      const resolved = await realpath5(source);
+      if (isInside(sourceRoot, resolved)) {
+        const copiedTarget = join5(destRoot, relative3(sourceRoot, resolved));
+        return symlink(relative3(dirname3(destination), copiedTarget), destination, (await stat5(resolved)).isDirectory() ? "dir" : "file");
+      }
+      const info = await stat5(resolved);
+      if (info.isDirectory()) return copyFixtureTree(sourceRoot, resolved, destRoot, destination);
+      return copyFile(resolved, destination, constants.COPYFILE_FICLONE);
+    }
+  }));
+}
 async function run(options) {
   if (!["check-plan", "check-id", "valid", "violation", "expect"].every((key) => options[key]?.trim()) || Boolean(options.replacement?.trim()) === Boolean(options["no-replacement"]?.trim())) {
     throw new CommandError("usage-error", [{ code: "missing-proof-options", message: "A proof needs a check plan, check ID, valid directory, violation directory, specific diagnostic and exactly one of the replacement that diagnostic names or the reason no replacement exists.", fix: "Supply --check-plan <file> --check-id <id> --valid <dir> --violation <dir> --expect <text> and either --replacement <file, type or function to use instead> or --no-replacement <reason>." }]);
@@ -636,14 +657,7 @@ async function run(options) {
       let reason = null;
       let status2 = "blocked";
       try {
-        await cp(sources[index], root, { recursive: true, dereference: true, filter: async (source, destination) => {
-          if (!(await lstat3(source)).isSymbolicLink()) return true;
-          const resolved = await realpath5(source);
-          if (!isInside(sources[index], resolved)) return true;
-          const copiedTarget = join5(root, relative3(sources[index], resolved));
-          await symlink(relative3(dirname3(destination), copiedTarget), destination, (await stat5(resolved)).isDirectory() ? "dir" : "file");
-          return false;
-        } });
+        await copyFixtureTree(sources[index], sources[index], root, root);
         execution = await runCommand({ root }, check.command, { signal: controller.signal });
         const normal = execution.toolVersion.status === "passed" && execution.exitCode !== null && !execution.error && !execution.signal && !execution.timedOut && !execution.cancelled;
         const output = `${execution.stdout}
@@ -684,12 +698,12 @@ ${execution.stderr}`;
 }
 
 // runtime/scripts/commands/project.ts
-import { readFile as readFile6, writeFile as writeFile2, mkdir as mkdir3, readdir as readdir3, lstat as lstat4, realpath as realpath6 } from "node:fs/promises";
+import { readFile as readFile6, writeFile as writeFile2, mkdir as mkdir4, readdir as readdir4, lstat as lstat3, realpath as realpath6 } from "node:fs/promises";
 import { dirname as dirname7, join as join8, resolve as resolve6 } from "node:path";
 import { spawnSync as spawnSync4 } from "node:child_process";
 
 // runtime/scripts/lib/protected-write.ts
-import { readFile as readFile3, open, mkdir as mkdir2, rename, unlink, stat as stat6 } from "node:fs/promises";
+import { readFile as readFile3, open, mkdir as mkdir3, rename, unlink, stat as stat6 } from "node:fs/promises";
 import { basename, dirname as dirname4, join as join6 } from "node:path";
 import { randomUUID as randomUUID2 } from "node:crypto";
 async function fileBytes(path) {
@@ -770,7 +784,7 @@ async function durableFile(path, bytes, mode) {
   }
 }
 async function durableDirectory(directory, limitations) {
-  const created = await mkdir2(directory, { recursive: true });
+  const created = await mkdir3(directory, { recursive: true });
   if (!created) return;
   for (let path = directory; ; path = dirname4(path)) {
     await syncDirectory(dirname4(path), limitations);
@@ -927,7 +941,7 @@ import { spawnSync as spawnSync3 } from "node:child_process";
 import { extname as extname2 } from "node:path";
 
 // runtime/scripts/lib/document-references.ts
-import { readFile as readFile4, readdir as readdir2, stat as stat7 } from "node:fs/promises";
+import { readFile as readFile4, readdir as readdir3, stat as stat7 } from "node:fs/promises";
 import { dirname as dirname5, extname, join as join7, relative as relative4, resolve as resolve4 } from "node:path";
 
 // node_modules/marked/lib/marked.esm.js
@@ -2345,7 +2359,7 @@ async function checkLocalLink(root, source, href, documents = /* @__PURE__ */ ne
     if (documents.has(resolved) && documents.get(resolved) === null) return problem("Missing destination in proposed documents");
     let parent = root;
     for (const segment of local.split("/").filter(Boolean)) {
-      if (!(await readdir2(parent)).includes(segment)) {
+      if (!(await readdir3(parent)).includes(segment)) {
         if (documents.has(resolved)) {
           try {
             await stat7(join7(parent, segment));
@@ -3189,7 +3203,7 @@ function block(code, message, path) {
 }
 async function exists(path) {
   try {
-    return await lstat4(path);
+    return await lstat3(path);
   } catch (error) {
     if (error.code === "ENOENT") return null;
     throw error;
@@ -3198,7 +3212,7 @@ async function exists(path) {
 async function inventory(root, files, directories, gitAllowed = false, temporaries = []) {
   if (!await exists(root)) return;
   async function visit(directory, prefix = "") {
-    for (const entry of await readdir3(directory, { withFileTypes: true })) {
+    for (const entry of await readdir4(directory, { withFileTypes: true })) {
       const path = prefix + entry.name;
       if (temporaries.includes(join8(root, path)) && entry.isFile()) continue;
       if (gitAllowed && path === ".git" && entry.isDirectory()) continue;
@@ -3270,7 +3284,7 @@ async function run3(options) {
   }, previous);
   const current = await exists(destination);
   if (current && (!current.isDirectory() || current.isSymbolicLink())) block("destination-collision", "Destination must be an absent or explicitly selected empty directory.");
-  if (!previous && current && (!plan.destination.allowEmpty || (await readdir3(destination)).length)) block("destination-collision", "Destination was not selected as empty or contains existing files.");
+  if (!previous && current && (!plan.destination.allowEmpty || (await readdir4(destination)).length)) block("destination-collision", "Destination was not selected as empty or contains existing files.");
   const env = { ...process.env, GIT_DIR: void 0, GIT_WORK_TREE: void 0, GIT_COMMON_DIR: void 0, GIT_INDEX_FILE: void 0 };
   const git = (args, root = destination) => spawnSync4("git", ["-C", root, ...args], { encoding: "utf8", env });
   const gitVersion = git(["--version"], parent);
@@ -3291,7 +3305,7 @@ async function run3(options) {
   const scratch = await createScratch(workspace);
   for (const edit of staged) {
     const path = await resolveFilePath(scratch, edit.path);
-    await mkdir3(dirname7(path), { recursive: true });
+    await mkdir4(dirname7(path), { recursive: true });
     await writeFile2(path, edit.proposedContent, { flag: "wx" });
   }
   const diff = staged.map((edit) => edit.diff).join("");
@@ -3305,9 +3319,9 @@ async function run3(options) {
       const resolved = await resolvePath(destination, path || ".");
       if (resolved !== join8(destination, path)) block("changed-directory", "Creation directory resolution changed.", path);
       try {
-        await mkdir3(resolved);
+        await mkdir4(resolved);
       } catch (error) {
-        if (error.code !== "EEXIST" || !(await lstat4(resolved)).isDirectory()) throw error;
+        if (error.code !== "EEXIST" || !(await lstat3(resolved)).isDirectory()) throw error;
       }
     }
     const applied = await applyWrites(
@@ -3457,7 +3471,7 @@ function matchesPath(glob, path) {
 }
 
 // runtime/scripts/commands/contract.ts
-import { readFile as readFile7, readdir as readdir4, stat as stat8 } from "node:fs/promises";
+import { readFile as readFile7, readdir as readdir5, stat as stat8 } from "node:fs/promises";
 import { dirname as dirname8, join as join9, relative as relative6, resolve as resolve7, sep as sep3 } from "node:path";
 function reject4(code, path, message, status = "failed") {
   throw new CommandError(status, [{ code, path, message, fix: "Review the version 1 project contract and its authoritative source pointers." }]);
@@ -3466,7 +3480,7 @@ async function packageManifestPath(root, cwd, name) {
   let directory = cwd;
   if (name === "npm" || name === "yarn") {
     while (directory !== root) {
-      const entries = await readdir4(directory);
+      const entries = await readdir5(directory);
       if (entries.includes("package.json") || name === "npm" && entries.includes("node_modules")) break;
       directory = dirname8(directory);
     }
@@ -3532,7 +3546,7 @@ async function leafCommand(root, command, stack = [], discovery = false) {
 async function exactPathCase(root, input2, allowMissing = false) {
   let parent = root;
   for (const segment of relative6(root, resolve7(root, input2)).split(sep3).filter(Boolean)) {
-    const entries = await readdir4(parent);
+    const entries = await readdir5(parent);
     if (!entries.includes(segment)) {
       if (allowMissing && !entries.some((entry) => entry.toLowerCase() === segment.toLowerCase())) return;
       reject4("missing-path", input2, "Path is absent or has different path case.");

@@ -99,9 +99,11 @@ async function fixture(t: import('node:test').TestContext, { remote = true, real
 
 function gate(repo: string, realNpm = false) {
   const { NODE_TEST_CONTEXT, ...inherited } = process.env
-  const env = !realNpm && gateNpmBinDir
-    ? { ...inherited, PATH: `${join(gateNpmBinDir, 'bin')}${delimiter}${inherited.PATH ?? ''}` }
-    : inherited
+  const env: NodeJS.ProcessEnv = {
+    ...inherited,
+    BSTACK_TEST_CONCURRENCY: '1',
+    ...(!realNpm && gateNpmBinDir ? { PATH: `${join(gateNpmBinDir, 'bin')}${delimiter}${inherited.PATH ?? ''}` } : {})
+  }
   return spawnSync(process.execPath, [join(repo, 'scripts/gate-test.ts')], { cwd: tmpdir(), encoding: 'utf8', env, maxBuffer: 8 * 1024 * 1024 })
 }
 
