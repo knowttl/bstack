@@ -71,6 +71,30 @@ test('gate prepare installs both locks and runs the pinned runtime without globa
   console.log('Fresh gate prepare: both lockfiles installed. Nested lavish-axi --version: 0.1.78. Empty isolated home, no support skill installed, installed command help: exit 0.')
 })
 
+test('root npm ci with lifecycle scripts prepares the vision runtime for the package check', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'bstack root ci '))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const home = join(directory, 'home')
+  const checkout = join(directory, 'checkout')
+  await mkdir(home)
+  await mkdir(join(checkout, 'scripts'), { recursive: true })
+  for (const name of ['package.json', 'package-lock.json', 'scripts/prepare-skill-runtimes.ts']) await copyFile(join(root, name), join(checkout, name))
+  await cp(join(root, 'skills/vision'), join(checkout, 'skills/vision'), { recursive: true,
+    filter: path => !path.split(/[\\/]/).includes('node_modules') })
+  const { NODE_TEST_CONTEXT, ...env } = process.env
+  const isolated = { ...env, HOME: home, USERPROFILE: home, XDG_CACHE_HOME: join(home, 'cache'), LOCALAPPDATA: join(home, 'cache'),
+    npm_config_cache: join(home, 'npm-cache'), npm_config_userconfig: join(home, 'npmrc') }
+  const validate = () => spawnSync(process.execPath, [join(root, 'scripts/check-package.mjs'), '--skill', join(checkout, 'skills/vision')], { cwd: home, env: isolated, encoding: 'utf8' })
+  const before = validate()
+  assert.equal(before.status, 1, before.stdout)
+  assert.match(before.stdout, /local-path-missing:.*node_modules\/lavish-axi\/dist\/cli\.mjs/)
+  const install = spawnSync('npm ci --omit=dev --no-audit --no-fund', { cwd: checkout, env: isolated, shell: true, encoding: 'utf8', timeout: 120000 })
+  assert.equal(install.status, 0, install.stderr + install.stdout)
+  const after = validate()
+  assert.equal(after.status, 0, after.stdout)
+  assert.match(after.stdout, /check-package: passed/)
+})
+
 test('only the vision skill declares a runtime dependency', async () => {
   const declared: Record<string, unknown> = {}
   for (const skill of await readdir(join(root, 'skills'))) {

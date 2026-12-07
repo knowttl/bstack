@@ -147,6 +147,8 @@ Each command's `run` names the options it reads with `Options` from [`args.ts`](
 The installer under `install/`, `scripts/checker-entry.mjs`, `scripts/check-package.mjs`, `scripts/check-comments.mjs` and the shipped asset `runtime/assets/map-coverage.mjs` remain untyped JavaScript ES modules.
 - **Dependencies.** Installed skill scripts use Node built-in modules only.
 The one runtime dependency is `lavish-axi` for the VISION board.
+A plain root `npm ci` prepares each skill runtime declared by `skills/*/package.json` through the root `postinstall` script, so the package check and tests find it in a fresh clone.
+`npm ci --ignore-scripts` skips that script, so setup that uses it keeps the per-skill install loop.
 Repository development tools may use the root development dependencies declared in `package.json`.
 Tests use `node:test` and `node:assert`.
 - **Paths.** Use `node:path` and `node:url`.
