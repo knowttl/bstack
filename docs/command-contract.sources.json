@@ -16,6 +16,7 @@
   "runtime/scripts/commands/scorecard.contract.md",
   "runtime/scripts/commands/cite-check.contract.md",
   "runtime/scripts/commands/plan-check.contract.md",
+  "runtime/scripts/commands/design-check.contract.md",
   "runtime/scripts/commands/vision-board-build.contract.md",
   "runtime/scripts/commands/vision-board-launch.contract.md",
   "runtime/scripts/commands/vision-board-verdicts.contract.md",

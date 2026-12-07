@@ -36,6 +36,11 @@ export const commands: Record<string, { module: string; options: string[]; help:
     options: ['plan'],
     help: 'Check a scratch plan record for units with no evidence, user-facing units with no kit feature when the project has a verification kit, dependency cycles and design citations that no longer resolve, without writes.\nUsage: {entry} plan check --repo <path>|--workspace <path> --plan <file> [--json]\nPlan follows schemas/plan.json. Each unit lists the check or kit feature that proves it and its design citations, which use the location and exact-byte state of cite-check. A unit marked userFacing must name a kit-feature evidence entry when .agents/skills holds a verify-<app> kit. Fails with unit-no-evidence, unit-no-kit-feature, unknown-dependency, dependency-cycle or the cite-check citation codes. A passing check returns the units in dependency order. It does not judge whether a citation supports the unit or whether the evidence exists yet.'
   },
+  'design check': {
+    module: './commands/design-check.ts',
+    options: ['design', 'principles', 'require-approved'],
+    help: 'Check a design document against the /plan contract invariants and privacy hygiene without writes.\nUsage: {entry} design check --repo <path>|--workspace <path> --design <target-relative-file> [--principles <file>] [--require-approved] [--json]\nRequires Status: and Target: header lines, the Summary with Open decisions, Story map, Non-functional requirements, How it works with Parts and When it fails, Build stages, Left to the builder and Out of scope sections in any order, unique US-N, AC-N.M and NFR-N IDs, a Check: on every Core acceptance case and each Core case in exactly one stage, and a Stage 1 live check. Non-functional requirements may say None. Fails on placeholders outside code, home paths, .ts.net hosts and concrete RFC1918 host IPs; CIDR ranges pass. --require-approved also requires Status: Approved and no open decisions. Principles resolve from --principles, then BSTACK_DESIGN_PRINCIPLES, then the target\'s CODING_STANDARDS.md or AGENTS.md, then built-in defaults; a missing or traversing configured path fails.'
+  },
   'rule-proof': {
     module: './commands/rule-proof.ts',
     options: ['check-plan', 'check-id', 'valid', 'violation', 'expect', 'replacement', 'no-replacement'],

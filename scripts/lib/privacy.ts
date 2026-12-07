@@ -1,11 +1,11 @@
-export type PrivacyPattern = { code: string; label: string; pattern: RegExp }
+import { locationPatterns } from '../../runtime/scripts/lib/privacy.ts'
+import type { PrivacyPattern } from '../../runtime/scripts/lib/privacy.ts'
+
+export type { PrivacyPattern }
 
 export const privatePatterns: readonly PrivacyPattern[] = [
-  { code: 'home-path', label: 'unix home path', pattern: /\/(?:home|Users)\/[a-zA-Z0-9._-]+/ },
-  { code: 'home-path', label: 'windows user path', pattern: /[A-Za-z]:\\Users\\[a-zA-Z0-9._-]+/ },
-  { code: 'email-address', label: 'email address', pattern: /\b[a-zA-Z0-9._%+-]+@(?!example\.(?:com|org|net|invalid)\b)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b/ },
-  { code: 'internal-host', label: 'tailscale host', pattern: /\b[a-zA-Z0-9-]+\.ts\.net\b/i },
-  { code: 'private-ip', label: 'private RFC1918 IP', pattern: /\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b(?!\/\d)/ }
+  ...locationPatterns,
+  { code: 'email-address', label: 'email address', pattern: /\b[a-zA-Z0-9._%+-]+@(?!example\.(?:com|org|net|invalid)\b)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b/ }
 ]
 
 export const deniedTerms: readonly { code: string; label: string; terms: readonly string[] }[] = [
