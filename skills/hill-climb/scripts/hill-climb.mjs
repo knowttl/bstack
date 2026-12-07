@@ -1165,7 +1165,7 @@ async function launch(run3, plan, values) {
     const ready = output ? new RegExp(output).test(run3.output.stdout + run3.output.stderr) : await fetch(substitute(url, values), { signal: AbortSignal.timeout(1e3) }).then((response) => response.ok, () => false);
     if (run3.exit !== null && run3.exit !== 0 || run3.finished && output && !ready || run3.output.error) return failure("launch-exited", `The launch command exited before it was ready: ${(run3.output.error ?? run3.output.stderr).slice(-500)}`, "Fix the launch command or its prerequisites; report a product blocker instead of editing product code.");
     if (ready) return;
-    await new Promise((done) => setTimeout(done, 20));
+    await new Promise((done) => setTimeout(done, 100));
   }
   return failure("launch-not-ready", `The launch command was not ready within ${readySeconds(plan)} seconds.`, "Correct the ready condition or the launch command.");
 }
