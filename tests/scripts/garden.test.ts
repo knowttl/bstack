@@ -234,3 +234,22 @@ test('extra signals accept the review-limit, retired-check, head-mismatch and me
   assert.deepEqual(Object.fromEntries(result.data.clusters.map((cluster: Cluster) => [cluster.class, [cluster.count, cluster.route]])),
     Object.fromEntries(Object.entries(expected).map(([name, route]) => [name, [2, route]])))
 })
+
+test('skipped-test ignores Python decorators inside triple-quoted strings but keeps real ones', async t => {
+  for (const quote of ['"""', "'''"]) {
+    const refs = await scanClasses(t, {
+      'tests/test_fixture.py': [
+        `source = ${quote}`,
+        '@pytest.mark.skip(reason="example one")',
+        'def test_inner_one(): pass',
+        '@pytest.mark.skip(reason="example two")',
+        'def test_inner_two(): pass',
+        quote,
+        '@pytest.mark.skip(reason="real")',
+        'def test_outer():',
+        '    assert source', ''
+      ].join('\n')
+    })
+    assert.deepEqual(refs('skipped-test'), ['tests/test_fixture.py:7'])
+  }
+})
