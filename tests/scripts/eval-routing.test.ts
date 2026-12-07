@@ -298,6 +298,91 @@ test('freeze deterministically writes split.yaml stratified by tier and label an
   }
 })
 
+test('freeze keeps every recorded split assignment and places only new items by the seeded hash within their stratum', async t => {
+  const suiteDir = join(root, 'tests', 'eval', 'routing')
+  const appendedIds = ['rt-209', 'rt-210', 'hd-070']
+  const added: FixtureItem[] = [
+    { id: 'rt-209', tier: 'standard', request: 'Appended architecture request.', expected: 'architecture', reason: 'Appended architecture item.', category: 'near-miss', nearMiss: ['repo-audit', 'none'] },
+    { id: 'rt-210', tier: 'standard', request: 'Appended no-skill request.', expected: 'none', reason: 'Appended no-skill item.', category: 'no-skill', nearMiss: ['architecture'] },
+    { id: 'hd-070', tier: 'hard', request: 'Appended optimize-audit request.', expected: 'optimize-audit', reason: 'Appended optimize-audit item.', category: 'near-miss', nearMiss: ['none'] }
+  ]
+  const suiteRaw = await readFile(join(suiteDir, 'suite.yaml'), 'utf8')
+  const baseItems = (await readFile(join(suiteDir, 'items.jsonl'), 'utf8'))
+    .split('\n')
+    .filter(Boolean)
+    .map(line => JSON.parse(line) as FixtureItem)
+    .filter(item => !appendedIds.includes(item.id))
+  const recorded = parseYaml(await readFile(join(suiteDir, 'split.yaml'), 'utf8')) as FixtureSplit
+  const baseSplit: FixtureSplit = {
+    schemaVersion: 1,
+    evalSetVersion: recorded.evalSetVersion,
+    seed: recorded.seed,
+    heldOutRatio: recorded.heldOutRatio,
+    stratifiedBy: recorded.stratifiedBy,
+    train: recorded.train.filter(id => !appendedIds.includes(id)),
+    heldOut: recorded.heldOut.filter(id => !appendedIds.includes(id))
+  }
+  assert.ok(baseSplit.train.includes('rt-015'))
+  assert.ok(baseSplit.heldOut.includes('rt-168'))
+
+  const frozenSplits: FixtureSplit[] = []
+  for (const name of ['first', 'second']) {
+    const { repo } = await emptyRepo(t)
+    const dir = join(repo, name)
+    await mkdir(dir, { recursive: true })
+    await writeFile(join(dir, 'suite.yaml'), suiteRaw)
+    await writeFile(join(dir, 'items.jsonl'), [...baseItems, ...added].map(item => JSON.stringify(item)).join('\n') + '\n')
+    await writeFile(join(dir, 'split.yaml'), stringifyYaml(baseSplit))
+    const frozen = invoke(['freeze', '--suite-dir', dir, '--seed', baseSplit.seed, '--held-out-ratio', String(baseSplit.heldOutRatio), '--json'])
+    assert.equal(frozen.status, 0, frozen.stdout + frozen.stderr)
+    frozenSplits.push(parseYaml(await readFile(join(dir, 'split.yaml'), 'utf8')) as FixtureSplit)
+  }
+  const [frozen, again] = frozenSplits
+  assert.deepEqual(again, frozen)
+
+  const trainSet = new Set(frozen.train)
+  const heldOutSet = new Set(frozen.heldOut)
+  assert.ok(trainSet.has('rt-015'), 'rt-015 must stay in train')
+  assert.ok(heldOutSet.has('rt-168'), 'rt-168 must stay in heldOut')
+  for (const id of baseSplit.train) assert.ok(trainSet.has(id), `${id} moved out of train`)
+  for (const id of baseSplit.heldOut) assert.ok(heldOutSet.has(id), `${id} moved out of heldOut`)
+
+  const baseHeldOut = new Set(baseSplit.heldOut)
+  for (const item of added) {
+    const stratum = baseItems.filter(other => other.tier === item.tier && other.expected === item.expected)
+    const newcomers = added
+      .filter(other => other.tier === item.tier && other.expected === item.expected)
+      .sort((a, b) => createHash('sha256').update(`${baseSplit.seed}:${a.id}`).digest('hex').localeCompare(createHash('sha256').update(`${baseSplit.seed}:${b.id}`).digest('hex')))
+    const total = stratum.length + newcomers.length
+    const target = total < 2 ? 0 : Math.max(1, Math.min(total - 1, Math.round(total * baseSplit.heldOutRatio)))
+    const room = Math.max(0, Math.min(newcomers.length, target - stratum.filter(other => baseHeldOut.has(other.id)).length))
+    const expectHeldOut = newcomers.findIndex(other => other.id === item.id) < room
+    assert.equal(heldOutSet.has(item.id), expectHeldOut, `${item.id} placement`)
+    assert.equal(trainSet.has(item.id), !expectHeldOut, `${item.id} placement`)
+  }
+})
+
+test('check rejects a moved recorded item and a moved appended item', async t => {
+  const suiteDir = join(root, 'tests', 'eval', 'routing')
+  for (const [id, from, to] of [['rt-015', 'train', 'heldOut'], ['rt-209', 'heldOut', 'train']] as const) {
+    const { repo } = await emptyRepo(t)
+    const dir = join(repo, id)
+    await mkdir(dir, { recursive: true })
+    for (const file of ['suite.yaml', 'items.jsonl', 'blind-labels.json']) {
+      await writeFile(join(dir, file), await readFile(join(suiteDir, file), 'utf8'))
+    }
+    const split = parseYaml(await readFile(join(suiteDir, 'split.yaml'), 'utf8')) as FixtureSplit
+    assert.ok(split[from].includes(id))
+    split[from] = split[from].filter(other => other !== id)
+    split[to] = [...split[to], id].sort()
+    await writeFile(join(dir, 'split.yaml'), stringifyYaml(split))
+    const result = invoke(['check', '--suite-dir', dir, '--skills-file', skillsFile, '--json'])
+    assert.equal(result.status, 1, result.stdout + result.stderr)
+    const codes = new Set((result.parsed?.problems as { code: string }[]).map(p => p.code))
+    assert.ok(codes.has('split-mismatch'), `${id} move must be flagged`)
+  }
+})
+
 test('run executes routing across repeats and reports overall, byTier, perSkill, confusionMatrix and misroutes', async t => {
   const { repo } = await emptyRepo(t)
   const fixture = buildValidFixture('run-seed', 0.35)

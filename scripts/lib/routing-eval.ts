@@ -57,6 +57,7 @@ export type RoutingSplit = {
   stratifiedBy: string[]
   train: string[]
   heldOut: string[]
+  appended?: { evalSetVersion: string; items: string[] }[]
 }
 
 export type BlindLabelEntry = {
@@ -184,10 +185,13 @@ export function parseItemsJsonl(raw: string): RoutingItem[] {
 export function computeStratifiedSplit(
   items: readonly { id: string; tier: string; expected: string }[],
   seed: string,
-  heldOutRatio: number
+  heldOutRatio: number,
+  existing: { train: readonly string[]; heldOut: readonly string[] } = { train: [], heldOut: [] }
 ): { train: string[]; heldOut: string[] } {
   const train: string[] = []
   const heldOut: string[] = []
+  const recordedTrain = new Set(existing.train)
+  const recordedHeldOut = new Set(existing.heldOut)
   const groups = new Map<string, { id: string; tier: string; expected: string }[]>()
   for (const item of items) {
     const key = `${item.tier}:${item.expected}`
@@ -196,14 +200,25 @@ export function computeStratifiedSplit(
     groups.set(key, list)
   }
   for (const key of [...groups.keys()].sort()) {
-    const ordered = [...groups.get(key)!].sort((a, b) => {
-      const ha = sha256(`${seed}:${a.id}`)
-      const hb = sha256(`${seed}:${b.id}`)
-      return ha.localeCompare(hb) || a.id.localeCompare(b.id)
-    })
-    const heldOutCount = ordered.length < 2
+    const group = groups.get(key)!
+    let recordedHeldOutCount = 0
+    for (const item of group) {
+      if (recordedHeldOut.has(item.id)) {
+        heldOut.push(item.id)
+        recordedHeldOutCount++
+      } else if (recordedTrain.has(item.id)) train.push(item.id)
+    }
+    const ordered = group
+      .filter(item => !recordedTrain.has(item.id) && !recordedHeldOut.has(item.id))
+      .sort((a, b) => {
+        const ha = sha256(`${seed}:${a.id}`)
+        const hb = sha256(`${seed}:${b.id}`)
+        return ha.localeCompare(hb) || a.id.localeCompare(b.id)
+      })
+    const targetHeldOut = group.length < 2
       ? 0
-      : Math.max(1, Math.min(ordered.length - 1, Math.round(ordered.length * heldOutRatio)))
+      : Math.max(1, Math.min(group.length - 1, Math.round(group.length * heldOutRatio)))
+    const heldOutCount = Math.max(0, Math.min(ordered.length, targetHeldOut - recordedHeldOutCount))
     ordered.forEach((item, index) => {
       if (index < heldOutCount) heldOut.push(item.id)
       else train.push(item.id)
@@ -238,7 +253,22 @@ export async function writeFrozenSplit(suiteDir: string, seed: string, heldOutRa
   const suite = parseYaml(suiteRaw) as RoutingSuite
   const itemsRaw = await readFile(join(suiteDir, suite.itemsFile ?? 'items.jsonl'), 'utf8')
   const items = parseItemsJsonl(itemsRaw)
-  const { train, heldOut } = computeStratifiedSplit(items, seed, heldOutRatio)
+  const splitPath = join(suiteDir, suite.splitFile ?? 'split.yaml')
+  let recorded: RoutingSplit | null = null
+  try {
+    recorded = parseYaml(await readFile(splitPath, 'utf8')) as RoutingSplit
+  } catch {}
+  const keep = recorded && recorded.seed === seed && recorded.heldOutRatio === heldOutRatio ? recorded : null
+  const itemIds = new Set(items.map(item => item.id))
+  const existing = {
+    train: (keep?.train ?? []).filter(id => itemIds.has(id)),
+    heldOut: (keep?.heldOut ?? []).filter(id => itemIds.has(id))
+  }
+  const { train, heldOut } = computeStratifiedSplit(items, seed, heldOutRatio, existing)
+  const appended = [...(keep?.appended ?? [])]
+  const recordedIds = new Set([...existing.train, ...existing.heldOut])
+  const newIds = keep ? items.map(item => item.id).filter(id => !recordedIds.has(id)).sort() : []
+  if (newIds.length) appended.push({ evalSetVersion: suite.version, items: newIds })
   const split: RoutingSplit = {
     schemaVersion: 1,
     evalSetVersion: suite.version,
@@ -246,9 +276,9 @@ export async function writeFrozenSplit(suiteDir: string, seed: string, heldOutRa
     heldOutRatio,
     stratifiedBy: ['tier', 'expected'],
     train,
-    heldOut
+    heldOut,
+    ...(appended.length ? { appended } : {})
   }
-  const splitPath = join(suiteDir, suite.splitFile ?? 'split.yaml')
   await writeFile(splitPath, stringifyYaml(split))
   return { splitPath, seed, heldOutRatio, trainCount: train.length, heldOutCount: heldOut.length }
 }
@@ -420,7 +450,14 @@ export async function validateRoutingSuite(
   if (noSkillCount === 0) add('missing-no-skill', 'Suite has no requests routed to none.', 'Add realistic requests that should route to no skill.')
 
   if (typeof split.seed === 'string' && split.seed.trim() && split.seed !== 'unfrozen' && typeof split.heldOutRatio === 'number' && split.heldOutRatio > 0 && split.heldOutRatio < 1) {
-    const expectedSplit = computeStratifiedSplit(items, split.seed, split.heldOutRatio)
+    const batches = Array.isArray(split.appended) ? split.appended : []
+    const appendedIds = new Set(batches.flatMap(batch => (Array.isArray(batch?.items) ? batch.items : [])))
+    let expectedSplit = computeStratifiedSplit(items.filter(item => !appendedIds.has(item.id)), split.seed, split.heldOutRatio)
+    const placed = new Set([...expectedSplit.train, ...expectedSplit.heldOut])
+    for (const batch of batches) {
+      for (const id of Array.isArray(batch?.items) ? batch.items : []) placed.add(id)
+      expectedSplit = computeStratifiedSplit(items.filter(item => placed.has(item.id)), split.seed, split.heldOutRatio, expectedSplit)
+    }
     const actualTrain = [...trainSet].sort()
     const actualHeldOut = [...heldOutSet].sort()
     if (JSON.stringify(actualTrain) !== JSON.stringify(expectedSplit.train) || JSON.stringify(actualHeldOut) !== JSON.stringify(expectedSplit.heldOut)) {

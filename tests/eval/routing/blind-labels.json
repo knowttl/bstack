@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "evalSetVersion": "1.1.0",
+  "evalSetVersion": "1.2.0",
   "labellerModel": "gpt-6.1-sol",
   "labellerModelFamily": "openai",
   "labels": [
@@ -1575,5 +1575,20 @@
       "reason": "Requests a recurring history and source sweep that ignores isolated issues and routes repeated patterns."
     }
   ],
-  "resolutions": []
+  "resolutions": [
+    {
+      "id": "rt-210",
+      "authorLabel": "architecture",
+      "blindLabel": "none",
+      "finalLabel": "none",
+      "resolutionReason": "Resolved by owner label: a short feature design note is direct writing work, and bstack has no feature-design skill yet, so it routes to none until one is added."
+    },
+    {
+      "id": "hd-070",
+      "authorLabel": "optimize-audit",
+      "blindLabel": "none",
+      "finalLabel": "optimize-audit",
+      "resolutionReason": "Resolved by owner label: ranking the measured bottleneck behind a latency regression matches the skills/optimize-audit/SKILL.md scope."
+    }
+  ]
 }
