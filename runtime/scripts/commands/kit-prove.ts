@@ -113,12 +113,18 @@ async function capture(spec: Prepared): Promise<Capture> {
 async function launch(run: Run, plan: KitPlan, values: Values) {
   const deadline = Date.now() + readySeconds(plan) * 1000
   const { url, output } = plan.launch.ready
-  let pollMs = 15
+  let pollMs = output ? 100 : 15
   while (Date.now() < deadline) {
     const ready = output ? new RegExp(output).test(run.output.stdout + run.output.stderr)
       : await fetch(substitute(url!, values), { signal: AbortSignal.timeout(1000) }).then(response => response.ok, () => false)
     if ((run.exit !== null && run.exit !== 0) || (run.finished && output && !ready) || run.output.error) return failure('launch-exited', `The launch command exited before it was ready: ${(run.output.error ?? run.output.stderr).slice(-500)}`, 'Fix the launch command or its prerequisites; report a product blocker instead of editing product code.')
-    if (ready) return
+    if (ready) {
+      if (output && !run.finished) {
+        await Promise.race([run.exited, new Promise(done => setTimeout(done, 50))])
+        if (run.exit !== null && run.exit !== 0) return failure('launch-exited', `The launch command exited before it was ready: ${(run.output.error ?? run.output.stderr).slice(-500)}`, 'Fix the launch command or its prerequisites; report a product blocker instead of editing product code.')
+      }
+      return
+    }
     await new Promise(done => setTimeout(done, pollMs))
     pollMs = Math.min(100, pollMs * 2)
   }

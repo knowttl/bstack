@@ -4751,11 +4751,17 @@ async function capture2(spec) {
 async function launch(run13, plan, values) {
   const deadline = Date.now() + readySeconds(plan) * 1e3;
   const { url, output } = plan.launch.ready;
-  let pollMs = 15;
+  let pollMs = output ? 100 : 15;
   while (Date.now() < deadline) {
     const ready = output ? new RegExp(output).test(run13.output.stdout + run13.output.stderr) : await fetch(substitute(url, values), { signal: AbortSignal.timeout(1e3) }).then((response) => response.ok, () => false);
     if (run13.exit !== null && run13.exit !== 0 || run13.finished && output && !ready || run13.output.error) return failure("launch-exited", `The launch command exited before it was ready: ${(run13.output.error ?? run13.output.stderr).slice(-500)}`, "Fix the launch command or its prerequisites; report a product blocker instead of editing product code.");
-    if (ready) return;
+    if (ready) {
+      if (output && !run13.finished) {
+        await Promise.race([run13.exited, new Promise((done) => setTimeout(done, 50))]);
+        if (run13.exit !== null && run13.exit !== 0) return failure("launch-exited", `The launch command exited before it was ready: ${(run13.output.error ?? run13.output.stderr).slice(-500)}`, "Fix the launch command or its prerequisites; report a product blocker instead of editing product code.");
+      }
+      return;
+    }
     await new Promise((done) => setTimeout(done, pollMs));
     pollMs = Math.min(100, pollMs * 2);
   }
