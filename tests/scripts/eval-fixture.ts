@@ -1,15 +1,29 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { mkdtemp, readFile, writeFile, rm, mkdir, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runWorkerScript } from './discovery-fixture.ts'
+import { sharedSeedSync } from './fixture-seed.ts'
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 export const evalEntry = join(root, 'scripts', 'eval.ts')
 
+const evalNpmBinDir = process.platform === 'win32' ? null : sharedSeedSync('eval-fake-npm', directory => {
+  const realNpm = spawnSync('which', ['npm'], { encoding: 'utf8' }).stdout.trim()
+  const version = spawnSync('npm', ['--version'], { encoding: 'utf8' }).stdout.trim()
+  const bin = join(directory, 'bin')
+  mkdirSync(bin, { recursive: true })
+  const shim = join(bin, 'npm')
+  writeFileSync(shim, `#!/bin/sh\nif [ "$1" = "--version" ]; then\n  printf '%s\\n' ${JSON.stringify(version)}\n  exit 0\nfi\nexec ${JSON.stringify(realNpm)} "$@"\n`, 'utf8')
+  chmodSync(shim, 0o755)
+})
+
 export function testEnvironment(directory: string) {
-  return { ...process.env, PATH: `${join(directory, 'bin')}${delimiter}${process.env.PATH}`, TEST_DOCKER_STATE: directory }
+  const parts = [join(directory, 'bin'), ...(evalNpmBinDir ? [join(evalNpmBinDir, 'bin')] : []), process.env.PATH ?? '']
+  return { ...process.env, PATH: parts.join(delimiter), TEST_DOCKER_STATE: directory }
 }
 
 export function run(directory: string, ...args: readonly string[]) {
@@ -41,9 +55,12 @@ export async function inputs(directory: string, record: ReturnType<typeof JSON.p
   return { answers, answersPath, transcriptPath }
 }
 
+const hasPython3 = process.platform !== 'win32' && spawnSync('python3', ['--version'], { stdio: 'ignore' }).status === 0
+const dockerBin = join(root, hasPython3 ? 'tests/inputs/docker.py' : 'tests/inputs/docker.ts')
+
 export async function adapterFile(directory: string, mode = 'success', name = 'codex.json') {
   await mkdir(join(directory, 'bin'), { recursive: true })
-  try { await symlink(join(root, 'tests/inputs/docker.ts'), join(directory, 'bin/docker')) } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error }
+  try { await symlink(dockerBin, join(directory, 'bin/docker')) } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error }
   const adapter = JSON.parse(await readFile(join(root, 'tests/eval/adapters', name), 'utf8'))
   adapter.executable = 'node'
   adapter.isolation.authentication = 'none'

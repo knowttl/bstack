@@ -1152,36 +1152,50 @@ function pathGlob(pattern) {
 function accepts(symbol, character) {
   return symbol === "any" || (symbol === "segment" ? character !== "/" : symbol === character);
 }
-var ordinaryCharacter = "a";
-var separator = "/";
-function sharedPath(left, right) {
-  const queue = [{ a: 0, b: 0, segment: "", path: "" }];
-  const visited = /* @__PURE__ */ new Set();
-  for (let index = 0; index < queue.length; index++) {
-    const item = queue[index];
-    const key = JSON.stringify([item.a, item.b, item.segment]);
-    if (visited.has(key)) continue;
-    visited.add(key);
-    if (item.a === left.end && item.b === right.end && item.segment === "valid") return item.path;
-    for (const edge of left.states[item.a]) if (edge.symbol === null) queue.push({ ...item, a: edge.to });
-    for (const edge of right.states[item.b]) if (edge.symbol === null) queue.push({ ...item, b: edge.to });
-    for (const a of left.states[item.a].filter((edge) => edge.symbol !== null)) {
-      for (const b of right.states[item.b].filter((edge) => edge.symbol !== null)) {
-        for (const character of new Set([a.symbol, b.symbol, ordinaryCharacter, separator].filter((value) => value !== "any" && value !== "segment"))) {
-          if (!accepts(a.symbol, character) || !accepts(b.symbol, character)) continue;
-          if (character === "/" && item.segment !== "valid") continue;
-          const segment = character === "/" ? "" : item.segment === "" && character === "." ? "." : item.segment === "." && character === "." ? ".." : "valid";
-          queue.push({ a: a.to, b: b.to, segment, path: item.path + character });
+function validPath(path) {
+  if (!path) return false;
+  const segments = path.split("/");
+  for (const segment of segments) {
+    if (!segment || segment === "." || segment === "..") return false;
+  }
+  return true;
+}
+function addClosure(states, state, target, seen, stamp) {
+  if (seen[state] === stamp) return;
+  seen[state] = stamp;
+  target.push(state);
+  const edges = states[state];
+  for (let index = 0; index < edges.length; index++) {
+    if (edges[index].symbol === null) addClosure(states, edges[index].to, target, seen, stamp);
+  }
+}
+function matchesPath(glob, path) {
+  if (!validPath(path)) return false;
+  const { states, end } = glob;
+  const seen = new Uint8Array(states.length);
+  let stamp = 1;
+  let active = [];
+  let next = [];
+  addClosure(states, 0, active, seen, stamp);
+  for (const character of path) {
+    stamp = stamp === 255 ? 1 : stamp + 1;
+    if (stamp === 1) seen.fill(0);
+    next.length = 0;
+    for (let i = 0; i < active.length; i++) {
+      const edges = states[active[i]];
+      for (let j2 = 0; j2 < edges.length; j2++) {
+        const edge = edges[j2];
+        if (edge.symbol !== null && accepts(edge.symbol, character)) {
+          addClosure(states, edge.to, next, seen, stamp);
         }
       }
     }
+    if (!next.length) return false;
+    const swap = active;
+    active = next;
+    next = swap;
   }
-  return null;
-}
-function matchesPath(glob, path) {
-  const states = Array.from(path, (character, index) => [{ to: index + 1, symbol: character }]);
-  states.push([]);
-  return sharedPath(glob, { states, end: states.length - 1 }) !== null;
+  return active.includes(end);
 }
 
 // runtime/scripts/commands/probe.ts
@@ -3540,9 +3554,11 @@ async function durableFile(path, bytes, mode) {
   }
 }
 async function durableDirectory(directory, limitations) {
-  await mkdir2(directory, { recursive: true });
-  for (let path = directory; path !== dirname6(path); path = dirname6(path)) {
+  const created = await mkdir2(directory, { recursive: true });
+  if (!created) return;
+  for (let path = directory; ; path = dirname6(path)) {
     await syncDirectory(dirname6(path), limitations);
+    if (path === created || path === dirname6(path)) break;
   }
 }
 async function replaceFile(path, bytes, mode, limitations, beforeReplace, prepareTemporary, prefix = ".bstack") {
@@ -4721,11 +4737,13 @@ async function capture2(spec) {
 async function launch(run13, plan, values) {
   const deadline = Date.now() + readySeconds(plan) * 1e3;
   const { url, output } = plan.launch.ready;
+  let pollMs = 15;
   while (Date.now() < deadline) {
     const ready = output ? new RegExp(output).test(run13.output.stdout + run13.output.stderr) : await fetch(substitute(url, values), { signal: AbortSignal.timeout(1e3) }).then((response) => response.ok, () => false);
     if (run13.exit !== null && run13.exit !== 0 || run13.finished && output && !ready || run13.output.error) return failure("launch-exited", `The launch command exited before it was ready: ${(run13.output.error ?? run13.output.stderr).slice(-500)}`, "Fix the launch command or its prerequisites; report a product blocker instead of editing product code.");
     if (ready) return;
-    await new Promise((done) => setTimeout(done, 100));
+    await new Promise((done) => setTimeout(done, pollMs));
+    pollMs = Math.min(100, pollMs * 2);
   }
   return failure("launch-not-ready", `The launch command was not ready within ${readySeconds(plan)} seconds.`, "Correct the ready condition or the launch command.");
 }

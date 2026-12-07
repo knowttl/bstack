@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { availableParallelism } from 'node:os'
+import { availableParallelism, cpus } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -52,7 +52,7 @@ function runCheck(args: string[]) {
 
 const results = new Array<CheckResult>(checks.length)
 let cursor = 0
-const workers = Math.min(checks.length, Math.max(1, Math.floor(availableParallelism() / 3)))
+const workers = Math.min(checks.length, Math.max(1, Math.min(availableParallelism(), Math.floor(cpus().length / 3))))
 await Promise.all(Array.from({ length: workers }, async () => {
   while (cursor < checks.length) {
     const index = cursor++

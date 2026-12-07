@@ -2813,9 +2813,11 @@ async function durableFile(path, bytes, mode) {
   }
 }
 async function durableDirectory(directory, limitations) {
-  await mkdir2(directory, { recursive: true });
-  for (let path = directory; path !== dirname5(path); path = dirname5(path)) {
+  const created = await mkdir2(directory, { recursive: true });
+  if (!created) return;
+  for (let path = directory; ; path = dirname5(path)) {
     await syncDirectory(dirname5(path), limitations);
+    if (path === created || path === dirname5(path)) break;
   }
 }
 async function replaceFile(path, bytes, mode, limitations, beforeReplace, prepareTemporary, prefix = ".bstack") {
@@ -3340,10 +3342,50 @@ function sharedPath(left, right) {
   }
   return null;
 }
+function validPath(path) {
+  if (!path) return false;
+  const segments = path.split("/");
+  for (const segment of segments) {
+    if (!segment || segment === "." || segment === "..") return false;
+  }
+  return true;
+}
+function addClosure(states, state, target, seen, stamp) {
+  if (seen[state] === stamp) return;
+  seen[state] = stamp;
+  target.push(state);
+  const edges = states[state];
+  for (let index = 0; index < edges.length; index++) {
+    if (edges[index].symbol === null) addClosure(states, edges[index].to, target, seen, stamp);
+  }
+}
 function matchesPath(glob, path) {
-  const states = Array.from(path, (character, index) => [{ to: index + 1, symbol: character }]);
-  states.push([]);
-  return sharedPath(glob, { states, end: states.length - 1 }) !== null;
+  if (!validPath(path)) return false;
+  const { states, end } = glob;
+  const seen = new Uint8Array(states.length);
+  let stamp = 1;
+  let active = [];
+  let next = [];
+  addClosure(states, 0, active, seen, stamp);
+  for (const character of path) {
+    stamp = stamp === 255 ? 1 : stamp + 1;
+    if (stamp === 1) seen.fill(0);
+    next.length = 0;
+    for (let i = 0; i < active.length; i++) {
+      const edges = states[active[i]];
+      for (let j2 = 0; j2 < edges.length; j2++) {
+        const edge = edges[j2];
+        if (edge.symbol !== null && accepts(edge.symbol, character)) {
+          addClosure(states, edge.to, next, seen, stamp);
+        }
+      }
+    }
+    if (!next.length) return false;
+    const swap = active;
+    active = next;
+    next = swap;
+  }
+  return active.includes(end);
 }
 
 // runtime/scripts/commands/measure.ts

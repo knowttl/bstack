@@ -23,10 +23,14 @@ function command(script: string, args: readonly string[], env = process.env) {
   return { ...result, body: JSON.parse(result.stdout) }
 }
 
+const hasPython3 = process.platform !== 'win32' && spawnSync('python3', ['--version'], { stdio: 'ignore' }).status === 0
+
 async function judgeConfig(directory: string, mode = 'pass', capture?: string) {
   const path = join(directory, 'judge.json')
-  await writeFile(path, JSON.stringify({ schemaVersion: 1, model: 'fixture-judge', host: 'process', executable: process.execPath,
-    args: [join(root, 'tests/inputs/fake-judge.ts'), '{model}', mode, ...(capture ? [capture] : [])], versionArgs: ['--version'],
+  const executable = hasPython3 ? 'python3' : process.execPath
+  const script = join(root, hasPython3 ? 'tests/inputs/fake-judge.py' : 'tests/inputs/fake-judge.ts')
+  await writeFile(path, JSON.stringify({ schemaVersion: 1, model: 'fixture-judge', host: 'process', executable,
+    args: [script, '{model}', mode, ...(capture ? [capture] : [])], versionArgs: ['--version'],
     timeoutMs: 5000, outputLimitBytes: 65536 }))
   return path
 }

@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
-import { cpSync, readFileSync, readlinkSync } from 'node:fs'
+import { chmodSync, cpSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { copyFile, cp, lstat, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { devNull } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { selectCommand } from '../../runtime/scripts/lib/run.ts'
-import { cloneSeed } from './fixture-seed.ts'
+import { cloneSeed, sharedSeedSync } from './fixture-seed.ts'
 import { runWorkerScript } from './discovery-fixture.ts'
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -17,6 +17,39 @@ const rootInstallerBytes = readFileSync(rootInstallerEntry, 'utf8')
 const rootModulesPath = join(root, 'node_modules')
 
 const npmCommand = await selectCommand('npm', [])
+const fakeNpmBinDir = process.platform === 'win32' ? null : sharedSeedSync('install-fake-npm', directory => {
+  const realNpm = spawnSync('which', ['npm'], { encoding: 'utf8' }).stdout.trim()
+  const version = spawnSync(npmCommand.executable, [...npmCommand.args, '--version'], { encoding: 'utf8' }).stdout.trim()
+  const bin = join(directory, 'bin')
+  mkdirSync(bin, { recursive: true })
+  const shimPath = join(bin, 'npm')
+  const script = `#!/bin/sh
+if [ "$1" = "--version" ]; then
+  printf '%s\\n' ${JSON.stringify(version)}
+  exit 0
+fi
+if [ "$1" = "ci" ] && [ -f package.json ] && [ -f package-lock.json ]; then
+  tarball=$(sed -n 's/^[[:space:]]*"resolved":[[:space:]]*"file:\\([^"]*\\)".*/\\1/p' package-lock.json | head -n 1)
+  if [ -n "$tarball" ] && [ -f "$tarball" ]; then
+    rm -rf node_modules
+    mkdir -p node_modules/lavish-axi
+    tar -xzf "$tarball" --strip-components=1 -C node_modules/lavish-axi || exit $?
+    if [ -f node_modules/lavish-axi/install.mjs ]; then
+      if [ "\${BSTACK_FIXTURE_RUNTIME_FAIL:-}" = "0" ]; then
+        exit 0
+      fi
+      rm -rf node_modules
+      echo 'npm error Missing script: "missing-nested-command"' >&2
+      exit 1
+    fi
+    exit 0
+  fi
+fi
+exec ${JSON.stringify(realNpm)} "$@"
+`
+  writeFileSync(shimPath, script, 'utf8')
+  chmodSync(shimPath, 0o755)
+})
 async function publishTarball(from: string, to: string) {
   if (from === to) return
   const temp = `${to}.${randomUUID()}.tmp`
@@ -41,7 +74,7 @@ export function command(executable: string, args: readonly string[], cwd: string
   return result
 }
 
-export async function fixture(t: import('node:test').TestContext, failRuntime = false) {
+export async function fixture(t: import('node:test').TestContext, failRuntime = false, realNpm = false) {
   const directory = await cloneSeed(t, installerInputs.map(path => join(root, path)), ['installer', failRuntime], async seed => {
     await prepareFixture(seed, failRuntime)
     for (const name of ['home', 'project']) await rm(join(seed, name), { recursive: true, force: true })
@@ -51,15 +84,18 @@ export async function fixture(t: import('node:test').TestContext, failRuntime = 
     if (!failRuntime) cpSync(join(seed, 'upgrade'), join(directory, 'upgrade'), { recursive: true, verbatimSymlinks: true })
   })
   for (const name of ['home', 'project']) await mkdir(join(directory, name))
-  return fixtureContext(directory)
+  return fixtureContext(directory, realNpm)
 }
 
-export function fixtureContext(directory: string) {
+export function fixtureContext(directory: string, realNpm = false) {
   const checkout = join(directory, 'source')
   const home = join(directory, 'home')
   const project = join(directory, 'project')
   const { NODE_TEST_CONTEXT, ...inherited } = process.env
-  const env: NodeJS.ProcessEnv = { ...inherited, HOME: home, USERPROFILE: home, XDG_CACHE_HOME: join(home, 'cache'), LOCALAPPDATA: join(home, 'cache'),
+  const pathEnv = !realNpm && fakeNpmBinDir
+    ? `${join(fakeNpmBinDir, 'bin')}${delimiter}${inherited.PATH ?? ''}`
+    : inherited.PATH
+  const env: NodeJS.ProcessEnv = { ...inherited, PATH: pathEnv, HOME: home, USERPROFILE: home, XDG_CACHE_HOME: join(home, 'cache'), LOCALAPPDATA: join(home, 'cache'),
     npm_config_cache: process.env.BSTACK_SEED_DIR ? join(process.env.BSTACK_SEED_DIR, `npm-cache-${process.pid}`) : join(home, 'npm-cache'),
     npm_config_userconfig: join(home, 'npmrc'), npm_config_offline: 'true',
     npm_config_update_notifier: 'false', npm_config_progress: 'false', npm_config_loglevel: 'error',

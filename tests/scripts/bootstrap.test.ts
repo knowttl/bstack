@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { availableParallelism, tmpdir } from 'node:os'
+import { availableParallelism, cpus, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn, spawnSync } from 'node:child_process'
@@ -111,7 +111,7 @@ async function peakOverlap(directory: string) {
 }
 
 test('suites run on at most a third of the available cores by default', async t => {
-  const expected = Math.max(1, Math.floor(availableParallelism() / 3))
+  const expected = Math.max(1, Math.min(availableParallelism(), Math.floor(cpus().length / 3)))
   const directory = await overlapSandbox(t, expected + 2)
   const result = runWithConcurrency(directory, expected)
   assert.equal(result.status, 0, result.stderr + result.stdout)

@@ -4,9 +4,18 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { execFile as execFileCallback, spawnSync } from 'node:child_process'
+import { promisify } from 'node:util'
 
+const execFile = promisify(execFileCallback)
 const sources = resolve(dirname(fileURLToPath(import.meta.url)), '../fixtures')
+
+async function buildAsync(t: import('node:test').TestContext, name: string, env = process.env) {
+  const result = await execFile(process.execPath, [join(sources, 'build.ts'), name], { encoding: 'utf8', env })
+  const fixtures = result.stdout.trim().split('\n').map(line => JSON.parse(line))
+  for (const fixture of fixtures) t.after(() => rm(fixture.path, { recursive: true, force: true }))
+  return fixtures
+}
 
 function build(t: import('node:test').TestContext, name: string, env = process.env) {
   const result = spawnSync(process.execPath, [join(sources, 'build.ts'), name], { encoding: 'utf8', env })
@@ -73,9 +82,8 @@ test('all fixtures run sanity checks and leave source bytes unchanged', async t 
 })
 
 for (const name of ['dirty-work', 'refactor', 'contract-removal', 'shallow-history', 'installer-collision', 'maintained-ts-shop', 'selected-ts-shop']) {
-  test(`${name} reproduces its declared state with deterministic history`, t => {
-    const [first] = build(t, name)
-    const [second] = build(t, name)
+  test(`${name} reproduces its declared state with deterministic history`, async t => {
+    const [[first], [second]] = await Promise.all([buildAsync(t, name), buildAsync(t, name)])
     assert.equal(git(first.path, 'rev-parse', 'HEAD'), git(second.path, 'rev-parse', 'HEAD'))
     assert.equal(git(first.path, 'status', '--porcelain'), git(second.path, 'status', '--porcelain'))
   })

@@ -20,14 +20,21 @@ const implementationRouting = /\b(?:follow|use|run|load|invoke|start|select)\s+(
 const descriptionNonCapabilityOpeners = /^(?:use|when|this|a|an|the)\b/i
 const descriptionMaxLength = 1024
 
-function scriptProblems(file, text, dependencies, add) {
+const scriptAstCache = new Map()
+
+function analyzeScript(isCjs, text) {
+  const key = `${isCjs ? 'c' : 'm'}:${createHash('sha256').update(text).digest('hex')}`
+  const cached = scriptAstCache.get(key)
+  if (cached) return cached
   let program
   try {
-    program = parse(text, { ecmaVersion: 'latest', sourceType: file.endsWith('.cjs') ? 'script' : 'module', allowReturnOutsideFunction: file.endsWith('.cjs'), locations: true })
+    program = parse(text, { ecmaVersion: 'latest', sourceType: isCjs ? 'script' : 'module', allowReturnOutsideFunction: isCjs, locations: true })
   } catch (error) {
-    add('script-syntax', file, error.message, 'Use valid JavaScript supported by the package checker.')
-    return
+    const entry = { syntaxError: error.message, imports: [] }
+    scriptAstCache.set(key, entry)
+    return entry
   }
+  const imports = []
   function visit(node) {
     if (!node || typeof node !== 'object') return
     const type = node.type
@@ -36,9 +43,9 @@ function scriptProblems(file, text, dependencies, add) {
     else if (type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'require') source = node.arguments[0] ?? { type: 'Missing' }
     if (source) {
       const specifier = source.type === 'Literal' && typeof source.value === 'string' ? source.value : null
-      const packageName = specifier?.startsWith('@') ? specifier.split('/').slice(0, 2).join('/') : specifier?.split('/')[0]
-      if (specifier !== null && !/^(?:\.\.?\/)/.test(specifier) && !isBuiltin(specifier) && !dependencies.has(packageName)) {
-        add('script-import', file, `Unapproved import at line ${node.loc.start.line}: ${specifier}`, 'Use a Node built-in, a local literal path or a declared runtime dependency.')
+      if (specifier !== null && !/^(?:\.\.?\/)/.test(specifier) && !isBuiltin(specifier)) {
+        const packageName = specifier.startsWith('@') ? specifier.split('/').slice(0, 2).join('/') : specifier.split('/')[0]
+        imports.push({ line: node.loc.start.line, specifier, packageName })
       }
     }
     for (const key in node) {
@@ -51,6 +58,22 @@ function scriptProblems(file, text, dependencies, add) {
     }
   }
   visit(program)
+  const entry = { syntaxError: null, imports }
+  scriptAstCache.set(key, entry)
+  return entry
+}
+
+function scriptProblems(file, text, dependencies, add) {
+  const analyzed = analyzeScript(file.endsWith('.cjs'), text)
+  if (analyzed.syntaxError !== null) {
+    add('script-syntax', file, analyzed.syntaxError, 'Use valid JavaScript supported by the package checker.')
+    return
+  }
+  for (const item of analyzed.imports) {
+    if (!dependencies.has(item.packageName)) {
+      add('script-import', file, `Unapproved import at line ${item.line}: ${item.specifier}`, 'Use a Node built-in, a local literal path or a declared runtime dependency.')
+    }
+  }
 }
 
 function lines(text) {

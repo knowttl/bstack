@@ -7619,36 +7619,50 @@ function pathGlob(pattern) {
 function accepts(symbol, character) {
   return symbol === "any" || (symbol === "segment" ? character !== "/" : symbol === character);
 }
-var ordinaryCharacter = "a";
-var separator = "/";
-function sharedPath(left, right) {
-  const queue = [{ a: 0, b: 0, segment: "", path: "" }];
-  const visited = /* @__PURE__ */ new Set();
-  for (let index = 0; index < queue.length; index++) {
-    const item = queue[index];
-    const key = JSON.stringify([item.a, item.b, item.segment]);
-    if (visited.has(key)) continue;
-    visited.add(key);
-    if (item.a === left.end && item.b === right.end && item.segment === "valid") return item.path;
-    for (const edge of left.states[item.a]) if (edge.symbol === null) queue.push({ ...item, a: edge.to });
-    for (const edge of right.states[item.b]) if (edge.symbol === null) queue.push({ ...item, b: edge.to });
-    for (const a of left.states[item.a].filter((edge) => edge.symbol !== null)) {
-      for (const b of right.states[item.b].filter((edge) => edge.symbol !== null)) {
-        for (const character of new Set([a.symbol, b.symbol, ordinaryCharacter, separator].filter((value) => value !== "any" && value !== "segment"))) {
-          if (!accepts(a.symbol, character) || !accepts(b.symbol, character)) continue;
-          if (character === "/" && item.segment !== "valid") continue;
-          const segment = character === "/" ? "" : item.segment === "" && character === "." ? "." : item.segment === "." && character === "." ? ".." : "valid";
-          queue.push({ a: a.to, b: b.to, segment, path: item.path + character });
+function validPath(path) {
+  if (!path) return false;
+  const segments = path.split("/");
+  for (const segment of segments) {
+    if (!segment || segment === "." || segment === "..") return false;
+  }
+  return true;
+}
+function addClosure(states, state, target, seen, stamp) {
+  if (seen[state] === stamp) return;
+  seen[state] = stamp;
+  target.push(state);
+  const edges = states[state];
+  for (let index = 0; index < edges.length; index++) {
+    if (edges[index].symbol === null) addClosure(states, edges[index].to, target, seen, stamp);
+  }
+}
+function matchesPath(glob, path) {
+  if (!validPath(path)) return false;
+  const { states, end } = glob;
+  const seen = new Uint8Array(states.length);
+  let stamp = 1;
+  let active = [];
+  let next = [];
+  addClosure(states, 0, active, seen, stamp);
+  for (const character of path) {
+    stamp = stamp === 255 ? 1 : stamp + 1;
+    if (stamp === 1) seen.fill(0);
+    next.length = 0;
+    for (let i = 0; i < active.length; i++) {
+      const edges = states[active[i]];
+      for (let j2 = 0; j2 < edges.length; j2++) {
+        const edge = edges[j2];
+        if (edge.symbol !== null && accepts(edge.symbol, character)) {
+          addClosure(states, edge.to, next, seen, stamp);
         }
       }
     }
+    if (!next.length) return false;
+    const swap = active;
+    active = next;
+    next = swap;
   }
-  return null;
-}
-function matchesPath(glob, path) {
-  const states = Array.from(path, (character, index) => [{ to: index + 1, symbol: character }]);
-  states.push([]);
-  return sharedPath(glob, { states, end: states.length - 1 }) !== null;
+  return active.includes(end);
 }
 
 // runtime/scripts/lib/schema.ts
@@ -10102,4 +10116,4 @@ export {
 };
 
 // Build identity binds validator sources, schemas and generation inputs.
-export const buildVersion = {"version":"0.0.0","bundler":"0.28.2","inputs":"1851d06564741e9a6c751ae7ff3dc6e713243c57c9215d52a702552fff554dc0"}
+export const buildVersion = {"version":"0.0.0","bundler":"0.28.2","inputs":"10b15a06f47c519b0fe2200427a7141b95e2a9af0555dfc1a93fa21081c7be4a"}

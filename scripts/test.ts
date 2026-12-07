@@ -1,9 +1,9 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { access, constants, mkdir, mkdtemp, readdir, readFile, rm, stat, statfs, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
 import { createWriteStream, existsSync } from 'node:fs'
-import { availableParallelism, tmpdir } from 'node:os'
+import { availableParallelism, cpus, tmpdir } from 'node:os'
 import { performance } from 'node:perf_hooks'
 import { finished } from 'node:stream/promises'
 import type { CaptureBinding } from './lib/test-evidence.ts'
@@ -215,7 +215,8 @@ try {
     if (cached.length) console.log(`Cached ${cached.length} passing suite(s) with unchanged inputs: ${cached.map(suiteName).join(', ')}`)
     if (!files.length) process.exit(0)
   }
-  const concurrency = process.env.BSTACK_TEST_CONCURRENCY ?? String(Math.max(1, Math.floor(availableParallelism() / 3)))
+  const defaultConcurrency = Math.max(1, Math.min(availableParallelism(), Math.floor(cpus().length / 3)))
+  const concurrency = process.env.BSTACK_TEST_CONCURRENCY ?? String(defaultConcurrency)
   if (!/^[1-9]\d*$/.test(concurrency)) throw new Error('BSTACK_TEST_CONCURRENCY must be a positive integer')
   console.log(`Selected ${files.length} suite(s): ${files.map(path => relative(root, path)).join(', ')}`)
   let binding!: CaptureBinding
@@ -248,14 +249,33 @@ try {
   })))
   const scheduled = [...files].sort((a, b) => (weights.get(b) ?? 0) - (weights.get(a) ?? 0) || a.localeCompare(b))
   const workerCount = Math.min(scheduled.length, Number(concurrency))
-  const seedDir = await mkdtemp(join(tmpdir(), 'bstack-seeds-'))
+  let baseTmp = tmpdir()
+  if (process.platform === 'linux' && !process.env.TMPDIR) {
+    try {
+      await access('/dev/shm', constants.W_OK | constants.R_OK)
+      const shm = await statfs('/dev/shm')
+      if (shm.bavail * shm.bsize >= 2 * 1024 ** 3) baseTmp = '/dev/shm'
+    } catch {}
+  }
+  const runTmpDir = await mkdtemp(join(baseTmp, 'bstack-test-'))
+  const seedDir = join(runTmpDir, 'seeds')
+  const xdgCache = join(runTmpDir, 'xdg-cache')
+  await mkdir(seedDir, { recursive: true })
+  await mkdir(xdgCache, { recursive: true })
+  const workerEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    BSTACK_SEED_DIR: seedDir,
+    TMPDIR: runTmpDir,
+    ...(process.env.XDG_CACHE_HOME ? {} : { XDG_CACHE_HOME: xdgCache }),
+    ...(process.env.LOCALAPPDATA ? {} : { LOCALAPPDATA: xdgCache })
+  }
   const startedAt = performance.now()
   let mergedEventsText = ''
   try {
     if (workerCount === 1) {
       const runnerArgs = ['--test', '--test-isolation=none', '--test-reporter=tap', ...(capture ? ['--test-reporter-destination=stdout',
         `--test-reporter=${join(root, 'scripts', 'test-reporter.ts')}`, `--test-reporter-destination=${capture}.events`] : []), ...scheduled.map(path => relative(root, path))]
-      const child = spawn(process.execPath, runnerArgs, { cwd: root, stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit', env: { ...process.env, BSTACK_SEED_DIR: seedDir } })
+      const child = spawn(process.execPath, runnerArgs, { cwd: root, stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit', env: workerEnv })
       const transcript = capture ? createWriteStream(`${capture}.tap`) : null
       if (transcript) {
         child.stdout!.pipe(process.stdout, { end: false })
@@ -298,7 +318,7 @@ try {
         if (eventPath) workerEventPaths.push(eventPath)
         const runnerArgs = ['--test', '--test-isolation=none', '--test-reporter=tap', ...(eventPath ? ['--test-reporter-destination=stdout',
           `--test-reporter=${join(root, 'scripts', 'test-reporter.ts')}`, `--test-reporter-destination=${eventPath}`] : []), ...bucket.map(path => relative(root, path))]
-        const child = spawn(process.execPath, runnerArgs, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, BSTACK_SEED_DIR: seedDir } })
+        const child = spawn(process.execPath, runnerArgs, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: workerEnv })
         const outChunks: Buffer[] = []
         child.stdout!.on('data', chunk => outChunks.push(chunk))
         child.stderr!.on('data', chunk => {
@@ -332,7 +352,7 @@ try {
       }
     }
   } finally {
-    await rm(seedDir, { recursive: true, force: true })
+    await rm(runTmpDir, { recursive: true, force: true })
   }
   if (capture) {
     const output = redactEvidence(await readFile(`${capture}.tap`, 'utf8'))

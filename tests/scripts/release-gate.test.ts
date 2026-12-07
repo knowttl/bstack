@@ -101,10 +101,10 @@ async function fixture(t: import('node:test').TestContext, repository?: string) 
       }
     }
     for (const mutate of mutateRecords) mutate(records)
-    for (const [id, record] of records) {
+    await Promise.all([...records].map(async ([id, record]) => {
       await mkdir(join(directory, id), { recursive: true })
       await writeFile(join(directory, id, 'run.json'), JSON.stringify(record))
-    }
+    }))
     await writeFile(join(directory, 'ledger.jsonl'), rows.map((row) => JSON.stringify(row)).join('\n') + '\n')
     await writeFile(join(directory, 'checks.json'), JSON.stringify(report))
     const args = ['--release', version, '--candidate', report.candidate, '--checks', join(directory, 'checks.json'), '--results', directory]

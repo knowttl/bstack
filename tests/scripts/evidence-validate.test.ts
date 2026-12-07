@@ -78,24 +78,35 @@ async function fixture(t: import('node:test').TestContext, { initial = false, co
     await mkdir(repo, { recursive: true })
     git(repo, 'init', '-q', '--template=')
     const { base, contract } = await prepareRepo(repo, options)
-    await writeFile(join(seed, 'meta.json'), JSON.stringify({ base, contract }))
+    const seedEnv = { ...process.env, XDG_CACHE_HOME: join(seed, 'cache'), LOCALAPPDATA: join(seed, 'cache') }
+    const collected = run('evidence collect', repo, seedEnv, ['--base', base, '--contract', '.bstack/project.json'])
+    assert.equal(collected.exit, 0, JSON.stringify(collected))
+    const assessment = JSON.parse(await readFile(collected.data.path, 'utf8'))
+    await rm(join(seed, 'cache'), { recursive: true, force: true })
+    await writeFile(join(seed, 'meta.json'), JSON.stringify({ base, contract, assessment }))
   }, async (seed, directory) => {
     cpSync(join(seed, 'target'), join(directory, 'target'), { recursive: true })
     cpSync(join(seed, 'meta.json'), join(directory, 'meta.json'))
   })
   const repo = join(directory, 'target')
-  const meta = JSON.parse(await readFile(join(directory, 'meta.json'), 'utf8')) as { base: string; contract: Fixture['contract'] }
+  const meta = JSON.parse(await readFile(join(directory, 'meta.json'), 'utf8')) as { base: string; contract: Fixture['contract']; assessment: ReturnType<typeof JSON.parse> }
+  const assessmentPath = join(directory, 'assessment.json')
+  meta.assessment.repo = repo
+  await writeFile(assessmentPath, JSON.stringify(meta.assessment))
+  const env = { ...process.env, XDG_CACHE_HOME: join(directory, 'cache'), LOCALAPPDATA: join(directory, 'cache') }
   const f = {
     directory,
     repo,
     base: meta.base,
     contract: meta.contract,
+    assessmentPath,
+    assessment: meta.assessment,
     save: () => writeFile(join(repo, '.bstack/project.json'), JSON.stringify(f.contract))
   } as Fixture
   f.priorOptions = () => f.previousContract ? ['--previous-contract', f.previousContract] : []
-  f.validate = () => run('evidence validate', f.repo, process.env, ['--base', f.base, '--assessment', f.assessmentPath, '--contract', f.contractPath ?? '.bstack/project.json', ...f.priorOptions()])
+  f.validate = () => run('evidence validate', f.repo, env, ['--base', f.base, '--assessment', f.assessmentPath, '--contract', f.contractPath ?? '.bstack/project.json', ...f.priorOptions()])
   f.collect = async () => {
-    const result = run('evidence collect', f.repo, process.env, ['--base', f.base, '--contract', f.contractPath ?? '.bstack/project.json', ...f.priorOptions()])
+    const result = run('evidence collect', f.repo, env, ['--base', f.base, '--contract', f.contractPath ?? '.bstack/project.json', ...f.priorOptions()])
     assert.equal(result.exit, 0, JSON.stringify(result))
     t.after(() => rm(join(result.data.path, '..'), { recursive: true, force: true }))
     f.assessmentPath = result.data.path
@@ -132,14 +143,13 @@ async function fixture(t: import('node:test').TestContext, { initial = false, co
       checks: checks.map(check => ({ ...check, inputScopes: [...new Set([...check.inputScopes, '.bstack/project.json', f.contractPath ?? '.bstack/project.json', 'README.md', 'ACCEPTANCE.md'])],
         required: true, acceptanceCases: ['price'], role: 'outcome' })) }
     await writeFile(planPath, JSON.stringify(plan))
-    const result = run('run-checks', f.repo, process.env, ['--plan', planPath])
+    const result = run('run-checks', f.repo, env, ['--plan', planPath])
     assert.equal(result.exit, 0, JSON.stringify(result))
     t.after(() => rm(join(result.data.path, '..'), { recursive: true, force: true }))
     f.assessment.execution.push({ runId: result.data.runId, plan: planPath })
     await f.write()
     return result
   }
-  await f.collect()
   return f
 }
 

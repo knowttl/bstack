@@ -1,6 +1,6 @@
 import { appendFile, cp, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { availableParallelism, devNull, tmpdir } from 'node:os'
+import { availableParallelism, cpus, devNull, tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execFile as execFileCallback } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -81,7 +81,7 @@ try {
     const names = args[0] === '--all' ? Object.keys(fixtures) : args
     const results = new Array<string>(names.length)
     let cursor = 0
-    const workers = Math.min(names.length, Math.max(1, Math.floor(availableParallelism() / 3)))
+    const workers = Math.min(names.length, Math.max(1, Math.min(availableParallelism(), Math.floor(cpus().length / 3))))
     await Promise.all(Array.from({ length: workers }, async () => {
       while (cursor < names.length) {
         const index = cursor++

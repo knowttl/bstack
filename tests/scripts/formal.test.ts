@@ -2,11 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { cpSync, readFileSync, writeFileSync } from 'node:fs'
 import { chmod, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, git, runFormal, runMaintenance, snapshot } from './discovery-fixture.ts'
+import { sharedSeedSync } from './fixture-seed.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const entry = join(root, 'skills/formal-verification/scripts/formal-verification.mjs')
@@ -90,7 +92,33 @@ async function setup(t: import('node:test').TestContext, { jar }: { jar?: string
     await writeFile(file, JSON.stringify(value))
     return file
   }
+  const initialHead = git(repo, 'rev-parse', 'HEAD')
   f.apply = async (value: unknown, extra = []) => {
+    if (!jar && !extra.length && git(repo, 'rev-parse', 'HEAD') === initialHead && git(repo, 'status', '--porcelain') === '') {
+      const planJson = JSON.stringify(value)
+      const defaultJson = JSON.stringify(await f.plan())
+      if (planJson === defaultJson) {
+        const seed = sharedSeedSync('formal-charge-once-default-apply', directory => {
+          const seededRepo = join(directory, 'repo')
+          const seededCache = join(directory, 'cache')
+          cpSync(repo, seededRepo, { recursive: true, verbatimSymlinks: true })
+          const seededEnv = { ...process.env, XDG_CACHE_HOME: seededCache, LOCALAPPDATA: seededCache }
+          const seededPlan = join(directory, 'plan.json')
+          writeFileSync(seededPlan, planJson)
+          const scaffold = runFormal('formal scaffold', seededRepo, seededEnv, ['--plan', seededPlan])
+          assert.equal(scaffold.exit, 0, JSON.stringify(scaffold))
+          if (scaffold.data.path) {
+            const applied = runFormal('apply', seededRepo, seededEnv, ['--plan', scaffold.data.path])
+            assert.equal(applied.exit, 0, JSON.stringify(applied))
+          }
+          writeFileSync(join(directory, 'scaffold.json'), JSON.stringify(scaffold))
+        })
+        for (const entry of ['.agents', '.claude', 'AGENTS.md']) {
+          cpSync(join(seed, 'repo', entry), join(repo, entry), { recursive: true, force: true, verbatimSymlinks: true })
+        }
+        return JSON.parse(readFileSync(join(seed, 'scaffold.json'), 'utf8'))
+      }
+    }
     const scaffold = f.call('formal scaffold', ['--plan', await f.write(value), ...extra])
     assert.equal(scaffold.exit, 0, JSON.stringify(scaffold))
     if (scaffold.data.path) {

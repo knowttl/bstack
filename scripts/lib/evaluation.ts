@@ -1,6 +1,6 @@
 import type { Adapter, EvaluationRecord, MachineCheck, Scenario } from './evaluation-types.ts'
 import { readFile, readdir, stat } from 'node:fs/promises'
-import { availableParallelism } from 'node:os'
+import { availableParallelism, cpus } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
@@ -181,7 +181,7 @@ export async function checkRegistry(path: string) {
     }
   }
   const entries = [...automated.entries()]
-  const limit = Math.max(1, Math.floor(availableParallelism() / 3))
+  const limit = Math.max(1, Math.min(availableParallelism(), Math.floor(cpus().length / 3)))
   let nextIndex = 0
   const executedByPath = new Map<string, string[]>()
   const runnerScript = `
@@ -191,7 +191,7 @@ export async function checkRegistry(path: string) {
     ;(async () => {
       const passed = new Set()
       const failed = new Set()
-      for await (const event of run({ files: [file], testNamePatterns: names.map(name => new RegExp('^' + RegExp.escape(name) + '$')) })) {
+      for await (const event of run({ files: [file], isolation: 'none', testNamePatterns: names.map(name => new RegExp('^' + RegExp.escape(name) + '$')) })) {
         if (event.type === 'test:pass' && !event.data.skip && !event.data.todo) passed.add(event.data.name)
         if (event.type === 'test:fail') failed.add(event.data.name)
       }

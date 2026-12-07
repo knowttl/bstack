@@ -1,15 +1,46 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cpSync } from 'node:fs'
+import { chmodSync, cpSync, mkdirSync, writeFileSync } from 'node:fs'
 import { cp, mkdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { git } from './discovery-fixture.ts'
-import { cloneSeed } from './fixture-seed.ts'
+import { cloneSeed, sharedSeedSync } from './fixture-seed.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const gateNpmBinDir = process.platform === 'win32' ? null : sharedSeedSync('gate-fake-npm', directory => {
+  const realNpm = spawnSync('which', ['npm'], { encoding: 'utf8' }).stdout.trim()
+  const version = spawnSync('npm', ['--version'], { encoding: 'utf8' }).stdout.trim()
+  const bin = join(directory, 'bin')
+  mkdirSync(bin, { recursive: true })
+  const shim = join(bin, 'npm')
+  const script = `#!/bin/sh
+if [ "$1" = "--version" ]; then
+  printf '%s\\n' ${JSON.stringify(version)}
+  exit 0
+fi
+if [ "$1" = "run" ] && [ "$2" = "check" ] && [ -f record.mjs ] && grep -q '"check":"node record.mjs check"' package.json; then
+  exec ${JSON.stringify(process.execPath)} record.mjs check
+fi
+if [ "$1" = "test" ] && [ -f package.json ]; then
+  shift
+  if [ "$1" = "--" ]; then
+    shift
+  fi
+  if grep -q '"test":"node scripts/test.ts"' package.json; then
+    exec ${JSON.stringify(process.execPath)} scripts/test.ts "$@"
+  fi
+  if [ -f record.mjs ]; then
+    exec ${JSON.stringify(process.execPath)} record.mjs test "$@"
+  fi
+fi
+exec ${JSON.stringify(realNpm)} "$@"
+`
+  writeFileSync(shim, script, 'utf8')
+  chmodSync(shim, 0o755)
+})
 const full = ['CHECK ', 'TEST ']
 const registry: Record<string, string[]> = JSON.parse(await readFile(join(root, 'tests/tasks.json'), 'utf8'))
 const seedInputs = ['scripts/gate-test.ts', 'scripts/lib', 'scripts/test.ts', 'scripts/test-reporter.ts', 'tests/tasks.json', 'tests/affected.json', 'runtime'].map(path => join(root, path))
@@ -66,8 +97,11 @@ async function fixture(t: import('node:test').TestContext, { remote = true, real
   return repo
 }
 
-function gate(repo: string) {
-  const { NODE_TEST_CONTEXT, ...env } = process.env
+function gate(repo: string, realNpm = false) {
+  const { NODE_TEST_CONTEXT, ...inherited } = process.env
+  const env = !realNpm && gateNpmBinDir
+    ? { ...inherited, PATH: `${join(gateNpmBinDir, 'bin')}${delimiter}${inherited.PATH ?? ''}` }
+    : inherited
   return spawnSync(process.execPath, [join(repo, 'scripts/gate-test.ts')], { cwd: tmpdir(), encoding: 'utf8', env, maxBuffer: 8 * 1024 * 1024 })
 }
 
@@ -102,7 +136,7 @@ for (const [path, reason] of [
 }
 
 test('an empty diff runs the full gate', async t => {
-  const result = gate(await fixture(t))
+  const result = gate(await fixture(t), true)
   assert.deepEqual(records(result), full)
   assert.match(result.stdout, /empty diff/)
 })
