@@ -1874,8 +1874,13 @@ No matched session is a pass with a limitation, and `--workspace` is a usage err
 It needs only Git and Node, and it writes nothing.
 
 `scan` mines the repo's own history and tracked files: revert commits as `commit:<sha>`, `TODO` comment markers as `todo`, `FIXME`, `HACK`, `XXX` and `WORKAROUND` markers as `workaround`, skipped tests in test files, code files over 500 lines as `god-file`, and code files that no test file names as `test-map-gap`.
+A Go file counts as named when any `*_test.go` file shares its directory, and helper scripts under `.agents/skills/` are not checked.
+`god-file` skips test files and vendored or minified files and cites the largest files first.
+`skipped-test` ignores skips guarded by an environment variable or executable lookup on the same or previous line, and skip calls inside string or raw-string literals.
+Markdown files are not mined for `TODO` or other comment markers.
 Files whose first three lines say they are generated are skipped, and `test-map-gap` is not reported in a repo without test files.
 `--extra-signals` reads a file that follows [garden-signals.json](../runtime/schemas/garden-signals.json), such as a cross-task feed, and drops any finding whose class and ref were already found locally.
+`--extra-signals` also accepts `review-limit-hold`, `retired-local-check-failure`, `pr-head-mismatch-race` and `merge-conflict` findings.
 An unreadable file, an unknown class or a ref that is neither `path:line` nor `commit:<sha>` is a usage error with code `invalid-extra-signals`.
 
 Each class seen twice or more becomes a cluster in `data.clusters`, ranked by count, with `class`, `count`, `route` (`/verification correct`, `/architecture` or `/maintenance sweep`), up to 10 `evidence` entries and a `prUnit` capped below 300 changed lines that requires a failing-first proof and owner approval.
