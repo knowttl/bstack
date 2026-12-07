@@ -433,3 +433,80 @@ test('refreshing full-suite evidence preserves task acceptance and blocked limit
   assert.deepEqual(updated.cases, record.cases)
   assert.ok(updated.limitations.includes(record.limitations[0]))
 })
+
+test('full-suite timing budget records passing runs and fails regressions over the budget', async t => {
+  const directory = await sandbox(t)
+  await mkdir(join(directory, 'tests', 'scripts'), { recursive: true })
+  await writeFile(join(directory, 'tests', 'scripts', 'timed.test.ts'),
+    "import test from 'node:test'\ntest('waits briefly', () => new Promise(resolve => setTimeout(resolve, 60)))\n")
+  const { NODE_TEST_CONTEXT, BSTACK_TEST_BUDGET_MS, ...baseEnv } = process.env
+  const underBudget = spawnSync(process.execPath, [join(directory, 'scripts', 'test.ts')], {
+    encoding: 'utf8', env: { ...baseEnv, BSTACK_TEST_BUDGET_MS: '60000' }
+  })
+  assert.equal(underBudget.status, 0, underBudget.stderr + underBudget.stdout)
+  const timingPath = join(directory, '.cache', 'full-suite-timing.json')
+  const passedRecord = JSON.parse(await readFile(timingPath, 'utf8'))
+  assert.equal(passedRecord.schemaVersion, 1)
+  assert.equal(passedRecord.passed, true)
+  assert.equal(passedRecord.budgetExceeded, false)
+  assert.equal(passedRecord.enforced, true)
+  assert.equal(passedRecord.budgetMs, 60000)
+  const checkPass = spawnSync(process.execPath, [join(root, 'scripts', 'check-test-budget.ts'), '--file', timingPath], { encoding: 'utf8' })
+  assert.equal(checkPass.status, 0, checkPass.stderr + checkPass.stdout)
+  assert.match(checkPass.stdout, /test-budget: passed/)
+
+  const overBudget = spawnSync(process.execPath, [join(directory, 'scripts', 'test.ts')], {
+    encoding: 'utf8', env: { ...baseEnv, BSTACK_TEST_BUDGET_MS: '1' }
+  })
+  assert.equal(overBudget.status, 1, overBudget.stderr + overBudget.stdout)
+  assert.match(overBudget.stderr, /exceeded the 0\.0s budget/)
+  const failedRecord = JSON.parse(await readFile(timingPath, 'utf8'))
+  assert.equal(failedRecord.passed, true)
+  assert.equal(failedRecord.budgetExceeded, true)
+  const checkFail = spawnSync(process.execPath, [join(root, 'scripts', 'check-test-budget.ts'), '--file', timingPath], { encoding: 'utf8' })
+  assert.equal(checkFail.status, 1, checkFail.stderr + checkFail.stdout)
+  assert.match(checkFail.stderr, /test-budget: failed/)
+
+  const badBudget = spawnSync(process.execPath, [join(directory, 'scripts', 'test.ts')], {
+    encoding: 'utf8', env: { ...baseEnv, BSTACK_TEST_BUDGET_MS: 'zero' }
+  })
+  assert.equal(badBudget.status, 1)
+  assert.match(badBudget.stderr, /BSTACK_TEST_BUDGET_MS must be a positive integer/)
+})
+
+test('task runs ignore the full-suite timing budget and check-test-budget validates recorded states', async t => {
+  const directory = await sandbox(t)
+  await mkdir(join(directory, 'tests', 'scripts'), { recursive: true })
+  await writeFile(join(directory, 'tests', 'tasks.json'), JSON.stringify({ T1: ['tests/scripts/one.test.ts'] }))
+  await writeFile(join(directory, 'tests', 'scripts', 'one.test.ts'),
+    "import test from 'node:test'\ntest('task work', () => new Promise(resolve => setTimeout(resolve, 40)))\n")
+  const { NODE_TEST_CONTEXT, BSTACK_TEST_BUDGET_MS, ...baseEnv } = process.env
+  const taskRun = spawnSync(process.execPath, [join(directory, 'scripts', 'test.ts'), '--task', 'T1'], {
+    encoding: 'utf8', env: { ...baseEnv, BSTACK_TEST_BUDGET_MS: '1' }
+  })
+  assert.equal(taskRun.status, 0, taskRun.stderr + taskRun.stdout)
+  await assert.rejects(readFile(join(directory, '.cache', 'full-suite-timing.json'), 'utf8'), { code: 'ENOENT' })
+
+  const timingPath = join(directory, 'timing.json')
+  const baseRecord = {
+    schemaVersion: 1, recordedAt: new Date().toISOString(), sourceRevision: null, inputsDigest: null,
+    durationMs: 310000, budgetMs: 300000, passed: true, budgetExceeded: true, enforced: true, deferredForLoad: false,
+    workers: 5, availableParallelism: 5, cpus: 12, loadAvg1m: 1.5,
+    slowestSuites: [{ suite: 'tests/scripts/evidence-validate.test.ts', durationMs: 60000 }]
+  }
+  await writeFile(timingPath, JSON.stringify(baseRecord))
+  const regressed = spawnSync(process.execPath, [join(root, 'scripts', 'check-test-budget.ts'), '--file', timingPath], { encoding: 'utf8' })
+  assert.equal(regressed.status, 1)
+  assert.match(regressed.stderr, /310\.0s exceeded 300\.0s budget/)
+  assert.match(regressed.stderr, /evidence-validate\.test\.ts/)
+
+  await writeFile(timingPath, JSON.stringify({ ...baseRecord, deferredForLoad: true }))
+  const deferred = spawnSync(process.execPath, [join(root, 'scripts', 'check-test-budget.ts'), '--file', timingPath], { encoding: 'utf8' })
+  assert.equal(deferred.status, 0, deferred.stderr + deferred.stdout)
+  assert.match(deferred.stdout, /deferred under external host load/)
+
+  await writeFile(timingPath, JSON.stringify({ ...baseRecord, durationMs: 120000, budgetExceeded: false, passed: false }))
+  const failedRun = spawnSync(process.execPath, [join(root, 'scripts', 'check-test-budget.ts'), '--file', timingPath], { encoding: 'utf8' })
+  assert.equal(failedRun.status, 1)
+  assert.match(failedRun.stderr, /latest full-suite run did not pass/)
+})

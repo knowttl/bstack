@@ -3,13 +3,14 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
 import { createWriteStream, existsSync } from 'node:fs'
-import { availableParallelism, cpus, tmpdir } from 'node:os'
+import { availableParallelism, cpus, loadavg, tmpdir } from 'node:os'
 import { performance } from 'node:perf_hooks'
 import { finished } from 'node:stream/promises'
 import type { CaptureBinding } from './lib/test-evidence.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const suiteRoots = ['scripts', 'package-check'].map(name => join(root, 'tests', name))
+const defaultBudgetMs = 300_000
 
 type TapCounts = {
   tests: number
@@ -220,6 +221,9 @@ try {
     : Math.max(1, Math.floor(availableParallelism() / 3))
   const concurrency = process.env.BSTACK_TEST_CONCURRENCY ?? String(defaultConcurrency)
   if (!/^[1-9]\d*$/.test(concurrency)) throw new Error('BSTACK_TEST_CONCURRENCY must be a positive integer')
+  const explicitBudget = process.env.BSTACK_TEST_BUDGET_MS
+  if (explicitBudget !== undefined && !/^[1-9]\d*$/.test(explicitBudget)) throw new Error('BSTACK_TEST_BUDGET_MS must be a positive integer')
+  const budgetMs = explicitBudget !== undefined ? Number(explicitBudget) : defaultBudgetMs
   console.log(`Selected ${files.length} suite(s): ${files.map(path => relative(root, path)).join(', ')}`)
   let binding!: CaptureBinding
   let evidence!: typeof import('./lib/test-evidence.ts')
@@ -241,8 +245,12 @@ try {
     }
   }
   const timingsPath = join(root, '.cache', 'suite-timings.json')
-  let timings: Record<string, number> = {}
-  try { timings = JSON.parse(await readFile(timingsPath, 'utf8')) } catch {}
+  const defaultWeightsPath = join(root, 'scripts', 'suite-weights.json')
+  let defaultWeights: Record<string, number> = {}
+  try { defaultWeights = JSON.parse(await readFile(defaultWeightsPath, 'utf8')) } catch {}
+  let cachedTimings: Record<string, number> = {}
+  try { cachedTimings = JSON.parse(await readFile(timingsPath, 'utf8')) } catch {}
+  const timings: Record<string, number> = { ...defaultWeights, ...cachedTimings }
   const weights = new Map(await Promise.all(files.map(async path => {
     const name = suiteName(path)
     if (typeof timings[name] === 'number' && timings[name] > 0) return [path, timings[name]] as const
@@ -297,12 +305,13 @@ try {
       }
     } else {
       const batches: string[][] = []
-      if (scheduled.length <= workerCount * 2) {
+      const soloCount = Math.min(scheduled.length, workerCount * 2)
+      if (scheduled.length <= soloCount) {
         for (const path of scheduled) batches.push([path])
       } else {
-        for (let i = 0; i < workerCount; i++) batches.push([scheduled[i]])
-        const rest = scheduled.slice(workerCount)
-        const packCount = Math.min(rest.length, workerCount)
+        for (let i = 0; i < soloCount; i++) batches.push([scheduled[i]])
+        const rest = scheduled.slice(soloCount)
+        const packCount = Math.min(rest.length, workerCount * 2)
         const packed: string[][] = Array.from({ length: packCount }, () => [])
         const loads = new Array<number>(packCount).fill(0)
         for (const path of rest) {
@@ -313,7 +322,8 @@ try {
           packed[lightest].push(path)
           loads[lightest] += weights.get(path) ?? 0
         }
-        batches.push(...packed)
+        const order = packed.map((batch, index) => ({ batch, load: loads[index] })).sort((a, b) => b.load - a.load)
+        batches.push(...order.map(item => item.batch))
       }
       const transcript = capture ? createWriteStream(`${capture}.tap`) : null
       const emit = (text: string) => {
@@ -373,6 +383,8 @@ try {
   } finally {
     await rm(runTmpDir, { recursive: true, force: true })
   }
+  const totalElapsedMs = Math.round(performance.now() - startedAt)
+  const measuredTotals = new Map<string, number>()
   if (capture) {
     const output = redactEvidence(await readFile(`${capture}.tap`, 'utf8'))
     const events = redactEvidence(mergedEventsText)
@@ -383,19 +395,69 @@ try {
       command: { executable: 'node', args: ['scripts/test.ts', ...args], cwd: '.', exitCode: process.exitCode },
       suites: files.map(path => relative(root, path).replaceAll('\\', '/')),
       outputSha256: evidence.hash(output), eventsSha256: evidence.hash(events) }, null, 2) + '\n')
-    const measured: Record<string, number> = { ...timings }
-    const totals = new Map<string, number>()
+    const measured: Record<string, number> = { ...cachedTimings }
     for (const line of events.split('\n')) {
       if (!line) continue
       try {
         const event = JSON.parse(line) as { type?: string; nesting?: number; file?: string; duration_ms?: number }
         if (event.type === 'test:pass' && event.nesting === 0 && event.file && typeof event.duration_ms === 'number') {
-          totals.set(event.file, (totals.get(event.file) ?? 0) + event.duration_ms)
+          measuredTotals.set(event.file, (measuredTotals.get(event.file) ?? 0) + event.duration_ms)
         }
       } catch {}
     }
-    for (const [name, duration] of totals) measured[name] = Math.round(duration)
+    for (const [name, duration] of measuredTotals) measured[name] = Math.round(duration)
     await writeFile(timingsPath, JSON.stringify(measured, null, 2) + '\n').catch(() => {})
+  }
+  if (!args.length && (capture !== null || explicitBudget !== undefined)) {
+    const budgetPath = join(root, '.cache', 'full-suite-timing.json')
+    const budgetEnforced = explicitBudget !== undefined || Number(concurrency) >= defaultConcurrency
+    const cpuCount = cpus().length
+    const loadAvg1m = Number(loadavg()[0].toFixed(2))
+    const overloaded = cpuCount > 0 && loadAvg1m > cpuCount * 1.5
+    const sourceRevision = capture ? binding.sourceRevision : null
+    const inputsDigest = capture ? evidence.hash(JSON.stringify(binding.inputs)) : null
+    let previous: { schemaVersion?: number; passed?: boolean; budgetExceeded?: boolean; sourceRevision?: string | null; inputsDigest?: string | null } | null = null
+    try { previous = JSON.parse(await readFile(budgetPath, 'utf8')) } catch {}
+    const budgetExceeded = totalElapsedMs > budgetMs
+    const previousPassedWithinBudget = Boolean(
+      previous && previous.schemaVersion === 1 && previous.passed && !previous.budgetExceeded &&
+      (inputsDigest ? previous.inputsDigest === inputsDigest : sourceRevision !== null && previous.sourceRevision === sourceRevision)
+    )
+    const deferredForLoad = Boolean(budgetEnforced && budgetExceeded && explicitBudget === undefined && overloaded && previousPassedWithinBudget)
+    const slowestSuites = [...measuredTotals.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([suite, duration]) => ({ suite, durationMs: Math.round(duration) }))
+    const suitePassed = process.exitCode === 0
+    await mkdir(dirname(budgetPath), { recursive: true })
+    await writeFile(budgetPath, JSON.stringify({
+      schemaVersion: 1,
+      recordedAt: new Date().toISOString(),
+      sourceRevision,
+      inputsDigest,
+      durationMs: totalElapsedMs,
+      budgetMs,
+      passed: suitePassed,
+      budgetExceeded,
+      enforced: budgetEnforced,
+      deferredForLoad,
+      workers: workerCount,
+      availableParallelism: availableParallelism(),
+      cpus: cpuCount,
+      loadAvg1m,
+      slowestSuites
+    }, null, 2) + '\n')
+    if (suitePassed && budgetEnforced && budgetExceeded) {
+      const slowestText = slowestSuites.length
+        ? ' Slowest: ' + slowestSuites.slice(0, 5).map(item => `${item.suite} (${(item.durationMs / 1000).toFixed(1)}s)`).join(', ')
+        : ''
+      if (deferredForLoad) {
+        console.error(`Full test suite wall time ${(totalElapsedMs / 1000).toFixed(1)}s exceeded ${(budgetMs / 1000).toFixed(1)}s under high host load (loadAvg1m=${loadAvg1m}, cpus=${cpuCount}); keeping prior in-budget pass for unchanged inputs.`)
+      } else {
+        console.error(`Full test suite wall time ${(totalElapsedMs / 1000).toFixed(1)}s exceeded the ${(budgetMs / 1000).toFixed(1)}s budget (workers=${workerCount}, loadAvg1m=${loadAvg1m}, cpus=${cpuCount}).${slowestText}`)
+        process.exitCode = 1
+      }
+    }
   }
   if (process.exitCode === 0 && cache && keys) await cache.recordPasses(passesPath, keys)
 } catch (error) {

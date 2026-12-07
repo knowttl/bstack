@@ -1,15 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chmodSync, cpSync, mkdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { cp, mkdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-import { git } from './discovery-fixture.ts'
+import { git, runWorkerScript } from './discovery-fixture.ts'
 import { cloneSeed, sharedSeedSync } from './fixture-seed.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const rootGateTestEntry = join(root, 'scripts/gate-test.ts')
+const rootGateTestBytes = readFileSync(rootGateTestEntry, 'utf8')
+const rootAffectedBytes = readFileSync(join(root, 'scripts/lib/affected.ts'), 'utf8')
 const gateNpmBinDir = process.platform === 'win32' ? null : sharedSeedSync('gate-fake-npm', directory => {
   const realNpm = spawnSync('which', ['npm'], { encoding: 'utf8' }).stdout.trim()
   const version = spawnSync('npm', ['--version'], { encoding: 'utf8' }).stdout.trim()
@@ -22,7 +25,8 @@ if [ "$1" = "--version" ]; then
   exit 0
 fi
 if [ "$1" = "run" ] && [ "$2" = "check" ] && [ -f record.mjs ] && grep -q '"check":"node record.mjs check"' package.json; then
-  exec ${JSON.stringify(process.execPath)} record.mjs check
+  printf 'CHECK \\n'
+  exit 0
 fi
 if [ "$1" = "test" ] && [ -f package.json ]; then
   shift
@@ -33,7 +37,8 @@ if [ "$1" = "test" ] && [ -f package.json ]; then
     exec ${JSON.stringify(process.execPath)} scripts/test.ts "$@"
   fi
   if [ -f record.mjs ]; then
-    exec ${JSON.stringify(process.execPath)} record.mjs test "$@"
+    printf 'TEST %s\\n' "$*"
+    exit 0
   fi
 fi
 exec ${JSON.stringify(realNpm)} "$@"
@@ -103,6 +108,17 @@ function gate(repo: string, realNpm = false) {
     ...inherited,
     BSTACK_TEST_CONCURRENCY: '1',
     ...(!realNpm && gateNpmBinDir ? { PATH: `${join(gateNpmBinDir, 'bin')}${delimiter}${inherited.PATH ?? ''}` } : {})
+  }
+  const canReuseWorker = !realNpm && !env.NODE_OPTIONS && (() => {
+    try {
+      return readFileSync(join(repo, 'scripts/gate-test.ts'), 'utf8') === rootGateTestBytes &&
+        readFileSync(join(repo, 'scripts/lib/affected.ts'), 'utf8') === rootAffectedBytes
+    } catch {
+      return false
+    }
+  })()
+  if (canReuseWorker) {
+    return runWorkerScript(rootGateTestEntry, [], tmpdir(), env, undefined, [repo])
   }
   return spawnSync(process.execPath, [join(repo, 'scripts/gate-test.ts')], { cwd: tmpdir(), encoding: 'utf8', env, maxBuffer: 8 * 1024 * 1024 })
 }

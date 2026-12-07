@@ -29,7 +29,8 @@ const checks: { name: string; args: string[] }[] = [
   { name: 'generate-checker', args: ['scripts/generate-checker.ts', '--repo', '.', '--check'] },
   { name: 'eval-routing', args: ['scripts/eval-routing.ts', 'check'] },
   { name: 'oxlint', args: ['node_modules/oxlint/bin/oxlint', '-f', 'agent'] },
-  { name: 'check-comments', args: ['scripts/check-comments.mjs', '--baseline', 'scripts/check-comments.baseline.json', ...commentTargets] }
+  { name: 'check-comments', args: ['scripts/check-comments.mjs', '--baseline', 'scripts/check-comments.baseline.json', ...commentTargets] },
+  { name: 'test-budget', args: ['scripts/check-test-budget.ts'] }
 ]
 
 type CheckResult = { status: number; stdout: string; stderr: string }
