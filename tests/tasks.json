@@ -2,6 +2,7 @@
   "agents-md": ["tests/scripts/agents-md.test.ts"],
   "architecture": ["tests/scripts/architecture.test.ts"],
   "constraints": ["tests/scripts/constraints.test.ts"],
+  "design": ["tests/scripts/design.test.ts"],
   "design-privacy": ["tests/scripts/design-privacy.test.ts"],
   "eval-routing": ["tests/scripts/eval-routing.test.ts"],
   "foundation": ["tests/scripts/foundation.test.ts"],
