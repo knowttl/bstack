@@ -152,6 +152,19 @@ test('test-map-gap skips go:embed stubs, test helper files, cross-module-tested 
   assert.deepEqual(refs('test-map-gap').sort(), ['pkg/plain.go:1', 'scripts/deploy.ts:1', 'src/orphan.ts:1', 'web/embed_func.go:1', 'web/real.go:1'])
 })
 
+test('test-map-gap resolves relative directory imports to index files', async t => {
+  const refs = await scanClasses(t, {
+    'tests/widgets.test.ts': "import { cart } from '../src/cart'\nconst ledger = require('../src/ledger')\nimport { shelf } from '../src/shelf/'\nimport { crate } from '../src/crate.ts'\nexport { cart, ledger, shelf, crate }\n",
+    'src/cart/index.ts': 'export const cart = 1\n',
+    'src/ledger/index.cjs': 'module.exports = 1\n',
+    'src/shelf/index.mjs': 'export const shelf = 1\n',
+    'src/crate.ts': 'export const crate = 1\n',
+    'src/unused/index.js': 'export const unused = 1\n',
+    'src/other/index.ts': 'export const other = 1\n'
+  })
+  assert.deepEqual(refs('test-map-gap').sort(), ['src/other/index.ts:1', 'src/unused/index.js:1'])
+})
+
 test('god-file excludes tests and vendored or minified files and cites the largest file first', async t => {
   const lines = (count: number, name: string) => Array.from({ length: count }, (_, index) => `export const ${name}${index} = ${index}\n`).join('')
   const files: Record<string, string> = {
