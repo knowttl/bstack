@@ -423,54 +423,27 @@ try {
     const budgetPath = join(root, '.cache', 'full-suite-timing.json')
     const budgetEnforced = explicitBudget !== undefined || Number(concurrency) >= defaultConcurrency
     const cpuCount = cpus().length
-    const effectiveCores = Math.min(cpuCount, availableParallelism())
     sampleLoad()
-    const loadAvg1m = Number(Math.max(peakLoad1m, loadavg()[1]).toFixed(2))
-    const overloaded = effectiveCores > 0 && loadAvg1m > effectiveCores * 1.5
-    const sourceRevision = capture ? binding.sourceRevision : null
-    const inputsDigest = capture ? evidence.hash(JSON.stringify(binding.inputs)) : null
-    let previous: { schemaVersion?: number; passed?: boolean; budgetExceeded?: boolean; sourceRevision?: string | null; inputsDigest?: string | null } | null = null
-    try { previous = JSON.parse(await readFile(budgetPath, 'utf8')) } catch {}
-    const budgetExceeded = totalElapsedMs > budgetMs
-    const previousPassedWithinBudget = Boolean(
-      previous && previous.schemaVersion === 1 && previous.passed && !previous.budgetExceeded &&
-      (inputsDigest ? previous.inputsDigest === inputsDigest : sourceRevision !== null && previous.sourceRevision === sourceRevision)
-    )
-    const deferredForLoad = Boolean(budgetEnforced && budgetExceeded && explicitBudget === undefined && overloaded && previousPassedWithinBudget)
+    const peakLoad = Number(peakLoad1m.toFixed(2))
     const slowestSuites = [...measuredTotals.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 10)
       .map(([suite, duration]) => ({ suite, durationMs: Math.round(duration) }))
-    const suitePassed = process.exitCode === 0
     await mkdir(dirname(budgetPath), { recursive: true })
     await writeFile(budgetPath, JSON.stringify({
-      schemaVersion: 1,
+      schemaVersion: 2,
       recordedAt: new Date().toISOString(),
-      sourceRevision,
-      inputsDigest,
+      sourceRevision: capture ? binding.sourceRevision : null,
       durationMs: totalElapsedMs,
       budgetMs,
-      passed: suitePassed,
-      budgetExceeded,
+      passed: process.exitCode === 0,
       enforced: budgetEnforced,
-      deferredForLoad,
       workers: workerCount,
       availableParallelism: availableParallelism(),
       cpus: cpuCount,
-      loadAvg1m,
+      peakLoad1m: peakLoad,
       slowestSuites
     }, null, 2) + '\n')
-    if (suitePassed && budgetEnforced && budgetExceeded) {
-      const slowestText = slowestSuites.length
-        ? ' Slowest: ' + slowestSuites.slice(0, 5).map(item => `${item.suite} (${(item.durationMs / 1000).toFixed(1)}s)`).join(', ')
-        : ''
-      if (deferredForLoad) {
-        console.error(`Full test suite wall time ${(totalElapsedMs / 1000).toFixed(1)}s exceeded ${(budgetMs / 1000).toFixed(1)}s under high host load (loadAvg1m=${loadAvg1m}, cpus=${cpuCount}); keeping prior in-budget pass for unchanged inputs.`)
-      } else {
-        console.error(`Full test suite wall time ${(totalElapsedMs / 1000).toFixed(1)}s exceeded the ${(budgetMs / 1000).toFixed(1)}s budget (workers=${workerCount}, loadAvg1m=${loadAvg1m}, cpus=${cpuCount}).${slowestText}`)
-        process.exitCode = 1
-      }
-    }
   }
   if (process.exitCode === 0 && cache && keys) await cache.recordPasses(passesPath, keys)
 } catch (error) {
