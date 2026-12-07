@@ -7443,7 +7443,13 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
   const portable = inputs.repo === ".";
   const root = await realpath3(target.root);
   const evidenceFile = evidencePath ? await resolveLinks(resolve4(root, evidencePath), true) : null;
-  const gitlinks = new Map(readGit(root, ["ls-files", "--stage", "-z"]).stdout.split("\0").filter((entry) => entry.startsWith("160000 ")).map((entry) => [entry.slice(entry.indexOf("	") + 1), entry.split(" ")[1]]));
+  let gitlinks = null;
+  const getGitlinks = () => {
+    if (!gitlinks) {
+      gitlinks = new Map(readGit(root, ["ls-files", "--stage", "-z"]).stdout.split("\0").filter((entry) => entry.startsWith("160000 ")).map((entry) => [entry.slice(entry.indexOf("	") + 1), entry.split(" ")[1]]));
+    }
+    return gitlinks;
+  };
   const files = [];
   for (const path of [...new Set(paths)].sort()) {
     const resolved = await resolvePath(root, path, void 0, true);
@@ -7457,7 +7463,7 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
       const info = await stat4(resolved);
       let contentHash = null;
       if (info.isFile() && resolved !== evidenceFile) contentHash = hashBytes(await readFile2(resolved));
-      else if (info.isDirectory() && gitlinks.has(path)) {
+      else if (info.isDirectory() && getGitlinks().has(path)) {
         const head = readGit(resolved, ["rev-parse", "--show-toplevel"]);
         const initialized = head.status === 0 && await realpath3(head.stdout.trim()) === resolved;
         const contents = initialized ? await fingerprint({ root: resolved }, {
@@ -7466,7 +7472,7 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
           inputs: portable ? { repo: "." } : {},
           evidencePath: evidenceFile
         }) : null;
-        contentHash = hashBytes(canonicalJSON({ gitlink: gitlinks.get(path), contents: contents?.fingerprint ?? null }));
+        contentHash = hashBytes(canonicalJSON({ gitlink: getGitlinks().get(path), contents: contents?.fingerprint ?? null }));
       }
       files.push({
         path,
@@ -8881,29 +8887,42 @@ function collectInventory(root, base) {
     }]);
     return result.stdout.replace(/\n$/, "");
   }
-  const headResult = invoke(["rev-parse", "--verify", "HEAD^{commit}"]);
-  const head = headResult.status === 0 ? headResult.stdout.trim() : null;
-  if (!head) {
-    const branch = invoke(["symbolic-ref", "-q", "HEAD"]);
-    const ref = branch.status === 0 ? invoke(["show-ref", "--verify", "--quiet", branch.stdout.trim()]) : null;
-    if (branch.error || branch.status !== 0 || ref.error || ref.status !== 1) {
-      throw new CommandError("blocked", [{ code: "head-unavailable", message: "HEAD cannot resolve to a commit or an unborn branch.", fix: "Restore the current branch before comparing." }]);
+  let head = null;
+  let resolvedBase = null;
+  if (base !== "empty") {
+    const pair = invoke(["rev-parse", "--verify", "--end-of-options", "HEAD^{commit}", `${base}^{commit}`]);
+    if (!pair.error && pair.status === 0) {
+      const lines = pair.stdout.trim().split(/\r?\n/);
+      if (lines.length === 2) {
+        head = lines[0];
+        resolvedBase = { ref: base, kind: "commit", objectId: lines[1] };
+      }
     }
   }
-  let resolvedBase;
-  if (base === "empty" && !head) resolvedBase = { ref: "empty", kind: "empty-tree", objectId: git(["hash-object", "-t", "tree", "--stdin"], "") };
-  else {
-    const result = invoke(["rev-parse", "--verify", "--end-of-options", `${base}^{commit}`]);
-    if (result.error || result.status !== 0) {
-      const shallow = git(["rev-parse", "--is-shallow-repository"]) === "true";
-      throw new CommandError("blocked", [{
-        code: "base-unavailable",
-        path: base,
-        message: shallow ? "The required comparison base is unavailable in this shallow clone." : "The comparison base does not resolve to a commit.",
-        fix: shallow ? `Fetch the full origin history with git fetch --unshallow origin, then fetch the required base with git fetch origin ${base}.` : "Fetch or select the required commit. Use --base empty only before the first commit."
-      }]);
+  if (!resolvedBase) {
+    const headResult = invoke(["rev-parse", "--verify", "HEAD^{commit}"]);
+    head = headResult.status === 0 ? headResult.stdout.trim() : null;
+    if (!head) {
+      const branch = invoke(["symbolic-ref", "-q", "HEAD"]);
+      const ref = branch.status === 0 ? invoke(["show-ref", "--verify", "--quiet", branch.stdout.trim()]) : null;
+      if (branch.error || branch.status !== 0 || ref.error || ref.status !== 1) {
+        throw new CommandError("blocked", [{ code: "head-unavailable", message: "HEAD cannot resolve to a commit or an unborn branch.", fix: "Restore the current branch before comparing." }]);
+      }
     }
-    resolvedBase = { ref: base, kind: "commit", objectId: result.stdout.trim() };
+    if (base === "empty" && !head) resolvedBase = { ref: "empty", kind: "empty-tree", objectId: git(["hash-object", "-t", "tree", "--stdin"], "") };
+    else {
+      const result = invoke(["rev-parse", "--verify", "--end-of-options", `${base}^{commit}`]);
+      if (result.error || result.status !== 0) {
+        const shallow = git(["rev-parse", "--is-shallow-repository"]) === "true";
+        throw new CommandError("blocked", [{
+          code: "base-unavailable",
+          path: base,
+          message: shallow ? "The required comparison base is unavailable in this shallow clone." : "The comparison base does not resolve to a commit.",
+          fix: shallow ? `Fetch the full origin history with git fetch --unshallow origin, then fetch the required base with git fetch origin ${base}.` : "Fetch or select the required commit. Use --base empty only before the first commit."
+        }]);
+      }
+      resolvedBase = { ref: base, kind: "commit", objectId: result.stdout.trim() };
+    }
   }
   const changes = [];
   function diff(source, args) {
@@ -8976,13 +8995,16 @@ import { join as join10, relative as relative7, resolve as resolve8 } from "node
 // runtime/scripts/commands/run-checks.ts
 import { readFile as readFile6, stat as stat7, writeFile as writeFile3 } from "node:fs/promises";
 import { basename as basename2, join as join9, relative as relative6, resolve as resolve7 } from "node:path";
-async function checkCommandPaths(target, checks, paths = []) {
-  const known = new Set([
-    ...paths,
-    ...await repoFiles(target.root),
-    ...readGit(target.root, ["ls-files", "-z"]).stdout.split("\0"),
-    ...readGit(target.root, ["ls-tree", "-r", "--name-only", "-z", "HEAD"]).stdout.split("\0")
-  ].filter(Boolean));
+async function checkCommandPaths(target, checks, paths = [], cache) {
+  const files = cache?.files ?? await repoFiles(target.root);
+  const lsFiles = cache?.lsFiles ?? readGit(target.root, ["ls-files", "-z"]).stdout.split("\0");
+  const headTree = cache?.headTree ?? readGit(target.root, ["ls-tree", "-r", "--name-only", "-z", "HEAD"]).stdout.split("\0");
+  if (cache) {
+    cache.files = files;
+    cache.lsFiles = lsFiles;
+    cache.headTree = headTree;
+  }
+  const known = new Set([...paths, ...files, ...lsFiles, ...headTree].filter(Boolean));
   return new Map(await Promise.all(checks.map(async (check) => {
     const name = check.command.executable.split(/[\\/]/).at(-1).toLowerCase().replace(/\.(exe|cmd|bat)$/, "");
     const resolved = { commands: [check.command], configPaths: [] };
@@ -9006,14 +9028,19 @@ async function checkCommandPaths(target, checks, paths = []) {
     return [check, [...new Set([...internal, ...actual].filter((path) => isInside(target.root, path)).map((path) => relative6(target.root, path).split("\\").join("/")).flatMap((path) => [...known].filter((file) => file === path || file.startsWith(path ? `${path}/` : ""))))]];
   })));
 }
-async function checkInputState(target, plan, planPath2) {
+async function checkInputState(target, plan, planPath2, cache) {
   const scopes = plan.checks.flatMap((check) => check.inputScopes);
   const globs = scopes.map(pathGlob);
-  const files = await repoFiles(target.root);
+  const stateCache = cache ?? {};
+  const files = stateCache.files ?? (stateCache.files = await repoFiles(target.root));
   const declaredPaths = [...scopes.filter((scope) => !/[*?]/.test(scope)), ...plan.acceptanceSources.map((source) => source.path)];
-  const commandPaths = await checkCommandPaths(target, plan.checks);
+  const commandPaths = await checkCommandPaths(target, plan.checks, [], stateCache);
   const paths = [...declaredPaths, ...[...commandPaths.values()].flat(), ...files.filter((path) => globs.some((glob) => matchesPath(glob, path)))];
-  const head = readGit(target.root, ["rev-parse", "--verify", "HEAD"]);
+  const baseCommit = stateCache.head !== void 0 ? stateCache.head : (() => {
+    const head = readGit(target.root, ["rev-parse", "--verify", "HEAD"]);
+    stateCache.head = head.status === 0 ? head.stdout.trim() : null;
+    return stateCache.head;
+  })();
   let planContentHash = null;
   try {
     planContentHash = hashBytes(await readFile6(planPath2));
@@ -9021,7 +9048,7 @@ async function checkInputState(target, plan, planPath2) {
     if (error.code !== "ENOENT") throw error;
   }
   return fingerprint(target, {
-    baseCommit: head.status === 0 ? head.stdout.trim() : null,
+    baseCommit,
     paths,
     inputs: { planDigest: hashBytes(canonicalJSON(plan)), planContentHash }
   });
@@ -10028,7 +10055,11 @@ async function run6(options) {
   }
   for (const decision of assessment.decisions) if (decision.status !== "approved") problem2("unresolved-decision", `Decision ${decision.id} blocks ${decision.affectedWork.join(", ")}.`);
   const affectedRules = contracts.flatMap((contract) => contract.rules.filter((rule) => mapping.mappings.some((item) => item.ruleIds.includes(rule.id) || item.path === rule.path)));
-  const commandPaths = await checkCommandPaths(target, contracts.flatMap((contract) => contract.checks), inventory.paths);
+  const checkCache = {
+    head: assessment.repo === "." ? void 0 : inventory.head,
+    headTree: assessment.repo !== "." && inventory.head === inventory.base.objectId && baseCache.entries ? [...baseCache.entries.entries()].filter(([, entry]) => entry.kind !== "tree").map(([name]) => name) : void 0
+  };
+  const commandPaths = await checkCommandPaths(target, contracts.flatMap((contract) => contract.checks), inventory.paths, checkCache);
   const requiredChecks = contracts.flatMap((contract) => contract.checks.filter((check) => affectedRules.some((rule) => rule.checkIds.includes(check.id)) || commandPaths.get(check).some((path) => inventory.paths.includes(path)) || inventory.paths.some((path) => check.inputScopes.some((scope) => matchesPath(pathGlob(scope), path))) || inventory.paths.includes(proposed.path) || inventory.paths.includes(previous?.path))).filter((check, i, all) => all.findIndex((item) => equal(item, check)) === i);
   for (const rule of affectedRules) if (!assessment.coverage.includes(rule.id)) problem2("missing-rule-coverage", `Rule ${rule.id} from previous/proposed policy has no assessment coverage.`);
   const captures = [];
@@ -10037,7 +10068,7 @@ async function run6(options) {
       const plan = inspectJSON(await readFile7(record.plan, "utf8")).value;
       validateData(check_plan_default, plan);
       const capture2 = JSON.parse(await readFile7(join10(await scratchDirectory(target, record.runId), "checks.json"), "utf8"));
-      const current = await checkInputState(target, plan, record.plan);
+      const current = await checkInputState(target, plan, record.plan, checkCache);
       if (capture2.schemaVersion !== 1 || capture2.runId !== record.runId || capture2.phase !== "after" || capture2.status !== "passed" || capture2.planDigest !== hashBytes(canonicalJSON(plan)) || capture2.originalState?.fingerprint !== current.fingerprint || capture2.finalState?.fingerprint !== current.fingerprint) problem2("stale-execution", `Capture ${record.runId} does not match current check inputs.`);
       else captures.push({ plan, capture: capture2, current });
     } catch {
@@ -10061,7 +10092,7 @@ async function run6(options) {
       return declared && successful(result) && successful(result.toolVersion) && relevant.every((path) => current.state.files.some((file) => file.path === path));
     })) problem2("required-check-missing", `Required previous/proposed check ${check.id} has no successful matching capture.`);
   }
-  const files = await repoFiles(target.root);
+  const files = checkCache.files ?? await repoFiles(target.root);
   const scopes = contracts.flatMap((contract) => contract.checks.flatMap((check) => check.inputScopes)).map(pathGlob);
   const paths = [
     ...inventory.paths,

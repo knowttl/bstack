@@ -38,6 +38,8 @@ function validateMachine(machine: MachineCheck) {
   validateData({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties }, machine)
 }
 
+const sanityImportCache = new Map<string, boolean>()
+
 export async function fixtureHash(name: string) {
   const directory = join(root, 'tests', 'fixtures')
   const fixtures = await readJSON(join(directory, 'fixtures.json'))
@@ -56,11 +58,15 @@ export async function fixtureHash(name: string) {
   if (source !== name) {
     const sanitySource = await readFile(join(directory, name, 'sanity.ts'), 'utf8')
     if (sanitySource.includes('sanity.ts')) {
-      const transformed = (await import('esbuild')).transformSync(sanitySource, { loader: 'ts', format: 'esm', target: 'node24' }).code
-      if (parse(transformed, { ecmaVersion: 'latest', sourceType: 'module' }).body.some(node => node.type === 'ImportDeclaration' &&
-          resolve(directory, name, node.source.value as string) === join(directory, source, 'sanity.ts'))) {
-        await collect(join(directory, source, 'sanity.ts'), `${source}/sanity.ts`)
+      const cacheKey = `${directory}\0${name}\0${source}\0${sanitySource}`
+      let importsSource = sanityImportCache.get(cacheKey)
+      if (importsSource === undefined) {
+        const transformed = (await import('esbuild')).transformSync(sanitySource, { loader: 'ts', format: 'esm', target: 'node24' }).code
+        importsSource = parse(transformed, { ecmaVersion: 'latest', sourceType: 'module' }).body.some(node => node.type === 'ImportDeclaration' &&
+          resolve(directory, name, node.source.value as string) === join(directory, source, 'sanity.ts'))
+        sanityImportCache.set(cacheKey, importsSource)
       }
+      if (importsSource) await collect(join(directory, source, 'sanity.ts'), `${source}/sanity.ts`)
     }
   }
   await collect(join(directory, 'build.ts'), 'build.ts')
@@ -180,7 +186,9 @@ export async function checkRegistry(path: string) {
       }
     }
   }
-  const entries = [...automated.entries()]
+  let suiteWeights: Record<string, number> = {}
+  try { suiteWeights = await readJSON(join(root, 'scripts', 'suite-weights.json')) } catch {}
+  const entries = [...automated.entries()].sort((a, b) => (suiteWeights[b[0]] ?? 0) - (suiteWeights[a[0]] ?? 0) || a[0].localeCompare(b[0]))
   const limit = Math.max(1, Math.min(availableParallelism(), Math.floor(cpus().length / 3)))
   let nextIndex = 0
   const executedByPath = new Map<string, string[]>()

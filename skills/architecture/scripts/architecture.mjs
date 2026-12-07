@@ -319,7 +319,13 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
   const portable = inputs.repo === ".";
   const root = await realpath4(target.root);
   const evidenceFile = evidencePath ? await resolveLinks(resolve3(root, evidencePath), true) : null;
-  const gitlinks = new Map(readGit(root, ["ls-files", "--stage", "-z"]).stdout.split("\0").filter((entry) => entry.startsWith("160000 ")).map((entry) => [entry.slice(entry.indexOf("	") + 1), entry.split(" ")[1]]));
+  let gitlinks = null;
+  const getGitlinks = () => {
+    if (!gitlinks) {
+      gitlinks = new Map(readGit(root, ["ls-files", "--stage", "-z"]).stdout.split("\0").filter((entry) => entry.startsWith("160000 ")).map((entry) => [entry.slice(entry.indexOf("	") + 1), entry.split(" ")[1]]));
+    }
+    return gitlinks;
+  };
   const files = [];
   for (const path of [...new Set(paths)].sort()) {
     const resolved = await resolvePath(root, path, void 0, true);
@@ -333,7 +339,7 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
       const info = await stat3(resolved);
       let contentHash = null;
       if (info.isFile() && resolved !== evidenceFile) contentHash = hashBytes(await readFile(resolved));
-      else if (info.isDirectory() && gitlinks.has(path)) {
+      else if (info.isDirectory() && getGitlinks().has(path)) {
         const head = readGit(resolved, ["rev-parse", "--show-toplevel"]);
         const initialized = head.status === 0 && await realpath4(head.stdout.trim()) === resolved;
         const contents = initialized ? await fingerprint({ root: resolved }, {
@@ -342,7 +348,7 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
           inputs: portable ? { repo: "." } : {},
           evidencePath: evidenceFile
         }) : null;
-        contentHash = hashBytes(canonicalJSON({ gitlink: gitlinks.get(path), contents: contents?.fingerprint ?? null }));
+        contentHash = hashBytes(canonicalJSON({ gitlink: getGitlinks().get(path), contents: contents?.fingerprint ?? null }));
       }
       files.push({
         path,

@@ -1,7 +1,24 @@
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { cp, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises'
+import { copyFile, cp, link, mkdir, mkdtemp, readdir, readFile, readlink, rename, rm, symlink } from 'node:fs/promises'
 import { join } from 'node:path'
+
+async function linkTree(source: string, destination: string) {
+  await mkdir(destination, { recursive: true })
+  const entries = await readdir(source, { withFileTypes: true })
+  await Promise.all(entries.map(async entry => {
+    const from = join(source, entry.name)
+    const to = join(destination, entry.name)
+    if (entry.isDirectory()) return linkTree(from, to)
+    if (entry.isSymbolicLink()) return symlink(await readlink(from), to)
+    try {
+      await link(from, to)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EXDEV') return copyFile(from, to)
+      throw error
+    }
+  }))
+}
 
 export async function prepareCachedNodeModules(repo: string, install: () => Promise<void> | void) {
   const seedRoot = process.env.BSTACK_SEED_DIR
@@ -16,7 +33,7 @@ export async function prepareCachedNodeModules(repo: string, install: () => Prom
   const lock = `${cached}.lock`
   for (;;) {
     if (existsSync(cached)) {
-      await cp(cached, join(repo, 'node_modules'), { recursive: true, verbatimSymlinks: true })
+      await linkTree(cached, join(repo, 'node_modules'))
       return true
     }
     try {
@@ -30,7 +47,7 @@ export async function prepareCachedNodeModules(repo: string, install: () => Prom
     }
     try {
       if (existsSync(cached)) {
-        await cp(cached, join(repo, 'node_modules'), { recursive: true, verbatimSymlinks: true })
+        await linkTree(cached, join(repo, 'node_modules'))
         return true
       }
       await install()

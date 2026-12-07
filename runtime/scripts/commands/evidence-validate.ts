@@ -14,12 +14,12 @@ import type { BaseCache } from '../lib/evidence-policy.ts'
 import { collectInventory } from './evidence.ts'
 import { loadContract } from './contract.ts'
 import { checkCommandPaths, checkInputState } from './run-checks.ts'
+import type { CheckPathCache, CheckPlan } from './run-checks.ts'
 import { validateFindings } from './findings.ts'
 import evidenceSchema from '../../schemas/evidence.schema.json' with { type: 'json' }
 import impactSchema from '../../schemas/impact-assessment.json' with { type: 'json' }
 import checkSchema from '../../schemas/check-plan.json' with { type: 'json' }
 import findingsSchema from '../../schemas/findings.schema.json' with { type: 'json' }
-import type { CheckPlan } from './run-checks.ts'
 import type { Options } from '../lib/args.ts'
 import type { CommandReturn, Problem } from '../lib/result.ts'
 
@@ -281,7 +281,13 @@ export async function run(options: Options<'contract' | 'base' | 'assessment' | 
   }
   for (const decision of assessment.decisions) if (decision.status !== 'approved') problem('unresolved-decision', `Decision ${decision.id} blocks ${decision.affectedWork.join(', ')}.`)
   const affectedRules = contracts.flatMap(contract => contract.rules.filter(rule => mapping.mappings.some(item => item.ruleIds.includes(rule.id) || item.path === rule.path)))
-  const commandPaths = await checkCommandPaths(target, contracts.flatMap(contract => contract.checks), inventory.paths)
+  const checkCache: CheckPathCache = {
+    head: assessment.repo === '.' ? undefined : inventory.head,
+    headTree: assessment.repo !== '.' && inventory.head === inventory.base.objectId && baseCache.entries
+      ? [...baseCache.entries.entries()].filter(([, entry]) => entry.kind !== 'tree').map(([name]) => name)
+      : undefined
+  }
+  const commandPaths = await checkCommandPaths(target, contracts.flatMap(contract => contract.checks), inventory.paths, checkCache)
   const requiredChecks = contracts.flatMap(contract => contract.checks.filter(check => affectedRules.some(rule => rule.checkIds.includes(check.id)) ||
     commandPaths.get(check)!.some(path => inventory.paths.includes(path)) ||
     inventory.paths.some(path => check.inputScopes.some(scope => matchesPath(pathGlob(scope), path))) || inventory.paths.includes(proposed.path) || (inventory.paths as (string | undefined)[]).includes(previous?.path)))
@@ -293,7 +299,7 @@ export async function run(options: Options<'contract' | 'base' | 'assessment' | 
       const plan: CheckPlan = inspectJSON(await readFile(record.plan, 'utf8')).value
       validateData(checkSchema, plan)
       const capture = JSON.parse(await readFile(join(await scratchDirectory(target, record.runId), 'checks.json'), 'utf8'))
-      const current = await checkInputState(target, plan, record.plan)
+      const current = await checkInputState(target, plan, record.plan, checkCache)
       if (capture.schemaVersion !== 1 || capture.runId !== record.runId || capture.phase !== 'after' || capture.status !== 'passed' ||
           capture.planDigest !== hashBytes(canonicalJSON(plan)) || capture.originalState?.fingerprint !== current.fingerprint ||
           capture.finalState?.fingerprint !== current.fingerprint) problem('stale-execution', `Capture ${record.runId} does not match current check inputs.`)
@@ -319,7 +325,7 @@ export async function run(options: Options<'contract' | 'base' | 'assessment' | 
         relevant.every(path => current.state.files.some(file => file.path === path))
     })) problem('required-check-missing', `Required previous/proposed check ${check.id} has no successful matching capture.`)
   }
-  const files = await repoFiles(target.root)
+  const files = checkCache.files ?? await repoFiles(target.root)
   const scopes = contracts.flatMap(contract => contract.checks.flatMap(check => check.inputScopes)).map(pathGlob)
   const paths = [...inventory.paths, proposed.path, ...(previous ? [previous.path] : []), ...citedPaths,
     ...[...commandPaths.values()].flat(),

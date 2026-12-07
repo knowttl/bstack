@@ -198,13 +198,34 @@ try {
     files = files.filter(path => selected.includes(path))
   }
   if (!files.length) throw new Error('No test suites selected')
+  let binding!: CaptureBinding
+  let evidence!: typeof import('./lib/test-evidence.ts')
+  let redactEvidence!: typeof import('./lib/evaluation-host.ts').redactEvidence
+  let precomputedInputs: Awaited<ReturnType<typeof import('./lib/test-evidence.ts').inputs>> | undefined
+  if (capture) {
+    try {
+      evidence = await import('./lib/test-evidence.ts')
+      const host = await import('./lib/evaluation-host.ts')
+      redactEvidence = host.redactEvidence
+      await mkdir(dirname(capture), { recursive: true })
+      const committed = evidence.inputsCommitted(root)
+      if (!committed && args[0] === '--capture') throw new Error('Commit source inputs before capturing evidence')
+      precomputedInputs = await evidence.inputs(root)
+      binding = { sourceRevision: evidence.git(root, 'rev-parse', 'HEAD'), baseRevision: evidence.git(root, 'rev-parse', 'origin/main'),
+        committed, environment: await evidence.environment(), inputs: precomputedInputs }
+    } catch (error) {
+      if (args[0] === '--capture') throw error
+      console.error(`Evidence capture unavailable: ${(error as Error).message}`)
+      capture = null
+    }
+  }
   const suiteName = (path: string) => relative(root, path).replaceAll('\\', '/')
   const passesPath = join(root, '.cache', 'suite-passes.json')
   let cache: typeof import('./lib/suite-cache.ts') | null = null
   let keys: Map<string, string> | null = null
   try {
     cache = await import('./lib/suite-cache.ts')
-    keys = await cache.suiteKeys(root, files.map(suiteName))
+    keys = await cache.suiteKeys(root, files.map(suiteName), precomputedInputs)
   } catch (error) {
     console.error(`Suite cache unavailable: ${(error as Error).message}`)
   }
@@ -225,25 +246,6 @@ try {
   if (explicitBudget !== undefined && !/^[1-9]\d*$/.test(explicitBudget)) throw new Error('BSTACK_TEST_BUDGET_MS must be a positive integer')
   const budgetMs = explicitBudget !== undefined ? Number(explicitBudget) : defaultBudgetMs
   console.log(`Selected ${files.length} suite(s): ${files.map(path => relative(root, path)).join(', ')}`)
-  let binding!: CaptureBinding
-  let evidence!: typeof import('./lib/test-evidence.ts')
-  let redactEvidence!: typeof import('./lib/evaluation-host.ts').redactEvidence
-  if (capture) {
-    try {
-      evidence = await import('./lib/test-evidence.ts')
-      const host = await import('./lib/evaluation-host.ts')
-      redactEvidence = host.redactEvidence
-      await mkdir(dirname(capture), { recursive: true })
-      const committed = evidence.inputsCommitted(root)
-      if (!committed && args[0] === '--capture') throw new Error('Commit source inputs before capturing evidence')
-      binding = { sourceRevision: evidence.git(root, 'rev-parse', 'HEAD'), baseRevision: evidence.git(root, 'rev-parse', 'origin/main'),
-        committed, environment: await evidence.environment(), inputs: await evidence.inputs(root) }
-    } catch (error) {
-      if (args[0] === '--capture') throw error
-      console.error(`Evidence capture unavailable: ${(error as Error).message}`)
-      capture = null
-    }
-  }
   const timingsPath = join(root, '.cache', 'suite-timings.json')
   const defaultWeightsPath = join(root, 'scripts', 'suite-weights.json')
   let defaultWeights: Record<string, number> = {}
@@ -274,10 +276,13 @@ try {
   await mkdir(seedDir, { recursive: true })
   await mkdir(xdgCache, { recursive: true })
   await mkdir(compileCache, { recursive: true })
+  const goCache = join(root, '.cache', 'go-build')
   const workerEnv: NodeJS.ProcessEnv = {
     ...process.env,
     BSTACK_SEED_DIR: seedDir,
     TMPDIR: runTmpDir,
+    ...(process.env.GOMAXPROCS ? {} : { GOMAXPROCS: String(Math.max(1, Math.min(2, workerCount))) }),
+    ...(process.env.GOCACHE ? {} : { GOCACHE: goCache }),
     ...(process.env.NODE_COMPILE_CACHE ? {} : { NODE_COMPILE_CACHE: compileCache }),
     ...(process.env.XDG_CACHE_HOME ? {} : { XDG_CACHE_HOME: xdgCache }),
     ...(process.env.LOCALAPPDATA ? {} : { LOCALAPPDATA: xdgCache })

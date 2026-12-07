@@ -30,7 +30,7 @@ async function judgeConfig(directory: string, mode = 'pass', capture?: string) {
   const executable = hasPython3 ? 'python3' : process.execPath
   const script = join(root, hasPython3 ? 'tests/inputs/fake-judge.py' : 'tests/inputs/fake-judge.ts')
   await writeFile(path, JSON.stringify({ schemaVersion: 1, model: 'fixture-judge', host: 'process', executable,
-    args: [script, '{model}', mode, ...(capture ? [capture] : [])], versionArgs: ['--version'],
+    args: [...(hasPython3 ? ['-S'] : []), script, '{model}', mode, ...(capture ? [capture] : [])], versionArgs: ['--version'],
     timeoutMs: 5000, outputLimitBytes: 65536 }))
   return path
 }

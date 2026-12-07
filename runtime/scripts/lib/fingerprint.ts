@@ -33,8 +33,14 @@ export async function fingerprint(target: Pick<Target, 'root'>, { baseCommit, pa
   const portable = inputs.repo === '.'
   const root = await realpath(target.root)
   const evidenceFile = evidencePath ? await resolveLinks(resolve(root, evidencePath), true) : null
-  const gitlinks = new Map(readGit(root, ['ls-files', '--stage', '-z']).stdout.split('\0')
-    .filter(entry => entry.startsWith('160000 ')).map(entry => [entry.slice(entry.indexOf('\t') + 1), entry.split(' ')[1]]))
+  let gitlinks: Map<string, string> | null = null
+  const getGitlinks = () => {
+    if (!gitlinks) {
+      gitlinks = new Map(readGit(root, ['ls-files', '--stage', '-z']).stdout.split('\0')
+        .filter(entry => entry.startsWith('160000 ')).map(entry => [entry.slice(entry.indexOf('\t') + 1), entry.split(' ')[1]]))
+    }
+    return gitlinks
+  }
   const files: FileState[] = []
   for (const path of [...new Set(paths)].sort()) {
     const resolved = await resolvePath(root, path, undefined, true)
@@ -48,12 +54,12 @@ export async function fingerprint(target: Pick<Target, 'root'>, { baseCommit, pa
       const info = await stat(resolved)
       let contentHash = null
       if (info.isFile() && resolved !== evidenceFile) contentHash = hashBytes(await readFile(resolved))
-      else if (info.isDirectory() && gitlinks.has(path)) {
+      else if (info.isDirectory() && getGitlinks().has(path)) {
         const head = readGit(resolved, ['rev-parse', '--show-toplevel'])
         const initialized = head.status === 0 && await realpath(head.stdout.trim()) === resolved
         const contents = initialized ? await fingerprint({ root: resolved }, { baseCommit: readGit(resolved, ['rev-parse', 'HEAD']).stdout.trim(),
           paths: [...await repoFiles(resolved), ...readGit(resolved, ['ls-files', '-z']).stdout.split('\0').filter(Boolean)], inputs: portable ? { repo: '.' } : {}, evidencePath: evidenceFile }) : null
-        contentHash = hashBytes(canonicalJSON({ gitlink: gitlinks.get(path), contents: contents?.fingerprint ?? null }))
+        contentHash = hashBytes(canonicalJSON({ gitlink: getGitlinks().get(path), contents: contents?.fingerprint ?? null }))
       }
       files.push({ path, present: true, mode: portable ? info.isFile() && linkTarget === null ? info.mode & 0o100 : 0 : info.mode, linkTarget,
         contentHash })

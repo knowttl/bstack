@@ -1,4 +1,5 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S python3 -S
+import hashlib
 import json
 import os
 import subprocess
@@ -52,6 +53,23 @@ def execute(record):
             sys.exit(agent_res.returncode)
         print(json.dumps({**base, "agent": agent_res.stdout.strip()}))
         sys.exit(0)
+    if (
+        cmd[0] == "node"
+        and len(cmd) == 5
+        and cmd[1] == "--input-type=module"
+        and cmd[2] == "-e"
+    ):
+        seed_dir = os.environ.get("BSTACK_SEED_DIR")
+        if seed_dir:
+            digest = hashlib.sha256(cmd[3].encode("utf-8")).hexdigest()[:24]
+            cached_script = os.path.join(seed_dir, f"eval-assertions-{digest}.mjs")
+            if not os.path.exists(cached_script):
+                tmp_script = f"{cached_script}.{os.getpid()}.tmp"
+                with open(tmp_script, "w", encoding="utf-8") as fh:
+                    fh.write("process.argv.splice(1, 1)\n" + cmd[3])
+                os.replace(tmp_script, cached_script)
+            os.chdir(record["cwd"])
+            os.execvpe("node", ["node", cached_script, cmd[4]], record["env"])
     os.chdir(record["cwd"])
     os.execvpe(cmd[0], cmd, record["env"])
 

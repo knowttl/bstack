@@ -383,8 +383,8 @@ test('a changed suite selects only the tasks that register it', async t => {
 })
 
 function runner(repo: string, ...args: readonly string[]) {
-  const { NODE_TEST_CONTEXT, ...env } = process.env
-  return spawnSync(process.execPath, ['scripts/test.ts', ...args], { cwd: repo, encoding: 'utf8', env, maxBuffer: 8 * 1024 * 1024 })
+  const { NODE_TEST_CONTEXT, ...inherited } = process.env
+  return spawnSync(process.execPath, ['scripts/test.ts', ...args], { cwd: repo, encoding: 'utf8', env: { ...inherited, BSTACK_TEST_CONCURRENCY: '1' }, maxBuffer: 8 * 1024 * 1024 })
 }
 
 const cachedTasks = ['--task', 'T2.4', '--task', 'history']

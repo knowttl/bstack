@@ -28,10 +28,18 @@ type CapturedCheck = {
   status: string; satisfied: boolean; reason: string | null; execution: Execution | null; order: number
 }
 
-export async function checkCommandPaths<Check extends { command: ChildCommand }>(target: Pick<Target, 'root'>, checks: Check[], paths: string[] = []) {
-  const known = new Set([...paths, ...await repoFiles(target.root),
-    ...readGit(target.root, ['ls-files', '-z']).stdout.split('\0'),
-    ...readGit(target.root, ['ls-tree', '-r', '--name-only', '-z', 'HEAD']).stdout.split('\0')].filter(Boolean))
+export type CheckPathCache = { files?: string[]; lsFiles?: string[]; headTree?: string[]; head?: string | null }
+
+export async function checkCommandPaths<Check extends { command: ChildCommand }>(target: Pick<Target, 'root'>, checks: Check[], paths: string[] = [], cache?: CheckPathCache) {
+  const files = cache?.files ?? await repoFiles(target.root)
+  const lsFiles = cache?.lsFiles ?? readGit(target.root, ['ls-files', '-z']).stdout.split('\0')
+  const headTree = cache?.headTree ?? readGit(target.root, ['ls-tree', '-r', '--name-only', '-z', 'HEAD']).stdout.split('\0')
+  if (cache) {
+    cache.files = files
+    cache.lsFiles = lsFiles
+    cache.headTree = headTree
+  }
+  const known = new Set([...paths, ...files, ...lsFiles, ...headTree].filter(Boolean))
   return new Map(await Promise.all(checks.map(async check => {
     const name = check.command.executable.split(/[\\/]/).at(-1)!.toLowerCase().replace(/\.(exe|cmd|bat)$/, '')
     const resolved: { commands: { executable: string; args: readonly string[]; cwd: string; versionArgs?: readonly string[] }[]; configPaths: string[] } = { commands: [check.command], configPaths: [] }
@@ -57,19 +65,24 @@ export async function checkCommandPaths<Check extends { command: ChildCommand }>
   })))
 }
 
-export async function checkInputState(target: Pick<Target, 'root'>, plan: CheckPlan, planPath: string) {
+export async function checkInputState(target: Pick<Target, 'root'>, plan: CheckPlan, planPath: string, cache?: CheckPathCache) {
   const scopes = plan.checks.flatMap(check => check.inputScopes)
   const globs = scopes.map(pathGlob)
-  const files = await repoFiles(target.root)
+  const stateCache: CheckPathCache = cache ?? {}
+  const files = stateCache.files ?? (stateCache.files = await repoFiles(target.root))
   const declaredPaths = [...scopes.filter(scope => !/[*?]/.test(scope)), ...plan.acceptanceSources.map(source => source.path)]
-  const commandPaths = await checkCommandPaths(target, plan.checks)
+  const commandPaths = await checkCommandPaths(target, plan.checks, [], stateCache)
   const paths = [...declaredPaths, ...[...commandPaths.values()].flat(), ...files.filter(path => globs.some(glob => matchesPath(glob, path)))]
-  const head = readGit(target.root, ['rev-parse', '--verify', 'HEAD'])
+  const baseCommit = stateCache.head !== undefined ? stateCache.head : (() => {
+    const head = readGit(target.root, ['rev-parse', '--verify', 'HEAD'])
+    stateCache.head = head.status === 0 ? head.stdout.trim() : null
+    return stateCache.head
+  })()
   let planContentHash = null
   try { planContentHash = hashBytes(await readFile(planPath)) } catch (error: any) {
     if (error.code !== 'ENOENT') throw error
   }
-  return fingerprint(target, { baseCommit: head.status === 0 ? head.stdout.trim() : null, paths,
+  return fingerprint(target, { baseCommit, paths,
     inputs: { planDigest: hashBytes(canonicalJSON(plan)), planContentHash } })
 }
 

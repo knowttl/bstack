@@ -319,7 +319,13 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
   const portable = inputs.repo === ".";
   const root = await realpath4(target.root);
   const evidenceFile = evidencePath ? await resolveLinks(resolve3(root, evidencePath), true) : null;
-  const gitlinks = new Map(readGit(root, ["ls-files", "--stage", "-z"]).stdout.split("\0").filter((entry) => entry.startsWith("160000 ")).map((entry) => [entry.slice(entry.indexOf("	") + 1), entry.split(" ")[1]]));
+  let gitlinks = null;
+  const getGitlinks = () => {
+    if (!gitlinks) {
+      gitlinks = new Map(readGit(root, ["ls-files", "--stage", "-z"]).stdout.split("\0").filter((entry) => entry.startsWith("160000 ")).map((entry) => [entry.slice(entry.indexOf("	") + 1), entry.split(" ")[1]]));
+    }
+    return gitlinks;
+  };
   const files = [];
   for (const path of [...new Set(paths)].sort()) {
     const resolved = await resolvePath(root, path, void 0, true);
@@ -333,7 +339,7 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
       const info = await stat3(resolved);
       let contentHash = null;
       if (info.isFile() && resolved !== evidenceFile) contentHash = hashBytes(await readFile(resolved));
-      else if (info.isDirectory() && gitlinks.has(path)) {
+      else if (info.isDirectory() && getGitlinks().has(path)) {
         const head = readGit(resolved, ["rev-parse", "--show-toplevel"]);
         const initialized = head.status === 0 && await realpath4(head.stdout.trim()) === resolved;
         const contents = initialized ? await fingerprint({ root: resolved }, {
@@ -342,7 +348,7 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
           inputs: portable ? { repo: "." } : {},
           evidencePath: evidenceFile
         }) : null;
-        contentHash = hashBytes(canonicalJSON({ gitlink: gitlinks.get(path), contents: contents?.fingerprint ?? null }));
+        contentHash = hashBytes(canonicalJSON({ gitlink: getGitlinks().get(path), contents: contents?.fingerprint ?? null }));
       }
       files.push({
         path,
@@ -3556,13 +3562,16 @@ async function exactPathCase(root, input2, allowMissing = false) {
 }
 
 // runtime/scripts/commands/run-checks.ts
-async function checkCommandPaths(target, checks, paths = []) {
-  const known = new Set([
-    ...paths,
-    ...await repoFiles(target.root),
-    ...readGit(target.root, ["ls-files", "-z"]).stdout.split("\0"),
-    ...readGit(target.root, ["ls-tree", "-r", "--name-only", "-z", "HEAD"]).stdout.split("\0")
-  ].filter(Boolean));
+async function checkCommandPaths(target, checks, paths = [], cache) {
+  const files = cache?.files ?? await repoFiles(target.root);
+  const lsFiles = cache?.lsFiles ?? readGit(target.root, ["ls-files", "-z"]).stdout.split("\0");
+  const headTree = cache?.headTree ?? readGit(target.root, ["ls-tree", "-r", "--name-only", "-z", "HEAD"]).stdout.split("\0");
+  if (cache) {
+    cache.files = files;
+    cache.lsFiles = lsFiles;
+    cache.headTree = headTree;
+  }
+  const known = new Set([...paths, ...files, ...lsFiles, ...headTree].filter(Boolean));
   return new Map(await Promise.all(checks.map(async (check) => {
     const name = check.command.executable.split(/[\\/]/).at(-1).toLowerCase().replace(/\.(exe|cmd|bat)$/, "");
     const resolved = { commands: [check.command], configPaths: [] };
@@ -3586,14 +3595,19 @@ async function checkCommandPaths(target, checks, paths = []) {
     return [check, [...new Set([...internal, ...actual].filter((path) => isInside(target.root, path)).map((path) => relative7(target.root, path).split("\\").join("/")).flatMap((path) => [...known].filter((file) => file === path || file.startsWith(path ? `${path}/` : ""))))]];
   })));
 }
-async function checkInputState(target, plan, planPath) {
+async function checkInputState(target, plan, planPath, cache) {
   const scopes = plan.checks.flatMap((check) => check.inputScopes);
   const globs = scopes.map(pathGlob);
-  const files = await repoFiles(target.root);
+  const stateCache = cache ?? {};
+  const files = stateCache.files ?? (stateCache.files = await repoFiles(target.root));
   const declaredPaths = [...scopes.filter((scope) => !/[*?]/.test(scope)), ...plan.acceptanceSources.map((source) => source.path)];
-  const commandPaths = await checkCommandPaths(target, plan.checks);
+  const commandPaths = await checkCommandPaths(target, plan.checks, [], stateCache);
   const paths = [...declaredPaths, ...[...commandPaths.values()].flat(), ...files.filter((path) => globs.some((glob) => matchesPath(glob, path)))];
-  const head = readGit(target.root, ["rev-parse", "--verify", "HEAD"]);
+  const baseCommit = stateCache.head !== void 0 ? stateCache.head : (() => {
+    const head = readGit(target.root, ["rev-parse", "--verify", "HEAD"]);
+    stateCache.head = head.status === 0 ? head.stdout.trim() : null;
+    return stateCache.head;
+  })();
   let planContentHash = null;
   try {
     planContentHash = hashBytes(await readFile8(planPath));
@@ -3601,7 +3615,7 @@ async function checkInputState(target, plan, planPath) {
     if (error.code !== "ENOENT") throw error;
   }
   return fingerprint(target, {
-    baseCommit: head.status === 0 ? head.stdout.trim() : null,
+    baseCommit,
     paths,
     inputs: { planDigest: hashBytes(canonicalJSON(plan)), planContentHash }
   });

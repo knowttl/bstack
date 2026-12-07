@@ -1,17 +1,39 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cpSync } from 'node:fs'
+import { chmodSync, cpSync, mkdirSync, writeFileSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { availableParallelism, cpus, tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { hash } from '../../scripts/lib/test-evidence.ts'
-import { cloneSeed } from './fixture-seed.ts'
+import { cloneSeed, sharedSeedSync } from './fixture-seed.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const bootstrapNpmBinDir = process.platform === 'win32' ? null : sharedSeedSync('bootstrap-fake-npm', directory => {
+  const realNpm = spawnSync('which', ['npm'], { encoding: 'utf8' }).stdout.trim()
+  const version = spawnSync('npm', ['--version'], { encoding: 'utf8' }).stdout.trim()
+  const bin = join(directory, 'bin')
+  mkdirSync(bin, { recursive: true })
+  const shim = join(bin, 'npm')
+  writeFileSync(shim, `#!/bin/sh
+if [ "$1" = "--version" ]; then
+  printf '%s\\n' ${JSON.stringify(version)}
+  exit 0
+fi
+exec ${JSON.stringify(realNpm)} "$@"
+`, 'utf8')
+  chmodSync(shim, 0o755)
+})
+
+function bootstrapEnv() {
+  const { NODE_TEST_CONTEXT, ...inherited } = process.env
+  return bootstrapNpmBinDir
+    ? { ...inherited, PATH: `${join(bootstrapNpmBinDir, 'bin')}${delimiter}${inherited.PATH ?? ''}` }
+    : inherited
+}
 
 async function sandbox(t: import('node:test').TestContext) {
   const directory = await mkdtemp(join(tmpdir(), 'bstack bootstrap '))
@@ -22,8 +44,7 @@ async function sandbox(t: import('node:test').TestContext) {
 }
 
 function run(directory: string, ...args: readonly string[]) {
-  const { NODE_TEST_CONTEXT, ...env } = process.env
-  return spawnSync(process.execPath, [join(directory, 'scripts', 'test.ts'), ...args], { encoding: 'utf8', env })
+  return spawnSync(process.execPath, [join(directory, 'scripts', 'test.ts'), ...args], { encoding: 'utf8', env: bootstrapEnv() })
 }
 
 test('discovery sorts explicit suites and excludes fixture, dependency and evaluation tests', async t => {
@@ -161,9 +182,8 @@ async function evidenceSandbox(t: import('node:test').TestContext, source = "imp
 }
 
 function attach(directory: string, runPath = '.cache/run.json') {
-  const { NODE_TEST_CONTEXT, ...env } = process.env
   return spawnSync(process.execPath, [join(directory, 'scripts', 'task-evidence.ts'), runPath, 'speed'],
-    { cwd: directory, encoding: 'utf8', env })
+    { cwd: directory, encoding: 'utf8', env: bootstrapEnv() })
 }
 
 test('ordinary full-suite invocation retains attachable evidence in a Git checkout', async t => {
