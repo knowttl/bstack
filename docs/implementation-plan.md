@@ -1663,6 +1663,28 @@ It follows the decision of R55.
 
 **Covers:** AC-122 to AC-124.
 
+### T2.20 Add the `design` skill
+
+**Depends on:** T2.12, and the `design check` command from the [design skill decisions](design.md#design-skill-commissioning-decisions-2026-12-06).
+
+**Inputs and outputs:** A feature or project idea in a repo or an empty workspace -> one design document the user approved as exact bytes, ready for `/plan`, with every other file unchanged.
+
+**Verification:** `npm run check`, then `npm test -- --task T2.20`.
+
+**Read:** design "Design skill commissioning decisions" and AC-125 to AC-132.
+
+**Steps**
+
+1. Write `skills/design/SKILL.md`, its four references and an `agents/openai.yaml` that sets `allow_implicit_invocation: true`.
+2. Register `design` in `runtime/skills.json`, route it from `bstack-mode`, name it from `/plan` when no approved design exists, and move routing eval to 1.3.0 with `rt-210` scored as `design`.
+3. Register AC-125 to AC-132; the standalone install, `apply` tests and held-out routing run follow in U4.
+
+**Done when**
+
+- `npm run check` and `npm test -- --task T2.20` pass.
+
+**Covers:** AC-125 to AC-132.
+
 ## Phase 3: Enforcement
 
 Phase evidence from the design: valid cases pass, and seeded violations fail through the maintained command in disposable local copies.
@@ -2255,6 +2277,7 @@ Fixture freshness follows the [evaluation contract](evaluation.md#scenarios-and-
 | T2.17 | AC-112, AC-113, AC-114 | Local TLC charts with a checked project pin, missing-tool blocking and wrong-hash refusal | AC-113 runs offline in `tests/scripts/formal.test.ts`; AC-112 and AC-114 require `BSTACK_TLA2TOOLS_JAR` and Java and skip otherwise. Reader-word and triage evaluations remain deferred. |
 | T2.18 | AC-115, AC-116, AC-117 | Explicit-only start, the one reviewed README write with a dry run that changes nothing, and the audit and draft of a README against the checklist | AC-115 and AC-116 pass in `tests/scripts/readme.test.ts`; AC-117 is planned and the scenario evaluation is deferred. |
 | T2.19 | AC-122, AC-123, AC-124 | Explicit-only start, the one reviewed `.no-mistakes.yaml` write with a dry run that changes nothing, and the explained review profile proposed from a fixture repo's gate config | AC-122 and AC-123 pass in `tests/scripts/no-mistakes-tuning.test.ts`; AC-124 is planned and the scenario evaluation is deferred. |
+| T2.20 | AC-125, AC-126, AC-127, AC-128, AC-129, AC-130, AC-131, AC-132 | Package and routing registration, `design check` on valid and defective designs, the `/plan` round trip, protected writes, principles resolution and the public-repo privacy guard | AC-126, AC-127, AC-128, AC-130 and AC-131 pass in `tests/scripts/design.test.ts` and `tests/scripts/design-privacy.test.ts`; AC-125, AC-129 and AC-132 are planned until U4 adds the install and `apply` tests and the held-out routing run. |
 | T3.1 | AC-14, AC-25, AC-47, AC-59 | Authority reuse and absence of tool presets or development routing | See the [case-by-case evidence inventory](../tests/eval/results/release/approved-evidence.md). |
 | T3.2 | AC-52, AC-60, AC-66 | Valid and private-import, alias-bypass and cycle cases in both stacks | See the [case-by-case evidence inventory](../tests/eval/results/release/approved-evidence.md). |
 | T3.3 | AC-67 | New debt rejection, removed debt and unauthorised baseline growth | See the [case-by-case evidence inventory](../tests/eval/results/release/approved-evidence.md). |
