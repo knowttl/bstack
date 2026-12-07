@@ -152,6 +152,60 @@ test('test-map-gap skips go:embed stubs, test helper files, cross-module-tested 
   assert.deepEqual(refs('test-map-gap').sort(), ['pkg/plain.go:1', 'scripts/deploy.ts:1', 'src/orphan.ts:1', 'web/embed_func.go:1', 'web/real.go:1'])
 })
 
+const gardenContract = (garden: object) => JSON.stringify({ schemaVersion: 1, documents: [], scopes: [], rules: [], checks: [], generators: [], acceptanceSources: [], garden })
+
+test('test-map-gap skips paths declared under garden.testHelpers and garden.gateTools in the project contract', async t => {
+  const refs = await scanClasses(t, {
+    '.bstack/project.json': gardenContract({ testHelpers: ['support/**'], gateTools: ['tooling/*.ts'] }),
+    'src/tested.test.ts': "import { shared } from './shared.ts'\nexport { shared }\n",
+    'src/shared.ts': 'export const shared = 1\n',
+    'support/builders/cart.ts': 'export const cart = 1\n',
+    'tooling/audit-links.ts': 'export const audit = 1\n',
+    'tooling/nested/audit.ts': 'export const nested = 1\n',
+    'src/orphan.ts': 'export const orphan = 1\n'
+  })
+  assert.deepEqual(refs('test-map-gap').sort(), ['src/orphan.ts:1', 'tooling/nested/audit.ts:1'])
+})
+
+test('test-map-gap reports undeclared paths when the project contract has no garden keys', async t => {
+  const refs = await scanClasses(t, {
+    'src/tested.test.ts': "import { shared } from './shared.ts'\nexport { shared }\n",
+    'src/shared.ts': 'export const shared = 1\n',
+    'support/builders/cart.ts': 'export const cart = 1\n',
+    'tooling/audit-links.ts': 'export const audit = 1\n'
+  })
+  assert.deepEqual(refs('test-map-gap').sort(), ['support/builders/cart.ts:1', 'tooling/audit-links.ts:1'])
+})
+
+test('skipped-test treats a conditional skip in a Go helper function as a helper but keeps unconditional skips in Test functions', async t => {
+  const refs = await scanClasses(t, {
+    'pkg/helper_test.go': [
+      'package pkg', '', 'import "testing"', '',
+      'func requireLedger(t testing.TB, ready bool) {',
+      '	t.Helper()',
+      '	if !ready {',
+      '		t.Skip("ledger not ready")',
+      '	}',
+      '}', '',
+      'func requireShelf(t *testing.T, ready bool) {',
+      '	if !ready {',
+      '		t.Skipf("shelf %s", "missing")',
+      '	}',
+      '}', '',
+      'func (s *suite) needCrate(t *testing.T, ready bool) {',
+      '	if !ready { t.Skip("crate") }',
+      '}', '',
+      'func TestCart(t *testing.T) {',
+      '	t.Skip("broken cart")',
+      '}', '',
+      'func TestShelf(t *testing.T) {',
+      '	t.Skipf("broken %s", "shelf")',
+      '}', ''
+    ].join('\n')
+  })
+  assert.deepEqual(refs('skipped-test'), ['pkg/helper_test.go:23', 'pkg/helper_test.go:27'])
+})
+
 test('test-map-gap resolves relative directory imports to index files', async t => {
   const refs = await scanClasses(t, {
     'tests/widgets.test.ts': "import { cart } from '../src/cart'\nconst ledger = require('../src/ledger')\nimport { shelf } from '../src/shelf/'\nimport { crate } from '../src/crate.ts'\nexport { cart, ledger, shelf, crate }\n",
