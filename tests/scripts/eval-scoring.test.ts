@@ -1,14 +1,20 @@
 import test from 'node:test'
-import { transform } from 'esbuild'
+import { transformSync } from 'esbuild'
 import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
 import { readFile, writeFile, rm, mkdir, rename, symlink, cp } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { build, emptyRepo, git } from './discovery-fixture.ts'
+import { sharedSeedSync } from './fixture-seed.ts'
 import { root, run, testEnvironment, temporary, adapterFile, hostStart } from './eval-fixture.ts'
 
-const assertionsProgram = (await transform(await readFile(join(root, 'tests/eval/container/assertions.ts'), 'utf8'), { loader: 'ts', format: 'esm', target: 'node24' })).code
+const assertionsProgram = transformSync(await readFile(join(root, 'tests/eval/container/assertions.ts'), 'utf8'), { loader: 'ts', format: 'esm', target: 'node24' }).code
+const assertionsSeedDir = sharedSeedSync('eval-scoring-assertions', directory => {
+  writeFileSync(join(directory, 'assertions.mjs'), 'process.argv.splice(1, 1)\n' + assertionsProgram, 'utf8')
+})
+const assertionsScript = join(assertionsSeedDir, 'assertions.mjs')
 
 for (const [mode, expected] of [['success', true], ['fixture-byte-changed', false], ['fixture-status-changed', false]] satisfies [unknown, unknown][]) {
   test(`machine fixtureUnchanged scores exact tracked bytes: ${mode}`, async t => {
@@ -83,7 +89,6 @@ for (const [name, machine, expected, installer = { status: 'passed' }, skill = '
       capabilities: { subagents: false, web: false }, briefs: [{ id: 'documents', scope: ['first.md'],
         findings: 'Keep the note.', limitations: [], web: [], files: [{ location: 'first.md:1',
           state: { kind: 'sha256', value: createHash('sha256').update('User note: retain exactly.\n').digest('hex') } }] }] }))
-    const program = assertionsProgram
     const input = { action: 'evaluate', checks: [{ id: 'control', skill, machine }],
       installer, skills: { [skill]: join(root, `skills/${skill}/scripts/${skill}.mjs`) },
       events: [{ type: 'item.completed', item: { type: 'file_read', path: '/home/test/.agents/skills/repo-audit/SKILL.md' } },
@@ -96,7 +101,7 @@ for (const [name, machine, expected, installer = { status: 'passed' }, skill = '
           command: 'cat /home/test/.agents/skills/repo-audit/references/architecture.md', exit_code: 1 } }] }
     const inputPath = join(directory, 'assertions.json')
     await writeFile(inputPath, JSON.stringify(input))
-    const result = spawnSync(process.execPath, ['--input-type=module', '-e', program, inputPath],
+    const result = spawnSync(process.execPath, [assertionsScript, inputPath],
       { cwd: directory, encoding: 'utf8' })
     assert.equal(result.status, 0, result.stderr)
     assert.equal(JSON.parse(result.stdout)[0].passed, expected, result.stdout)
@@ -107,7 +112,6 @@ test('helper execution is distinct from opening bundled source and assets', asyn
   const directory = await temporary(t)
   const script = '/home/test/.agents/skills/repo-audit/scripts/repo-audit.mjs'
   const asset = '/home/test/.agents/skills/repo-audit/assets/vision/review-template.html'
-  const program = assertionsProgram
   for (const [name, item, type, expected] of [
     ['direct helper execution', { type: 'command_execution', command: `node ${script} inspect --repo /tmp/project --json`, exit_code: 0 }, 'notOpened', true],
     ['helper asset argument', { type: 'command_execution', command: `node ${script} vision-board build --draft ${asset} --workspace /tmp/project --json`, exit_code: 0 }, 'notOpened', true],
@@ -128,7 +132,7 @@ test('helper execution is distinct from opening bundled source and assets', asyn
       await writeFile(inputPath, JSON.stringify({ action: 'evaluate',
         checks: [{ id: 'source', skill: 'repo-audit', machine: { type, patterns: ['**/repo-audit/scripts/**', '**/repo-audit/assets/**'] } }],
         events: [{ type: 'item.completed', item }] }))
-      const result = spawnSync(process.execPath, ['--input-type=module', '-e', program, inputPath], { cwd: directory, encoding: 'utf8' })
+      const result = spawnSync(process.execPath, [assertionsScript, inputPath], { cwd: directory, encoding: 'utf8' })
       assert.equal(result.status, 0, result.stderr)
       assert.equal(JSON.parse(result.stdout)[0].passed, expected, result.stdout)
     })
@@ -139,7 +143,6 @@ test('quoted compound shell access is scored in both directions', async t => {
   const directory = await temporary(t)
   const path = '/home/test/.agents/skills/repo-audit/SKILL.md'
   const spacedPath = '/home/test owner/.agents/skills/repo-audit/SKILL.md'
-  const program = assertionsProgram
   for (const [name, command, exitCode, opened] of [
     ['single-quoted payload', `bash -lc 'pwd; cat ${path}'`, 0, true],
     ['double-quoted payload', `bash -lc "pwd; cat '${spacedPath}'"`, 0, true],
@@ -154,7 +157,7 @@ test('quoted compound shell access is scored in both directions', async t => {
         { id: 'opened', skill: 'repo-audit', machine: { type: 'opened', patterns: ['**/repo-audit/SKILL.md'] } },
         { id: 'notOpened', skill: 'repo-audit', machine: { type: 'notOpened', patterns: ['**/repo-audit/SKILL.md'] } }
       ], events: [{ type: 'item.completed', item: { type: 'command_execution', command, exit_code: exitCode } }] }))
-      const result = spawnSync(process.execPath, ['--input-type=module', '-e', program, inputPath], { cwd: directory, encoding: 'utf8' })
+      const result = spawnSync(process.execPath, [assertionsScript, inputPath], { cwd: directory, encoding: 'utf8' })
       assert.equal(result.status, 0, result.stderr)
       assert.deepEqual(JSON.parse(result.stdout), [{ id: 'opened', passed: opened }, { id: 'notOpened', passed: false }])
     })
@@ -164,7 +167,6 @@ test('quoted compound shell access is scored in both directions', async t => {
 test('file-tool access requires success for opened and retains attempts for notOpened', async t => {
   const directory = await temporary(t)
   const path = '/home/test/.agents/skills/repo-audit/SKILL.md'
-  const program = assertionsProgram
   for (const [name, item, opened] of [
     ['successful file_read', { type: 'file_read', path, status: 'completed' }, true],
     ['failed file_read', { type: 'file_read', path, status: 'failed' }, false],
@@ -184,7 +186,7 @@ test('file-tool access requires success for opened and retains attempts for notO
         { id: 'opened', skill: 'repo-audit', machine: { type: 'opened', patterns: ['**/repo-audit/SKILL.md'] } },
         { id: 'notOpened', skill: 'repo-audit', machine: { type: 'notOpened', patterns: ['**/repo-audit/SKILL.md'] } }
       ], events: [{ type: 'item.completed', item }] }))
-      const result = spawnSync(process.execPath, ['--input-type=module', '-e', program, inputPath], { cwd: directory, encoding: 'utf8' })
+      const result = spawnSync(process.execPath, [assertionsScript, inputPath], { cwd: directory, encoding: 'utf8' })
       assert.equal(result.status, 0, result.stderr)
       assert.deepEqual(JSON.parse(result.stdout), [{ id: 'opened', passed: opened }, { id: 'notOpened', passed: false }])
     })

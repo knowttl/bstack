@@ -118,7 +118,7 @@ export async function containerTurn(record: HostedRecord, args: readonly string[
       const cacheKey = `${root}\0${record.sourceRevision}`
       let cached = assertionProgramCache.get(cacheKey)
       if (!cached) {
-        cached = (async () => (await (await import('esbuild')).transform(committed('tests/eval/container/assertions.ts').toString('utf8'), { loader: 'ts', format: 'esm', target: 'node24' })).code)()
+        cached = (async () => (await import('esbuild')).transformSync(committed('tests/eval/container/assertions.ts').toString('utf8'), { loader: 'ts', format: 'esm', target: 'node24' }).code)()
         assertionProgramCache.set(cacheKey, cached)
       }
       program = await cached

@@ -56,7 +56,7 @@ export async function fixtureHash(name: string) {
   if (source !== name) {
     const sanitySource = await readFile(join(directory, name, 'sanity.ts'), 'utf8')
     if (sanitySource.includes('sanity.ts')) {
-      const transformed = (await (await import('esbuild')).transform(sanitySource, { loader: 'ts', format: 'esm', target: 'node24' })).code
+      const transformed = (await import('esbuild')).transformSync(sanitySource, { loader: 'ts', format: 'esm', target: 'node24' }).code
       if (parse(transformed, { ecmaVersion: 'latest', sourceType: 'module' }).body.some(node => node.type === 'ImportDeclaration' &&
           resolve(directory, name, node.source.value as string) === join(directory, source, 'sanity.ts'))) {
         await collect(join(directory, source, 'sanity.ts'), `${source}/sanity.ts`)

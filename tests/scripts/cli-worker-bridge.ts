@@ -15,6 +15,7 @@ const child = spawn(process.execPath, [workerPath], {
   stdio: ['pipe', 'ignore', 'ignore', 'pipe']
 })
 const stdin = child.stdin!
+stdin.on('error', () => {})
 const responses = createInterface({ input: child.stdio[3] as Readable, crlfDelay: Infinity })
 const iterator = responses[Symbol.asyncIterator]()
 

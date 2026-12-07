@@ -249,7 +249,7 @@ A suite registered by an `always` task, which the gate selects for every change,
 Passing suites record a hash of those inputs in `.cache/suite-passes.json`; a missing, stale or unreadable entry runs the suite again.
 `npm test` without arguments ignores these records and runs every suite, as the full baseline and the evidence capture require.
 Full-suite runs (`npm test` without arguments) also record `.cache/full-suite-timing.json` and enforce a 5-minute (300000 ms) wall-time budget (`BSTACK_TEST_BUDGET_MS` overrides the limit for testing; forcing `BSTACK_TEST_CONCURRENCY` below the default disables enforcement unless `BSTACK_TEST_BUDGET_MS` is also set).
-To avoid flaking under transient external host overload (1-minute load average above 1.5x CPU cores), an over-budget run warns instead of failing only when unchanged inputs already recorded a passing in-budget run; new regressions always fail, and `scripts/check-test-budget.ts` (run by `npm run check`) re-checks the current commit's recorded timing when present.
+To avoid flaking under transient external host overload (1-minute load average above 1.5x effective cores), an over-budget run warns instead of failing only when unchanged inputs already recorded a passing in-budget run; new regressions always fail, and `scripts/check-test-budget.ts` (run by `npm run check`) re-checks the current commit's recorded timing when present.
 
 [`tests/affected.json`](../tests/affected.json) is the source-to-suite and protocol-dependency map.
 Command entries name task IDs and reverse dependents, including file imports and callers that exchange serialized protocols without imports.

@@ -9,12 +9,12 @@ import { git, runMaintenance as run } from './discovery-fixture.ts'
 import { cloneSeed } from './fixture-seed.ts'
 import { hashBytes } from '../../runtime/scripts/lib/fingerprint.ts'
 import { baseText } from '../../runtime/scripts/lib/evidence-policy.ts'
-import { transform } from 'esbuild'
+import { transformSync } from 'esbuild'
 
 const designPath = fileURLToPath(new URL('../fixtures/maintenance/DESIGN.md', import.meta.url))
 const pricePath = fileURLToPath(new URL('../fixtures/maintenance/price.ts', import.meta.url))
 const designContent = await readFile(designPath)
-const priceCode = (await transform(await readFile(pricePath, 'utf8'), { loader: 'ts', format: 'esm', target: 'node24' })).code
+const priceCode = transformSync(await readFile(pricePath, 'utf8'), { loader: 'ts', format: 'esm', target: 'node24' }).code
 
 type Fixture = Awaited<ReturnType<typeof maintenanceRepo>> & {
   base: string

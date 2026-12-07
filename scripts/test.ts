@@ -415,8 +415,9 @@ try {
     const budgetPath = join(root, '.cache', 'full-suite-timing.json')
     const budgetEnforced = explicitBudget !== undefined || Number(concurrency) >= defaultConcurrency
     const cpuCount = cpus().length
+    const effectiveCores = Math.min(cpuCount, availableParallelism())
     const loadAvg1m = Number(loadavg()[0].toFixed(2))
-    const overloaded = cpuCount > 0 && loadAvg1m > cpuCount * 1.5
+    const overloaded = effectiveCores > 0 && loadAvg1m > effectiveCores * 1.5
     const sourceRevision = capture ? binding.sourceRevision : null
     const inputsDigest = capture ? evidence.hash(JSON.stringify(binding.inputs)) : null
     let previous: { schemaVersion?: number; passed?: boolean; budgetExceeded?: boolean; sourceRevision?: string | null; inputsDigest?: string | null } | null = null

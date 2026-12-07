@@ -1,5 +1,5 @@
 import test from 'node:test'
-import { transform } from 'esbuild'
+import { transformSync } from 'esbuild'
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, writeFile, mkdir, rm, readdir, symlink, copyFile, chmod } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -283,7 +283,7 @@ for (const mode of ['success', 'container-extra-mount']) {
     await mkdir(loginSource)
     await writeFile(join(loginSource, '.credentials.json'), 'fixture-login-only')
     await symlink(join(root, 'tests/inputs/docker.ts'), join(bin, 'docker'))
-    await writeFile(join(bin, 'claude'), (await transform(await readFile(join(root, 'tests/inputs/fake-judge.ts'), 'utf8'), {loader: 'ts', format: 'esm', target: 'node24'})).code)
+    await writeFile(join(bin, 'claude'), transformSync(await readFile(join(root, 'tests/inputs/fake-judge.ts'), 'utf8'), { loader: 'ts', format: 'esm', target: 'node24' }).code)
     await chmod(join(bin, 'claude'), 0o755)
     await writeFile(join(directory, 'adapter.json'), JSON.stringify({ args: [mode] }))
     const env = { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`,
