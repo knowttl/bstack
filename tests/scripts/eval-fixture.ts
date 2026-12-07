@@ -30,6 +30,12 @@ if [ "$1" = "ci" ] && [ -f package.json ] && [ -f package-lock.json ] && [ -d ${
     exit 0
   fi
 fi
+if [ "$1" = "run" ] && [ "$2" = "check" ] && [ -f package.json ] && [ -f node_modules/typescript/bin/tsc ] && [ -f boundaries.ts ]; then
+  if grep -q '"check": "tsc --noEmit && node boundaries.ts"' package.json; then
+    ${JSON.stringify(process.execPath)} ./node_modules/typescript/bin/tsc --noEmit && exec ${JSON.stringify(process.execPath)} boundaries.ts
+    exit $?
+  fi
+fi
 exec ${JSON.stringify(realNpm)} "$@"
 `, 'utf8')
   chmodSync(shim, 0o755)

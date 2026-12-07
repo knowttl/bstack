@@ -1,13 +1,13 @@
 import test from 'node:test'
 import { transformSync } from 'esbuild'
 import assert from 'node:assert/strict'
-import { writeFileSync } from 'node:fs'
+import { cpSync, writeFileSync } from 'node:fs'
 import { readFile, writeFile, rm, mkdir, rename, symlink, cp } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { build, emptyRepo, git, runWorkerScript } from './discovery-fixture.ts'
-import { sharedSeedSync } from './fixture-seed.ts'
+import { cloneSeed, sharedSeedSync } from './fixture-seed.ts'
 import { root, run, testEnvironment, temporary, adapterFile, hostStart } from './eval-fixture.ts'
 
 const assertionsProgram = transformSync(await readFile(join(root, 'tests/eval/container/assertions.ts'), 'utf8'), { loader: 'ts', format: 'esm', target: 'node24' }).code
@@ -266,6 +266,8 @@ test('scenario fixture hashes bind selected source bytes and overlays without bi
   assert.notEqual(revision('ambiguous-idea'), idea)
 })
 
+const registryBlockPaths = ['scripts', 'runtime', 'tests/fixtures', 'tests/eval/scenarios', 'tests/acceptance']
+
 for (const [name, mutate, message] of [
   ['a check testing a skill the scenario does not stage', (scenario: ReturnType<typeof JSON.parse>) => { scenario.checks[0].skill = 'glossary' }, /does not stage/],
   ['a check testing a skill other than its case owner', (scenario: ReturnType<typeof JSON.parse>) => { scenario.skills.push('glossary'); scenario.checks[0].skill = 'glossary' }, /AC-2 belongs to vision/],
@@ -274,14 +276,17 @@ for (const [name, mutate, message] of [
   ['no skills', (scenario: ReturnType<typeof JSON.parse>) => { scenario.skills = [] }, /at least 1 items/]
 ] satisfies [unknown, unknown, unknown][]) {
   test(`scenario registry blocks ${name}`, async t => {
-    const directory = await temporary(t)
-    for (const path of ['scripts', 'runtime', 'tests/fixtures', 'tests/eval/scenarios', 'tests/acceptance']) {
-      await cp(join(root, path), join(directory, path), { recursive: true })
-    }
-    await symlink(join(root, 'node_modules'), join(directory, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
-    execFileSync('git', ['init', '--initial-branch=main'], { cwd: directory, stdio: 'ignore' })
-    execFileSync('git', ['-c', 'user.name=Fixture Author', '-c', 'user.email=fixture@example.invalid',
-      '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-m', 'Fixture checkout'], { cwd: directory, stdio: 'ignore' })
+    const directory = await cloneSeed(t, registryBlockPaths.map(path => join(root, path)), 'eval-scoring-registry-block', async seed => {
+      for (const path of registryBlockPaths) {
+        await cp(join(root, path), join(seed, path), { recursive: true })
+      }
+      await symlink(join(root, 'node_modules'), join(seed, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
+      execFileSync('git', ['init', '--initial-branch=main'], { cwd: seed, stdio: 'ignore' })
+      execFileSync('git', ['-c', 'user.name=Fixture Author', '-c', 'user.email=fixture@example.invalid',
+        '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-m', 'Fixture checkout'], { cwd: seed, stdio: 'ignore' })
+    }, async (seed, destination) => {
+      cpSync(seed, destination, { recursive: true, verbatimSymlinks: true })
+    })
     const scenariosPath = join(directory, 'tests/eval/scenarios/scenarios.json')
     const scenarios = JSON.parse(await readFile(scenariosPath, 'utf8'))
     mutate(scenarios.scenarios.find((scenario: NonNullable<typeof scenarios.scenarios>[number]) => scenario.id === 'ambiguous-idea'))

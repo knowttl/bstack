@@ -77,6 +77,7 @@ async function fixture(t: import('node:test').TestContext, repository?: string) 
     runIds: Array.from({ length: 5 }, (_, index) => `${item.id}-${mode}-${index}`)
   }))))
   const records = new Map<string, SyntheticRecord>()
+  const writtenRecords = new Map<string, string>()
   const mutateRecords: ((records: Map<string, SyntheticRecord>) => void)[] = []
   async function run(version = '0.1.1') {
     for (const row of rows) for (const id of row.runIds) {
@@ -102,8 +103,11 @@ async function fixture(t: import('node:test').TestContext, repository?: string) 
     }
     for (const mutate of mutateRecords) mutate(records)
     await Promise.all([...records].map(async ([id, record]) => {
+      const encoded = JSON.stringify(record)
+      if (writtenRecords.get(id) === encoded) return
       await mkdir(join(directory, id), { recursive: true })
-      await writeFile(join(directory, id, 'run.json'), JSON.stringify(record))
+      await writeFile(join(directory, id, 'run.json'), encoded)
+      writtenRecords.set(id, encoded)
     }))
     await writeFile(join(directory, 'ledger.jsonl'), rows.map((row) => JSON.stringify(row)).join('\n') + '\n')
     await writeFile(join(directory, 'checks.json'), JSON.stringify(report))
