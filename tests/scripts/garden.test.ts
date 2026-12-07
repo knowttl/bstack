@@ -106,3 +106,228 @@ test('extra signals merge into clusters without duplicating repo-local hits', as
   assert.equal(invalid.problems[0].code, 'invalid-extra-signals')
   assert.equal(JSON.parse(await readFile(extra, 'utf8')).findings[0].class, 'mood')
 })
+
+async function scanClasses(t: import('node:test').TestContext, files: Record<string, string>) {
+  const { repo } = await emptyRepo(t)
+  await commit(repo, files, 'feat: add modules')
+  const result = runGarden('scan', repo)
+  const all = [...result.data.clusters, ...result.data.belowThreshold] as Cluster[]
+  return (name: string) => all.find(entry => entry.class === name)?.evidence.map(entry => entry.ref) ?? []
+}
+
+const goSource = (name: string) => `package tool\n\nfunc ${name}() int { return 1 }\n`
+const goTest = (name: string) => `package tool\n\nimport "testing"\n\nfunc Test${name}(t *testing.T) { _ = ${name}() }\n`
+
+test('test-map-gap counts a Go file as tested by any test in its package directory and skips agent skill helpers', async t => {
+  const refs = await scanClasses(t, {
+    'cmd/tool/alpha.go': goSource('Alpha'),
+    'cmd/tool/beta.go': goSource('Beta'),
+    'cmd/tool/main_test.go': goTest('Alpha'),
+    'cmd/other/gamma.go': goSource('Gamma'),
+    'cmd/other/delta.go': goSource('Delta'),
+    '.agents/skills/verify/helper.mjs': 'export const helper = 1\n',
+    '.agents/skills/verify/other.mjs': 'export const other = 1\n'
+  })
+  assert.deepEqual(refs('test-map-gap').sort(), ['cmd/other/delta.go:1', 'cmd/other/gamma.go:1'])
+})
+
+test('test-map-gap skips go:embed stubs, test helper files, cross-module-tested modules and scripts gate tools', async t => {
+  const refs = await scanClasses(t, {
+    'src/tested.test.ts': "import { shared } from './shared.ts'\nimport helper from '../lib/helper'\nconst loaded = require('./loaded.cjs')\nexport { shared, helper, loaded }\n",
+    'src/shared.ts': 'export const shared = 1\n',
+    'lib/helper.ts': 'export default 1\n',
+    'src/loaded.cjs': 'module.exports = 1\n',
+    'src/orphan.ts': 'export const orphan = 1\n',
+    'web/assets.go': 'package web\n\nimport "embed"\n\n//go:embed static/*\nvar Static embed.FS\n',
+    'web/real.go': 'package web\n\nfunc Real() int { return 1 }\n',
+    'web/embed_func.go': 'package web\n\nimport "embed"\n\n//go:embed note.txt\nvar note string\n\nfunc Note() string { return note }\n',
+    'pkg/store_testhelpers.go': goSource('Fixture'),
+    'pkg/testutil/builders.go': goSource('Builder'),
+    'pkg/testdata/sample.go': goSource('Sample'),
+    'pkg/plain.go': goSource('Plain'),
+    'scripts/gate-coverage.ts': 'export const gate = 1\n',
+    'scripts/check-links.mjs': 'export const check = 1\n',
+    'scripts/deploy.ts': 'export const deploy = 1\n'
+  })
+  assert.deepEqual(refs('test-map-gap').sort(), ['pkg/plain.go:1', 'scripts/deploy.ts:1', 'src/orphan.ts:1', 'web/embed_func.go:1', 'web/real.go:1'])
+})
+
+test('god-file excludes tests and vendored or minified files and cites the largest file first', async t => {
+  const lines = (count: number, name: string) => Array.from({ length: count }, (_, index) => `export const ${name}${index} = ${index}\n`).join('')
+  const files: Record<string, string> = {
+    'src/zeta.ts': lines(520, 'zeta'),
+    'src/mid.ts': lines(600, 'mid'),
+    'src/top.ts': lines(900, 'top'),
+    'src/top.test.ts': lines(2000, 'spec'),
+    'tests/bulk.ts': lines(2000, 'bulk'),
+    'assets/lib-1.2.min.js': lines(3000, 'lib'),
+    'vendor/dep/index.js': lines(3000, 'dep')
+  }
+  for (let index = 0; index < 12; index++) files[`src/a${index}.ts`] = lines(501, `a${index}`)
+  const refs = await scanClasses(t, files)
+  assert.equal(refs('god-file')[0], 'src/top.ts:1')
+  assert.equal(refs('god-file')[1], 'src/mid.ts:1')
+  assert.ok(refs('god-file').every(ref => ref.startsWith('src/') && !ref.includes('.test.')))
+})
+
+test('skipped-test ignores environment and executable guards but keeps unconditional skips', async t => {
+  const refs = await scanClasses(t, {
+    'pkg/guard_test.go': [
+      'package pkg', '', 'import ("os"; "os/exec"; "testing")', '',
+      'func TestBrowser(t *testing.T) {',
+      '\tif _, err := exec.LookPath("chromium"); err != nil {',
+      '\t\tt.Skip("browser is required")',
+      '\t}',
+      '}', '',
+      'func TestEnv(t *testing.T) {',
+      '\tif os.Getenv("OPT_IN") == "" {',
+      '\t\tt.Skip("opt in")',
+      '\t}',
+      '}', '',
+      'func TestBroken(t *testing.T) {',
+      '\tt.Skip("broken")',
+      '}', ''
+    ].join('\n'),
+    'tests/guard.test.ts': [
+      "import test from 'node:test'",
+      "test('needs token', { skip: !process.env.TOKEN }, () => {})",
+      "if (!process.env.OPT_IN) test.skip('opt in', () => {})",
+      "test.skip('broken', () => {})", ''
+    ].join('\n')
+  })
+  assert.deepEqual(refs('skipped-test').sort(), ['pkg/guard_test.go:18', 'tests/guard.test.ts:4'])
+})
+
+test('skipped-test ignores a Go skip behind a two-line environment or executable guard', async t => {
+  const refs = await scanClasses(t, {
+    'pkg/guard_test.go': [
+      'package pkg', '', 'import ("os"; "os/exec"; "testing")', '',
+      'func TestBrowser(t *testing.T) {',
+      '\t_, err := exec.LookPath("chromium")',
+      '\tif err != nil {',
+      '\t\tt.Skip("browser is required")',
+      '\t}',
+      '}', '',
+      'func TestEnv(t *testing.T) {',
+      '\topt := os.Getenv("OPT_IN")',
+      '\tif opt == "" {',
+      '\t\tt.Skip("opt in")',
+      '\t}',
+      '}', '',
+      'func TestBroken(t *testing.T) {',
+      '\tready := true',
+      '\tif ready {',
+      '\t\tt.Skip("broken")',
+      '\t}',
+      '}', ''
+    ].join('\n')
+  })
+  assert.deepEqual(refs('skipped-test'), ['pkg/guard_test.go:22'])
+})
+
+test('skipped-test ignores skip calls inside raw strings and quoted strings', async t => {
+  const refs = await scanClasses(t, {
+    'pkg/fixture_test.go': [
+      'package pkg', '', 'import "testing"', '',
+      'func TestFixture(t *testing.T) {',
+      '\tsource := `package fixture',
+      '',
+      'func TestInner(t *testing.T) {',
+      '\tt.Skip("skipped after the fix")',
+      '}`',
+      '\t_ = source',
+      '\tquoted := "t.Skip(\\"x\\")"',
+      '\t_ = quoted',
+      '\tt.Skip("real")',
+      '}', ''
+    ].join('\n'),
+    'tests/fixture.test.ts': [
+      "import test from 'node:test'",
+      'const body = `',
+      "test.skip('inner', () => {})",
+      '`',
+      "test.skip('real', () => {})", ''
+    ].join('\n')
+  })
+  assert.deepEqual(refs('skipped-test').sort(), ['pkg/fixture_test.go:14', 'tests/fixture.test.ts:5'])
+})
+
+test('todo and workaround markers are not mined from Markdown prose', async t => {
+  const refs = await scanClasses(t, {
+    'README.md': '# Tool\n\n<!-- TODO: expand this -->\n- # TODO list of the node runner\n',
+    'docs/guide.md': '# Guide\n\n<!-- HACK: prose -->\n',
+    'src/a.ts': '// TODO: real\nexport const a = 1\n',
+    'src/b.ts': '// TODO: real too\nexport const b = 1\n'
+  })
+  assert.deepEqual(refs('todo').sort(), ['src/a.ts:1', 'src/b.ts:1'])
+  assert.deepEqual(refs('workaround'), [])
+})
+
+test('extra signals accept the review-limit, retired-check, head-mismatch and merge-conflict classes with their routes', async t => {
+  const { directory, repo } = await emptyRepo(t)
+  await commit(repo, { 'src/a.ts': 'export const a = 1\n' }, 'feat: add module')
+  const extra = join(directory, 'signals.json')
+  const expected: Record<string, string> = {
+    'review-limit-hold': '/verification correct',
+    'retired-local-check-failure': '/maintenance sweep',
+    'pr-head-mismatch-race': '/verification correct',
+    'merge-conflict': '/verification correct'
+  }
+  await writeFile(extra, JSON.stringify({ findings: Object.keys(expected).flatMap(name => [
+    { class: name, ref: 'src/a.ts:1', note: 'synthetic' },
+    { class: name, ref: 'src/a.ts:2', note: 'synthetic' }
+  ]) }))
+  const result = runGarden('scan', repo, process.env, ['--extra-signals', extra])
+  assert.equal(result.exit, 0)
+  assert.deepEqual(Object.fromEntries(result.data.clusters.map((cluster: Cluster) => [cluster.class, [cluster.count, cluster.route]])),
+    Object.fromEntries(Object.entries(expected).map(([name, route]) => [name, [2, route]])))
+})
+
+test('skipped-test ignores Python decorators inside triple-quoted strings but keeps real ones', async t => {
+  for (const quote of ['"""', "'''"]) {
+    const refs = await scanClasses(t, {
+      'tests/test_fixture.py': [
+        `source = ${quote}`,
+        '@pytest.mark.skip(reason="example one")',
+        'def test_inner_one(): pass',
+        '@pytest.mark.skip(reason="example two")',
+        'def test_inner_two(): pass',
+        quote,
+        '@pytest.mark.skip(reason="real")',
+        'def test_outer():',
+        '    assert source', ''
+      ].join('\n')
+    })
+    assert.deepEqual(refs('skipped-test'), ['tests/test_fixture.py:7'])
+  }
+})
+
+test('skipped-test ignores triple quotes inside Python comments', async t => {
+  const refs = await scanClasses(t, {
+    'tests/test_fixture.py': [
+      '# docs use """ for examples',
+      'source = """',
+      '@pytest.mark.skip(reason="example one")',
+      'def test_inner_one(): pass',
+      '@pytest.mark.skip(reason="example two")',
+      'def test_inner_two(): pass',
+      '"""', ''
+    ].join('\n')
+  })
+  assert.deepEqual(refs('skipped-test'), [])
+})
+
+test('skipped-test ignores triple quotes inside ordinary Python strings', async t => {
+  for (const delimiter of [`'"""'`, `"'''"`, `r'"""'`, `'a\\'"""'`]) {
+    const refs = await scanClasses(t, {
+      'tests/test_fixture.py': [
+        `delimiter = ${delimiter}`,
+        '@pytest.mark.skip(reason="real one")',
+        'def test_one(): pass',
+        '@pytest.mark.skip(reason="real two")',
+        'def test_two(): pass', ''
+      ].join('\n')
+    })
+    assert.deepEqual(refs('skipped-test'), ['tests/test_fixture.py:2', 'tests/test_fixture.py:4'])
+  }
+})

@@ -9,7 +9,7 @@
         "type": "object",
         "required": ["class", "ref"],
         "properties": {
-          "class": { "enum": ["revert", "workaround", "flaky-test", "review-comment", "exception-landed", "god-file", "boundary", "skipped-test", "todo", "test-map-gap"] },
+          "class": { "enum": ["revert", "workaround", "flaky-test", "review-comment", "exception-landed", "god-file", "boundary", "skipped-test", "todo", "test-map-gap", "review-limit-hold", "retired-local-check-failure", "pr-head-mismatch-race", "merge-conflict"] },
           "ref": { "type": "string", "pattern": "^(?:commit:[0-9a-f]{7,64}|[^:\\s][^:]*:\\d+)$" },
           "note": { "type": "string" }
         }
