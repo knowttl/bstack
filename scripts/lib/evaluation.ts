@@ -195,7 +195,7 @@ export async function checkRegistry(path: string) {
     const passed = new Map()
     const failed = new Map()
     ;(async () => {
-      for await (const event of run({ files, isolation: 'none', testNamePatterns: allNames.map(name => new RegExp('^' + RegExp.escape(name) + '$')) })) {
+      for await (const event of run({ files, isolation: 'none', concurrency: 1, testNamePatterns: allNames.map(name => new RegExp('^' + RegExp.escape(name) + '$')) })) {
         const file = event.data.file ? resolve(event.data.file) : null
         if (!file) continue
         if (event.type === 'test:pass' && !event.data.skip && !event.data.todo) {
