@@ -470,7 +470,7 @@ test('full-suite runs record timing and load without failing on the budget thems
   assert.equal(record.passed, true)
   assert.equal(record.enforced, true)
   assert.equal(record.budgetMs, 60000)
-  assert.equal(typeof record.peakLoad1m, 'number')
+  assert.equal(typeof record.startLoad1m, 'number')
   assert.ok(record.cpus > 0 && record.availableParallelism > 0)
   assert.ok(record.durationMs > 0 && record.durationMs < 60000)
 
@@ -501,12 +501,12 @@ test('task runs write no full-suite timing record', async t => {
   await assert.rejects(readFile(join(directory, '.cache', 'full-suite-timing.json'), 'utf8'), { code: 'ENOENT' })
 })
 
-test('check-test-budget enforces the budget only when peak load stayed under 1 per core', async t => {
+test('check-test-budget enforces the budget only when start load was under 1 per core', async t => {
   const directory = await sandbox(t)
   const timingPath = join(directory, 'timing.json')
   const baseRecord = {
     schemaVersion: 2, sourceRevision: null, durationMs: 310000, budgetMs: 300000, passed: true, enforced: true,
-    workers: 5, availableParallelism: 8, cpus: 12, peakLoad1m: 3,
+    workers: 5, availableParallelism: 8, cpus: 12, startLoad1m: 3,
     slowestSuites: [{ suite: 'tests/scripts/evidence-validate.test.ts', durationMs: 60000 }]
   }
   const check = async (patch: Record<string, unknown>) => {
@@ -514,28 +514,28 @@ test('check-test-budget enforces the budget only when peak load stayed under 1 p
     return spawnSync(process.execPath, [join(root, 'scripts', 'check-test-budget.ts'), '--file', timingPath], { encoding: 'utf8' })
   }
 
-  const regressed = await check({ peakLoad1m: 3 })
+  const regressed = await check({ startLoad1m: 3 })
   assert.equal(regressed.status, 1, regressed.stderr + regressed.stdout)
-  assert.match(regressed.stderr, /310\.0s exceeded 300\.0s budget at peak load 3\.00 on 8 cores/)
+  assert.match(regressed.stderr, /310\.0s exceeded 300\.0s budget at start load 3\.00 on 8 cores/)
   assert.match(regressed.stderr, /evidence-validate\.test\.ts/)
 
-  const loaded = await check({ peakLoad1m: 8 })
+  const loaded = await check({ startLoad1m: 8 })
   assert.equal(loaded.status, 0, loaded.stderr + loaded.stdout)
-  assert.match(loaded.stdout, /test-budget: skipped \(peak load 8\.00 was not under 1 per core on 8 cores/)
+  assert.match(loaded.stdout, /test-budget: skipped \(start load 8\.00 was not under 1 per core on 8 cores/)
 
-  const loadedAndFast = await check({ peakLoad1m: 20, durationMs: 120000 })
+  const loadedAndFast = await check({ startLoad1m: 20, durationMs: 120000 })
   assert.equal(loadedAndFast.status, 0, loadedAndFast.stderr + loadedAndFast.stdout)
-  assert.match(loadedAndFast.stdout, /skipped \(peak load 20\.00/)
+  assert.match(loadedAndFast.stdout, /skipped \(start load 20\.00/)
 
-  const withinBudget = await check({ peakLoad1m: 3, durationMs: 120000 })
+  const withinBudget = await check({ startLoad1m: 3, durationMs: 120000 })
   assert.equal(withinBudget.status, 0, withinBudget.stderr + withinBudget.stdout)
-  assert.match(withinBudget.stdout, /test-budget: passed \(120\.0s \/ 300\.0s at peak load 3\.00 on 8 cores\)/)
+  assert.match(withinBudget.stdout, /test-budget: passed \(120\.0s \/ 300\.0s at start load 3\.00 on 8 cores\)/)
 
   const reduced = await check({ enforced: false })
   assert.equal(reduced.status, 0, reduced.stderr + reduced.stdout)
   assert.match(reduced.stdout, /skipped \(run used reduced concurrency/)
 
-  const failedRun = await check({ durationMs: 120000, passed: false, peakLoad1m: 20 })
+  const failedRun = await check({ durationMs: 120000, passed: false, startLoad1m: 20 })
   assert.equal(failedRun.status, 1)
   assert.match(failedRun.stderr, /latest full-suite run did not pass/)
 

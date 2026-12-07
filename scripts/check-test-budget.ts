@@ -17,7 +17,7 @@ type TimingRecord = {
   enforced: boolean
   availableParallelism: number
   cpus: number
-  peakLoad1m: number
+  startLoad1m: number
   slowestSuites: SuiteEntry[]
 }
 
@@ -58,7 +58,7 @@ function isTimingRecord(value: unknown): value is TimingRecord {
     typeof record.enforced === 'boolean' &&
     typeof record.availableParallelism === 'number' && record.availableParallelism > 0 &&
     typeof record.cpus === 'number' && record.cpus > 0 &&
-    typeof record.peakLoad1m === 'number' && Number.isFinite(record.peakLoad1m) && record.peakLoad1m >= 0 &&
+    typeof record.startLoad1m === 'number' && Number.isFinite(record.startLoad1m) && record.startLoad1m >= 0 &&
     Array.isArray(record.slowestSuites)
 }
 
@@ -98,13 +98,13 @@ try {
     process.exitCode = 1
   } else if (!parsed.enforced) {
     console.log(`test-budget: skipped (run used reduced concurrency; ${(parsed.durationMs / 1000).toFixed(1)}s)`)
-  } else if (parsed.peakLoad1m >= cores) {
-    console.log(`test-budget: skipped (peak load ${parsed.peakLoad1m.toFixed(2)} was not under 1 per core on ${cores} cores; ${(parsed.durationMs / 1000).toFixed(1)}s)`)
+  } else if (parsed.startLoad1m >= cores) {
+    console.log(`test-budget: skipped (start load ${parsed.startLoad1m.toFixed(2)} was not under 1 per core on ${cores} cores; ${(parsed.durationMs / 1000).toFixed(1)}s)`)
   } else if (parsed.durationMs > limit) {
-    console.error(`test-budget: failed (full-suite wall time ${(parsed.durationMs / 1000).toFixed(1)}s exceeded ${(limit / 1000).toFixed(1)}s budget at peak load ${parsed.peakLoad1m.toFixed(2)} on ${cores} cores).${formatSlowest(parsed.slowestSuites)}`)
+    console.error(`test-budget: failed (full-suite wall time ${(parsed.durationMs / 1000).toFixed(1)}s exceeded ${(limit / 1000).toFixed(1)}s budget at start load ${parsed.startLoad1m.toFixed(2)} on ${cores} cores).${formatSlowest(parsed.slowestSuites)}`)
     process.exitCode = 1
   } else {
-    console.log(`test-budget: passed (${(parsed.durationMs / 1000).toFixed(1)}s / ${(limit / 1000).toFixed(1)}s at peak load ${parsed.peakLoad1m.toFixed(2)} on ${cores} cores)`)
+    console.log(`test-budget: passed (${(parsed.durationMs / 1000).toFixed(1)}s / ${(limit / 1000).toFixed(1)}s at start load ${parsed.startLoad1m.toFixed(2)} on ${cores} cores)`)
   }
 } catch (error) {
   console.error(`test-budget: ${(error as Error).message}`)

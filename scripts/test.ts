@@ -288,8 +288,7 @@ try {
     ...(process.env.LOCALAPPDATA ? {} : { LOCALAPPDATA: xdgCache })
   }
   const startedAt = performance.now()
-  let peakLoad1m = loadavg()[0]
-  const sampleLoad = () => { peakLoad1m = Math.max(peakLoad1m, loadavg()[0]) }
+  const startLoad1m = Number(loadavg()[0].toFixed(2))
   let mergedEventsText = ''
   try {
     if (workerCount === 1) {
@@ -360,7 +359,6 @@ try {
         })
         child.once('error', reject)
         child.once('close', code => {
-          sampleLoad()
           const parsed = parseTapWorker(Buffer.concat(outChunks).toString('utf8'))
           const renumbered = parsed.body.map(line => line.replace(/^(not ok |ok )\d+( -|$)/, (_, prefix: string, suffix: string) => `${prefix}${++rootIndex}${suffix}`))
           if (renumbered.length) emit(renumbered.join('\n') + '\n')
@@ -423,8 +421,6 @@ try {
     const budgetPath = join(root, '.cache', 'full-suite-timing.json')
     const budgetEnforced = explicitBudget !== undefined || Number(concurrency) >= defaultConcurrency
     const cpuCount = cpus().length
-    sampleLoad()
-    const peakLoad = Number(peakLoad1m.toFixed(2))
     const slowestSuites = [...measuredTotals.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 10)
@@ -441,7 +437,7 @@ try {
       workers: workerCount,
       availableParallelism: availableParallelism(),
       cpus: cpuCount,
-      peakLoad1m: peakLoad,
+      startLoad1m,
       slowestSuites
     }, null, 2) + '\n')
   }
