@@ -101,13 +101,17 @@ function goHelperSkip(lines: string[], index: number) {
   for (let at = start; at < index && !signature.includes('{'); ) signature += lines[++at]
   if (!goHelperSignature.test(signature)) return false
   const blocks: boolean[] = []
+  let header = ''
   for (let at = start; at <= index; at++) {
     const text = lines[at].replace(goLiteral, '""')
     for (let position = 0; position < text.length; position++) {
       if (at === index && position >= text.search(/\bt\.Skipf?\(/)) break
-      if (text[position] === '{') blocks.push(goConditionalHeader.test(text.slice(0, position)))
-      else if (text[position] === '}') blocks.pop()
+      const char = text[position]
+      if (char === '{') { blocks.push(goConditionalHeader.test(header)); header = '' }
+      else if (char === '}' || char === ';') { if (char === '}') blocks.pop(); header = '' }
+      else header += char
     }
+    header += '\n'
   }
   return blocks.slice(1).some(Boolean)
 }
