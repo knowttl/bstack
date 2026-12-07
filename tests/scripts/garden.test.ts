@@ -131,6 +131,27 @@ test('test-map-gap counts a Go file as tested by any test in its package directo
   assert.deepEqual(refs('test-map-gap').sort(), ['cmd/other/delta.go:1', 'cmd/other/gamma.go:1'])
 })
 
+test('test-map-gap skips go:embed stubs, test helper files, cross-module-tested modules and scripts gate tools', async t => {
+  const refs = await scanClasses(t, {
+    'src/tested.test.ts': "import { shared } from './shared.ts'\nimport helper from '../lib/helper'\nconst loaded = require('./loaded.cjs')\nexport { shared, helper, loaded }\n",
+    'src/shared.ts': 'export const shared = 1\n',
+    'lib/helper.ts': 'export default 1\n',
+    'src/loaded.cjs': 'module.exports = 1\n',
+    'src/orphan.ts': 'export const orphan = 1\n',
+    'web/assets.go': 'package web\n\nimport "embed"\n\n//go:embed static/*\nvar Static embed.FS\n',
+    'web/real.go': 'package web\n\nfunc Real() int { return 1 }\n',
+    'web/embed_func.go': 'package web\n\nimport "embed"\n\n//go:embed note.txt\nvar note string\n\nfunc Note() string { return note }\n',
+    'pkg/store_testhelpers.go': goSource('Fixture'),
+    'pkg/testutil/builders.go': goSource('Builder'),
+    'pkg/testdata/sample.go': goSource('Sample'),
+    'pkg/plain.go': goSource('Plain'),
+    'scripts/gate-coverage.ts': 'export const gate = 1\n',
+    'scripts/check-links.mjs': 'export const check = 1\n',
+    'scripts/deploy.ts': 'export const deploy = 1\n'
+  })
+  assert.deepEqual(refs('test-map-gap').sort(), ['pkg/plain.go:1', 'scripts/deploy.ts:1', 'src/orphan.ts:1', 'web/embed_func.go:1', 'web/real.go:1'])
+})
+
 test('god-file excludes tests and vendored or minified files and cites the largest file first', async t => {
   const lines = (count: number, name: string) => Array.from({ length: count }, (_, index) => `export const ${name}${index} = ${index}\n`).join('')
   const files: Record<string, string> = {
@@ -175,6 +196,33 @@ test('skipped-test ignores environment and executable guards but keeps unconditi
     ].join('\n')
   })
   assert.deepEqual(refs('skipped-test').sort(), ['pkg/guard_test.go:18', 'tests/guard.test.ts:4'])
+})
+
+test('skipped-test ignores a Go skip behind a two-line environment or executable guard', async t => {
+  const refs = await scanClasses(t, {
+    'pkg/guard_test.go': [
+      'package pkg', '', 'import ("os"; "os/exec"; "testing")', '',
+      'func TestBrowser(t *testing.T) {',
+      '\t_, err := exec.LookPath("chromium")',
+      '\tif err != nil {',
+      '\t\tt.Skip("browser is required")',
+      '\t}',
+      '}', '',
+      'func TestEnv(t *testing.T) {',
+      '\topt := os.Getenv("OPT_IN")',
+      '\tif opt == "" {',
+      '\t\tt.Skip("opt in")',
+      '\t}',
+      '}', '',
+      'func TestBroken(t *testing.T) {',
+      '\tready := true',
+      '\tif ready {',
+      '\t\tt.Skip("broken")',
+      '\t}',
+      '}', ''
+    ].join('\n')
+  })
+  assert.deepEqual(refs('skipped-test'), ['pkg/guard_test.go:22'])
 })
 
 test('skipped-test ignores skip calls inside raw strings and quoted strings', async t => {
