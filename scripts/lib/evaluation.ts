@@ -182,58 +182,37 @@ export async function checkRegistry(path: string) {
   }
   const entries = [...automated.entries()]
   const limit = Math.max(1, Math.min(availableParallelism(), Math.floor(cpus().length / 3)))
-  const workerCount = Math.min(limit, entries.length)
-  const batches: [string, Set<string>][][] = Array.from({ length: workerCount }, () => [])
-  entries.forEach((entry, index) => batches[index % workerCount].push(entry))
+  let nextIndex = 0
   const executedByPath = new Map<string, string[]>()
   const runnerScript = `
     const { run } = require('node:test')
-    const { resolve } = require('node:path')
-    const spec = JSON.parse(process.argv[2])
-    const files = spec.map(([file]) => file)
-    const allNames = [...new Set(spec.flatMap(([, names]) => names))]
-    const passed = new Map()
-    const failed = new Map()
+    const [file, encodedNames] = process.argv.slice(2)
+    const names = JSON.parse(encodedNames)
     ;(async () => {
-      for await (const event of run({ files, isolation: 'none', concurrency: 1, testNamePatterns: allNames.map(name => new RegExp('^' + RegExp.escape(name) + '$')) })) {
-        const file = event.data.file ? resolve(event.data.file) : null
-        if (!file) continue
-        if (event.type === 'test:pass' && !event.data.skip && !event.data.todo) {
-          let set = passed.get(file)
-          if (!set) { set = new Set(); passed.set(file, set) }
-          set.add(event.data.name)
-        }
-        if (event.type === 'test:fail') {
-          let set = failed.get(file)
-          if (!set) { set = new Set(); failed.set(file, set) }
-          set.add(event.data.name)
-        }
+      const passed = new Set()
+      const failed = new Set()
+      for await (const event of run({ files: [file], isolation: 'none', testNamePatterns: names.map(name => new RegExp('^' + RegExp.escape(name) + '$')) })) {
+        if (event.type === 'test:pass' && !event.data.skip && !event.data.todo) passed.add(event.data.name)
+        if (event.type === 'test:fail') failed.add(event.data.name)
       }
-      const out = {}
-      for (const [file, names] of spec) {
-        const p = passed.get(file)
-        const f = failed.get(file)
-        out[file] = names.filter(name => p?.has(name) && !f?.has(name))
-      }
-      console.log(JSON.stringify({ executed: out }))
+      process.stdout.write(JSON.stringify({ executed: names.filter(name => passed.has(name) && !failed.has(name)) }) + '\\n', () => process.exit(0))
     })()
   `
   const workerEnv = { ...process.env, NODE_TEST_CONTEXT: undefined }
-  await Promise.all(batches.map(async batch => {
-    const spec = batch.map(([suitePath, names]) => [resolve(root, suitePath), [...names]] as const)
-    const result = await new Promise<{ status: number | null; stdout: string }>(done => {
-      const proc = spawn(process.execPath, ['-', JSON.stringify(spec)], {
-        cwd: root, env: workerEnv, stdio: ['pipe', 'pipe', 'ignore']
+  await Promise.all(Array.from({ length: Math.min(limit, entries.length) }, async () => {
+    while (nextIndex < entries.length) {
+      const [suitePath, names] = entries[nextIndex++]
+      const result = await new Promise<{ status: number | null; stdout: string }>(done => {
+        const proc = spawn(process.execPath, ['-', resolve(root, suitePath), JSON.stringify([...names])], {
+          cwd: root, env: workerEnv, stdio: ['pipe', 'pipe', 'ignore']
+        })
+        const chunks: Buffer[] = []
+        proc.stdout.on('data', chunk => chunks.push(chunk))
+        const timer = setTimeout(() => proc.kill('SIGKILL'), 120000)
+        proc.on('close', code => { clearTimeout(timer); done({ status: code, stdout: Buffer.concat(chunks).toString('utf8') }) })
+        proc.stdin.end(runnerScript)
       })
-      const chunks: Buffer[] = []
-      proc.stdout.on('data', chunk => chunks.push(chunk))
-      const timer = setTimeout(() => proc.kill('SIGKILL'), 120000)
-      proc.on('close', code => { clearTimeout(timer); done({ status: code, stdout: Buffer.concat(chunks).toString('utf8') }) })
-      proc.stdin.end(runnerScript)
-    })
-    const parsed = result.status === 0 ? JSON.parse(result.stdout).executed as Record<string, string[]> : {}
-    for (const [suitePath] of batch) {
-      executedByPath.set(suitePath, parsed[resolve(root, suitePath)] ?? [])
+      executedByPath.set(suitePath, result.status === 0 ? JSON.parse(result.stdout).executed : [])
     }
   }))
   for (const [suitePath, names] of entries) {
