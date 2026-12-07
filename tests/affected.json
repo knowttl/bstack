@@ -73,6 +73,7 @@
     "agents-md": ["agents-md"],
     "plan": ["T2.11"],
     "formal-verification": ["T2.17"],
+    "design": ["design", "design-privacy"],
     "garden": ["garden"],
     "hill-climb": ["optimize-skills"],
     "how": ["T2.14"],
