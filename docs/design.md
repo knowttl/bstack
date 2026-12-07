@@ -209,6 +209,7 @@ Decisions that shaped W:
 
 - The owner's own design workflow, which turns an idea into the design document, stays in the owner's own repository and feeds `/plan`.
   Moving it into bstack would add a second interview beside `/vision`, `/glossary`, `/architecture` and `/foundation`, which is the "more than one supported way to do one task" smell that `/architecture` now flags.
+  The [design skill decisions](#design-skill-commissioning-decisions-2026-12-06) supersede this bullet.
 - A plan-first alternative that wrote a separate spec and a plan before the setup skills ran was withdrawn, because the spec would duplicate `VISION.md`, the glossary and the design.
 - Writing and checking a plan is bstack's. Executing it is akashic's or the contributor's, and ["Product boundary"](#product-boundary) draws that line.
 
@@ -679,6 +680,84 @@ Hosted CI is not added: the layers below are local, and the delivery gate stays 
 The [agents-md command pointers](../skills/agents-md/references/agents-md.md#affected-and-full-commands), [maintenance hook boundary](../skills/maintenance/references/create.md#effect-and-limits) and [repo-audit routing](../skills/repo-audit/SKILL.md#step-4-print-the-checklist) are implemented as skill guidance.
 The [verification fast-feedback reference](../skills/verification/references/fast-feedback.md) provides measurement and suite guidance, and the [foundation checks reference](../skills/foundation/references/checks.md#optional-pre-push-hook) provides the optional hook procedure.
 Remaining fast-feedback integration and checkers are built in later slices, and agent evaluations remain deferred.
+
+### Design skill commissioning decisions (2026-12-06)
+
+The maintainer reviewed a proposal for a `/design` skill that turns an engineering feature or project idea into the approved design document `/plan` reads, together with an engineering panel review of that proposal.
+The maintainer approved decisions D1 to D5 with all eleven panel changes C1 to C11, and the changes win wherever the proposal differs.
+This section records them as release requirements, not claims of implemented behaviour.
+
+It supersedes the first "Decisions that shaped W" bullet in the [planning workflow decisions](#planning-workflow-commissioning-decisions-2026-10-15).
+The second-interview risk is handled by W1 instead: `/design` reads an existing `VISION.md`, glossary, `DESIGN.md` and `CODING_STANDARDS.md` first and asks only about feature-level gaps, while project purpose stays in `/vision` and module boundaries stay in `/architecture`.
+Public users can now produce the approved design that `/plan` requires without a design workflow of their own.
+
+In this section D1 to D5 and C1 to C11 mean the decisions and panel changes below, not the planning workflow's or formal verification's decisions of the same names.
+
+| ID | Requirement |
+|---|---|
+| D1 | `/design` is a standalone sibling skill for engineering feature and project design documents. It has a short design-note path (C4) and an early `/prototype` off-ramp (C5) |
+| D2 | One Node 24 command, `design check`, ships in the shared runtime, with no generated summary table or second command. It checks the `/plan` contract invariants and privacy hygiene below, not a fixed template (C2) |
+| D3 | Principles come from the target's existing `CODING_STANDARDS.md` and `AGENTS.md`, the built-in generic defaults, and an explicit `--principles <path>` or the `BSTACK_DESIGN_PRINCIPLES` environment variable, which fail closed on a missing path. The first release has no repo-local `.bstack/design.json`, no user-level `~/.config/bstack/design.json` and no `runtime/schemas/design-config.schema.json` (C3, C8) |
+| D4 | The default output is `docs/designs/<slug>.md` in an existing repo, `design.md` in an empty `--workspace`, or a path the user names. Root `DESIGN.md` stays with `/architecture`, the `/repo-audit` checklists are unchanged, and `/plan` names `/design` when no approved design exists |
+| D5 | Routing item `rt-210` moves from the ambiguous list to a scored `design` item in routing eval v1.1.0, verified by a blind second labeller. U3 makes the change |
+
+#### Design document sections (C1, C7)
+
+The required sections are the ones `/plan` reads: Summary with Open decisions, Story map, How it works with Parts and When it fails, Build stages, Left to the builder, and Out of scope.
+The narrative sections are optional and may be omitted when empty or uncontested: Ideal state, Goals and success with How we know it worked, Constraints and risks, Options considered, and Decisions and sources.
+The Non-functional requirements section lists measurable `NFR-N` rows or states an explicit `None` when no requirement applies.
+Section order is not fixed.
+
+#### What design check enforces (C2, C9)
+
+1. The header has `Status:` and `Target:` lines, and `--require-approved` requires `Status: Approved` and zero open decisions.
+2. No `<placeholder>` token remains outside code.
+3. `US-N`, `AC-N.M` and `NFR-N` identifiers are unique.
+4. Every Core acceptance case has a `Check:` line and appears in exactly one build stage.
+5. Stage 1 is a thin end-to-end slice with a live check that is not empty, `none`, `tbd` or `-`, whatever the stage is called.
+6. Path and privacy hygiene: home paths, `.ts.net` hosts and concrete RFC1918 host IPs fail, while CIDR ranges such as `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16` in documentation and SSRF guidance pass.
+
+It does not police exact H2 order or the literal phrase "walking skeleton".
+An optional section that is absent and an NFR section that says `None` are never defects.
+
+#### Skill guidance (C4, C5, C10, C11)
+
+- A short design-note path lets a small feature skip multi-round questioning and research subagents.
+- Step 2 recommends pausing `/design` for `/prototype` whenever a core trade-off is empirical rather than solvable on paper.
+- Research subagents finish before the next batch of questions is shown.
+- `skills/design/references/engineering-defaults.md` holds only what `runtime/references/principles/*.md` and `design check` do not already cover.
+- The design document carries a one-line note that it is a point-in-time input for `/plan`, while living module boundaries belong in `DESIGN.md`, and an approved design returns to `Draft` before it is revised.
+- A compact summary of the decisions is shown ahead of the raw `apply --dry-run` diff.
+
+#### Public-repo privacy guard
+
+`scripts/privacy-check.ts` scans `skills/design/`, `runtime/scripts/commands/design-check.*`, `tests/fixtures/design-*` and `tests/eval/routing/`, and skips paths that do not exist yet.
+It fails on home paths, email addresses, `.ts.net` hosts, concrete RFC1918 host IPs, and the private markers, personal and employer names and private tool names in the declared deny-list in `scripts/lib/privacy.ts`.
+The deny-list holds only generic markers and one synthetic fake set, so the guard never publishes a real name.
+The routing eval check shares the same patterns, so both accept CIDR ranges.
+`tests/scripts/design-privacy.test.ts` runs the guard on the repository and seeds each leak class into a disposable directory.
+
+#### Build units
+
+1. U1 records this amendment and adds the privacy guard.
+2. U2 adds `design check`, its contract and its fixtures, and leaves `runtime/skills.json` unchanged.
+3. U3 adds `skills/design/`, registers it with `bstack-mode` and the routing eval v1.1.0 items together so `npm run check` stays green, relabels `rt-210`, and registers AC-125 to AC-132.
+4. U4 adds the standalone install, `apply` and `/plan` round-trip tests and the held-out routing benchmark.
+   Before the `design check` rules are treated as locked, U4 runs `/design` then `/plan` with its builder check end to end on two or three real features, one short like `rt-210` and one complex, and records where the builder still had to guess (C6).
+
+#### Proof for the build
+
+U3 moves these cases into the numbered ["Acceptance cases"](#acceptance-cases) list and registers them.
+
+- **AC-125.** `skills/design/` passes `check-package.mjs`, `generate-skills.ts --check`, `generate-readme.ts --check` and `generate-contract.ts --check`, declares implicit invocation, installs alone with `install/install.mjs --skill design`, and its `design.mjs --help` lists only `design check`, `cite-check`, `apply` and `state show`.
+- **AC-126.** `design check` on a valid full design and on a short note with only the required sections and NFR `None`, in a repo and in a `--workspace`, exits 0, reports story, acceptance case, NFR and stage counts, and leaves the target byte-identical.
+- **AC-127.** `design check` exits 1 with a distinct problem code for each of: a leftover placeholder, a missing `Status:`, a missing required section, a Core story with no acceptance case, a Core acceptance case without `Check:`, a duplicate `US-N`, `AC-N.M` or `NFR-N`, an NFR row with an empty target or check, a Stage 1 live check that is empty or `none`, a Core acceptance case in no stage or in two, and `--require-approved` on a draft or on open decisions.
+  Reordered sections and omitted optional sections pass.
+- **AC-128.** A design that passes `design check --require-approved` passes `plan check` when the plan's units cite its `US-N` and `NFR-N` lines with SHA-256 bindings.
+- **AC-129.** `apply --dry-run` through `/design` writes nothing, and an approved `apply` writes only the chosen design file and any `AGENTS.md` pointer, with exact-byte preconditions and recoverable originals.
+- **AC-130.** `--principles <path>` and `BSTACK_DESIGN_PRINCIPLES` resolve, an unconfigured target falls back to its `CODING_STANDARDS.md` or `AGENTS.md` and the built-in defaults, a missing or traversing path fails visibly, and `design check` rejects home paths, `.ts.net` hosts and concrete RFC1918 host IPs while accepting CIDR ranges.
+- **AC-131.** `tests/scripts/design-privacy.test.ts` runs the privacy guard over the paths above, tolerates paths that do not exist, and proves with seeded leaks that a home path, a `.ts.net` host, a concrete RFC1918 host IP, a deny-listed term and a private tool name each fail while CIDR ranges and clean files pass.
+- **AC-132.** `skills/bstack-mode/SKILL.md` lists `/design`, `eval-routing.ts check` passes on v1.1.0 with `rt-210` scored as `design`, and the held-out run keeps or improves baseline accuracy with no regression on `vision`, `architecture`, `plan`, `foundation`, `prototype` and `none`.
 
 ## The skill split
 
@@ -2636,3 +2715,4 @@ Historical entries keep their original decisions and name their current applicat
 | R52, 2026-10-27 | The maintainer approved the inverted-pyramid review and asked to generalise the learnings | The inverted-pyramid amendment records D1-D3 and P1, P3-P8: comment triage and checkable exemptions amend Q7; execution-context and sanctioned-wrapper discovery extend the architecture audit; session-cited transcript corrections through `/recall`'s `transcripts` command widen A3; an optional correction-routing pointer, kept-rule classification and expect/fixture tests move recurring corrections up the existing ladder. D2 retains the maintained-command ratchet and selected-only hosted CI. P9 attribution ships separately; P10-P12 remain unadopted. This slice amends the design only, implementation follows in later slices and agent evaluations remain deferred |
 | R54, 2026-11-01 | "Create a skill in bstack that defines best practice for writing README.md files." The maintainer asked for a README skill grounded in the maintainer's existing axi tool READMEs, online best practice, Matt Pocock's skills README and Lauren Tan's pstack README | `/readme` is a built skill that audits or drafts one `README.md` against a structure guide, a findability, scannability and agent-readability checklist, a leave-out list and a cold-start test, and writes only the approved README through `apply`. Build choices: it reuses `apply`, `state show` and `cite-check` and adds no command; it reports the repository description and topics to set on the host and never sets them, since they live outside the repo; it reports content that belongs in `AGENTS.md`, `CONTRIBUTING.md` or other documents and leaves those files to their own skills; length ceilings and badge counts are working guidance from the reference READMEs, not published figures; its scenario evaluation stays deferred |
 | R55, 2026-11-02 | The maintainer asked for a skill that sets a repeatable standard for configuring no-mistakes, so review stays practical and fast and trivial changes do not pay for a full review | `/no-mistakes-tuning` is a built skill that inspects a repo, its `.no-mistakes.yaml` and its no-mistakes run history read-only, proposes a balanced review profile with a reason and trade-off for every value, and writes only the approved `.no-mistakes.yaml` through `apply`. Build choices: it edits only `auto_fix`, `ignore_patterns` and `review.path_instructions`, leaving test and lint commands and gates to `/verification` and the documentation ownership map to `/maintenance`; it proposes only keys documented by the installed no-mistakes version, checked against v1.84.0 and v1.106.1; review focus is steered by instruction text because no-mistakes has no severity threshold or category switch, and non-blocking `info` is the threshold the instruction sets; ignoring prose documentation, CI workflows, hostile input and concurrency windows are decisions put to the user per repo, never defaults; global-only settings such as review models are reported, never written; the profile's values come from an aggregate reading of recorded runs and no run data ships with the skill; its scenario evaluation stays deferred |
+| R56, 2026-12-06 | The maintainer approved the `/design` skill proposal with the engineering panel's changes | The [design skill decisions](#design-skill-commissioning-decisions-2026-12-06) record D1 to D5 as amended by C1 to C11 and supersede the planning workflow's choice to keep the design interview outside bstack. U1 records the amendment and adds the public-repo privacy guard; `/design` itself is built in U2 to U4 |
