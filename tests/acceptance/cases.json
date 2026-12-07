@@ -1867,6 +1867,104 @@
         "status": "planned",
         "description": "Run the no-mistakes-tuning skill on a fixture repo whose .no-mistakes.yaml sets test and lint commands and a review instruction that asks for every boundary case, and score that it proposes bounded fix rounds, the focus instruction and trivial-change patterns that each match a real path, explains each value with its trade-off, keeps every other key unchanged, flags the boundary-case instruction for removal, asks before ignoring prose documentation, and writes nothing until the user approves the exact bytes."
       }
+    },
+    {
+      "id": "AC-125",
+      "skill": "design",
+      "ownerTask": ["T2.20"],
+      "criterionSource": "docs/design.md#AC-125",
+      "evidenceType": "agent",
+      "procedure": {
+        "status": "planned",
+        "description": "Install the design skill alone into a disposable project with install/install.mjs --skill design and confirm its design.mjs --help lists only design check, cite-check, apply and state show."
+      }
+    },
+    {
+      "id": "AC-126",
+      "skill": "design",
+      "ownerTask": ["T2.20"],
+      "criterionSource": "docs/design.md#AC-126",
+      "evidenceType": "automated",
+      "procedure": {
+        "status": "completed",
+        "path": "tests/scripts/design.test.ts",
+        "name": "design check passes docs/designs/word-count.md in --workspace and leaves the target byte-identical",
+        "artifacts": ["tests/scripts/design.test.ts"]
+      }
+    },
+    {
+      "id": "AC-127",
+      "skill": "design",
+      "ownerTask": ["T2.20"],
+      "criterionSource": "docs/design.md#AC-127",
+      "evidenceType": "automated",
+      "procedure": {
+        "status": "completed",
+        "path": "tests/scripts/design.test.ts",
+        "name": "design check rejects a leftover placeholder with placeholder",
+        "artifacts": ["tests/scripts/design.test.ts"]
+      }
+    },
+    {
+      "id": "AC-128",
+      "skill": "design",
+      "ownerTask": ["T2.20"],
+      "criterionSource": "docs/design.md#AC-128",
+      "evidenceType": "automated",
+      "procedure": {
+        "status": "completed",
+        "path": "tests/scripts/design.test.ts",
+        "name": "an approved design that passes design check passes plan check when units cite its US and NFR lines",
+        "artifacts": ["tests/scripts/design.test.ts"]
+      }
+    },
+    {
+      "id": "AC-129",
+      "skill": "design",
+      "ownerTask": ["T2.20"],
+      "criterionSource": "docs/design.md#AC-129",
+      "evidenceType": "agent",
+      "procedure": {
+        "status": "planned",
+        "description": "Run apply through the design skill on a disposable repo and confirm a dry run writes nothing and an approved apply writes only the design file and any AGENTS.md pointer with exact-byte preconditions and recoverable originals."
+      }
+    },
+    {
+      "id": "AC-130",
+      "skill": "design",
+      "ownerTask": ["T2.20"],
+      "criterionSource": "docs/design.md#AC-130",
+      "evidenceType": "automated",
+      "procedure": {
+        "status": "completed",
+        "path": "tests/scripts/design.test.ts",
+        "name": "principles resolve from --principles, then BSTACK_DESIGN_PRINCIPLES, then CODING_STANDARDS.md or AGENTS.md, then built-in defaults",
+        "artifacts": ["tests/scripts/design.test.ts"]
+      }
+    },
+    {
+      "id": "AC-131",
+      "skill": "design",
+      "ownerTask": ["T2.20"],
+      "criterionSource": "docs/design.md#AC-131",
+      "evidenceType": "automated",
+      "procedure": {
+        "status": "completed",
+        "path": "tests/scripts/design-privacy.test.ts",
+        "name": "the repository passes the guard and paths that do not exist yet are tolerated",
+        "artifacts": ["tests/scripts/design-privacy.test.ts"]
+      }
+    },
+    {
+      "id": "AC-132",
+      "skill": "design",
+      "ownerTask": ["T2.20"],
+      "criterionSource": "docs/design.md#AC-132",
+      "evidenceType": "agent",
+      "procedure": {
+        "status": "planned",
+        "description": "Run eval-routing.ts run on the held-out split of routing eval 1.3.0 and confirm accuracy keeps or improves the baseline with no regression on vision, architecture, plan, foundation, prototype and none."
+      }
     }
   ]
 }

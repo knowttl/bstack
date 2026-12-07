@@ -114,6 +114,19 @@
       "principles/migrate-callers-then-delete-legacy-apis.md"
     ]
   },
+  "design": {
+    "commands": ["design check", "cite-check", "apply", "state show"],
+    "schemas": [
+      "change-set.schema.json", "evidence.schema.json", "findings.schema.json", "research-report.json", "resume-state.schema.json"
+    ],
+    "assets": [],
+    "references": [
+      "grilling.md", "agents-pointer.md", "writing.md",
+      "principles/laziness-and-subtraction.md",
+      "principles/boundary-and-type-discipline.md",
+      "principles/experience-first.md"
+    ]
+  },
   "formal-verification": {
     "commands": ["formal scaffold", "formal check", "formal chart", "rule-proof", "apply", "state show", "cite-check"],
     "vendored": [{ "source": "pstack-statechart/pstack/skills/statechart/scripts", "destination": "scripts/statechart", "license": "pstack-statechart/pstack/LICENSE" }],

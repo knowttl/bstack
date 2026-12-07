@@ -28,9 +28,9 @@ Do not force a standalone skill on a near-match when the request is ordinary cod
 | User intent | Skill |
 |---|---|
 | First look at a repo, "what should I set up next?", lock-down scorecard | `/repo-audit` |
-| Draft, revise or stress-test a repository's `VISION.md` (purpose, users, non-goals; not marketing blurbs) | `/vision` |
+| Draft, revise or stress-test a repository's `VISION.md` (purpose, users, non-goals; not feature designs or marketing blurbs) | `/vision` |
 | Define domain terms or fix inconsistent naming in `GLOSSARY.md` | `/glossary` |
-| Design or audit module boundaries, dependencies, shared edit targets or ADRs | `/architecture` |
+| Design or audit module boundaries, dependencies, shared edit targets or ADRs (not feature specs or user stories) | `/architecture` |
 | Scaffold a brand-new empty project or first working version for an approved idea (pick stack, layout and setup commands) | `/foundation` |
 | Create or maintain a real-product verification kit, audit slow, flaky or mocked tests, or add comment/slop checks | `/verification` (`create` or `maintain`) |
 | Turn a repeated mistake from commits, PRs or transcripts into a proven check | `/verification correct` |
@@ -40,6 +40,7 @@ Do not force a standalone skill on a near-match when the request is ordinary cod
 | Create, slim down or audit `AGENTS.md` / `CLAUDE.md` pointers | `/agents-md` |
 | Create or audit a repository's `README.md` for clarity, installation and agent setup | `/readme` |
 | Tune `.no-mistakes.yaml` review noise, fix rounds or ignore patterns for trivial files (not doc-drift wiring or unrelated config keys) | `/no-mistakes-tuning` |
+| Interview, research and draft an approved feature or project design document (stories, acceptance cases, non-functional targets, failure modes, build stages) ready for `/plan` | `/design` |
 | Break an approved design into small, verifiable PR units, or check and update an implementation plan against its design | `/plan` |
 | Compare 2-3 throwaway design approaches in scratch with real measurements | `/prototype` |
 | Find what is slow or bottlenecked in a job, service or workload, rank optimization options and report trade-offs read-only | `/optimize-audit` |
