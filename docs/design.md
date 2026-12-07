@@ -699,7 +699,7 @@ In this section D1 to D5 and C1 to C11 mean the decisions and panel changes belo
 | D2 | One Node 24 command, `design check`, ships in the shared runtime, with no generated summary table or second command. It checks the `/plan` contract invariants and privacy hygiene below, not a fixed template (C2) |
 | D3 | Principles come from the target's existing `CODING_STANDARDS.md` and `AGENTS.md`, the built-in generic defaults, and an explicit `--principles <path>` or the `BSTACK_DESIGN_PRINCIPLES` environment variable, which fail closed on a missing path. The first release has no repo-local `.bstack/design.json`, no user-level `~/.config/bstack/design.json` and no `runtime/schemas/design-config.schema.json` (C3, C8) |
 | D4 | The default output is `docs/designs/<slug>.md` in an existing repo, `design.md` in an empty `--workspace`, or a path the user names. Root `DESIGN.md` stays with `/architecture`, the `/repo-audit` checklists are unchanged, and `/plan` names `/design` when no approved design exists |
-| D5 | Routing item `rt-210` moves from the ambiguous list to a scored `design` item in routing eval v1.1.0, verified by a blind second labeller. U3 makes the change |
+| D5 | Routing item `rt-210` moves from `none` to a scored `design` item in routing eval 1.3.0, verified by a blind second labeller. U3 makes the change |
 
 #### Design document sections (C1, C7)
 
@@ -741,23 +741,13 @@ The routing eval check shares the same patterns, so both accept CIDR ranges.
 
 1. U1 records this amendment and adds the privacy guard.
 2. U2 adds `design check`, its contract and its fixtures, and leaves `runtime/skills.json` unchanged.
-3. U3 adds `skills/design/`, registers it with `bstack-mode` and the routing eval v1.1.0 items together so `npm run check` stays green, relabels `rt-210`, and registers AC-125 to AC-132.
+3. U3 adds `skills/design/`, registers it with `bstack-mode` and the routing eval 1.3.0 items together so `npm run check` stays green, relabels `rt-210`, and registers AC-125 to AC-132.
 4. U4 adds the standalone install, `apply` and `/plan` round-trip tests and the held-out routing benchmark.
    Before the `design check` rules are treated as locked, U4 runs `/design` then `/plan` with its builder check end to end on two or three real features, one short like `rt-210` and one complex, and records where the builder still had to guess (C6).
 
 #### Proof for the build
 
-U3 moves these cases into the numbered ["Acceptance cases"](#acceptance-cases) list and registers them.
-
-- **AC-125.** `skills/design/` passes `check-package.mjs`, `generate-skills.ts --check`, `generate-readme.ts --check` and `generate-contract.ts --check`, declares implicit invocation, installs alone with `install/install.mjs --skill design`, and its `design.mjs --help` lists only `design check`, `cite-check`, `apply` and `state show`.
-- **AC-126.** `design check` on a valid full design and on a short note with only the required sections and NFR `None`, in a repo and in a `--workspace`, exits 0, reports story, acceptance case, NFR and stage counts, and leaves the target byte-identical.
-- **AC-127.** `design check` exits 1 with a distinct problem code for each of: a leftover placeholder, a missing `Status:`, a missing required section, a Core story with no acceptance case, a Core acceptance case without `Check:`, a duplicate `US-N`, `AC-N.M` or `NFR-N`, an NFR row with an empty target or check, a Stage 1 live check that is empty or `none`, a Core acceptance case in no stage or in two, and `--require-approved` on a draft or on open decisions.
-  Reordered sections and omitted optional sections pass.
-- **AC-128.** A design that passes `design check --require-approved` passes `plan check` when the plan's units cite its `US-N` and `NFR-N` lines with SHA-256 bindings.
-- **AC-129.** `apply --dry-run` through `/design` writes nothing, and an approved `apply` writes only the chosen design file and any `AGENTS.md` pointer, with exact-byte preconditions and recoverable originals.
-- **AC-130.** `--principles <path>` and `BSTACK_DESIGN_PRINCIPLES` resolve, an unconfigured target falls back to its `CODING_STANDARDS.md` or `AGENTS.md` and the built-in defaults, a missing or traversing path fails visibly, and `design check` rejects home paths, `.ts.net` hosts and concrete RFC1918 host IPs while accepting CIDR ranges.
-- **AC-131.** `tests/scripts/design-privacy.test.ts` runs the privacy guard over the paths above, tolerates paths that do not exist, and proves with seeded leaks that a home path, a `.ts.net` host, a concrete RFC1918 host IP, a deny-listed term and a private tool name each fail while CIDR ranges and clean files pass.
-- **AC-132.** `skills/bstack-mode/SKILL.md` lists `/design`, `eval-routing.ts check` passes on v1.1.0 with `rt-210` scored as `design`, and the held-out run keeps or improves baseline accuracy with no regression on `vision`, `architecture`, `plan`, `foundation`, `prototype` and `none`.
+U3 moved these cases into the numbered ["Acceptance cases"](#acceptance-cases) list as AC-125 to AC-132 and registered them.
 
 ## The skill split
 
@@ -2593,6 +2583,15 @@ The implementation plan cites these by number as AC-1, AC-2 and so on.
 122. `/no-mistakes-tuning` has a trigger-quality description and a final next-step suggestion that names a real bstack skill, ships only `apply` and `state show`, and starts no other skill during its procedure (R55).
 123. `apply` run through `/no-mistakes-tuning` creates and then replaces only the approved `.no-mistakes.yaml` with exactly the approved bytes, and a dry run changes nothing (R55).
 124. `/no-mistakes-tuning` on a fixture repo whose `.no-mistakes.yaml` sets test and lint commands and a review instruction that asks for every boundary case proposes bounded fix rounds, the focus instruction and trivial-change patterns that each match a real path, explains each value with its trade-off, keeps every other key unchanged, flags the boundary-case instruction for removal, asks before ignoring prose documentation, and writes nothing until the user approves the exact bytes (R55).
+125. `skills/design/` passes `check-package.mjs`, `generate-skills.ts --check`, `generate-readme.ts --check` and `generate-contract.ts --check`, declares implicit invocation, installs alone with `install/install.mjs --skill design`, and its `design.mjs --help` lists only `design check`, `cite-check`, `apply` and `state show`.
+126. `design check` on a valid full design and on a short note with only the required sections and NFR `None`, in a repo and in a `--workspace`, exits 0, reports story, acceptance case, NFR and stage counts, and leaves the target byte-identical.
+127. `design check` exits 1 with a distinct problem code for each of: a leftover placeholder, a missing `Status:`, a missing required section, a Core story with no acceptance case, a Core acceptance case without `Check:`, a duplicate `US-N`, `AC-N.M` or `NFR-N`, an NFR row with an empty target or check, a Stage 1 live check that is empty or `none`, a Core acceptance case in no stage or in two, and `--require-approved` on a draft or on open decisions.
+     Reordered sections and omitted optional sections pass.
+128. A design that passes `design check --require-approved` passes `plan check` when the plan's units cite its `US-N` and `NFR-N` lines with SHA-256 bindings.
+129. `apply --dry-run` through `/design` writes nothing, and an approved `apply` writes only the chosen design file and any `AGENTS.md` pointer, with exact-byte preconditions and recoverable originals.
+130. `--principles <path>` and `BSTACK_DESIGN_PRINCIPLES` resolve, an unconfigured target falls back to its `CODING_STANDARDS.md` or `AGENTS.md` and the built-in defaults, a missing or traversing path fails visibly, and `design check` rejects home paths, `.ts.net` hosts and concrete RFC1918 host IPs while accepting CIDR ranges.
+131. `tests/scripts/design-privacy.test.ts` runs the privacy guard over the paths in the [public-repo privacy guard](#public-repo-privacy-guard), tolerates paths that do not exist, and proves with seeded leaks that a home path, a `.ts.net` host, a concrete RFC1918 host IP, a deny-listed term and a private tool name each fail while CIDR ranges and clean files pass.
+132. `skills/bstack-mode/SKILL.md` lists `/design`, `eval-routing.ts check` passes on 1.3.0 with `rt-210` scored as `design`, and the held-out run keeps or improves baseline accuracy with no regression on `vision`, `architecture`, `plan`, `foundation`, `prototype` and `none`.
 
 Use disposable test repos for changes, board fixtures and deliberate violations.
 Record the agent, model, operating system, dependency versions, commands and outcomes.

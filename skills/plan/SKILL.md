@@ -38,6 +38,7 @@ Copy this checklist and tick a step only when its Done when criterion is met.
 ### Step 1: Collect the inputs
 
 Ask which document is the approved design when the user has not named one, and treat a document the user has not confirmed as approved as a draft the plan cannot rest on.
+When no approved design exists, name `/design` as the skill that produces one, and start none.
 Look for `VISION.md`, the glossary, the project's design document and an applied verification kit under `.agents/skills/verify-<app>/`, read each one that exists and list each one that does not as a gap with the skill that would create it.
 Name that skill as a next step, and start none during the procedure.
 An existing repo also needs its real boundaries: where the host supports subagents, give each independent area one read-only reader, otherwise read the areas one at a time.

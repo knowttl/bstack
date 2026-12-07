@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "evalSetVersion": "1.2.0",
+  "evalSetVersion": "1.3.0",
   "labellerModel": "gpt-6.1-sol",
   "labellerModelFamily": "openai",
   "labels": [
@@ -1551,8 +1551,8 @@
     },
     {
       "id": "rt-210",
-      "label": "none",
-      "reason": "Draft an ordinary feature design note; architecture is the alternative if module boundaries or dependency decisions are the intended focus."
+      "label": "design",
+      "reason": "The request asks for a feature design note before implementation."
     },
     {
       "id": "rt-211",
@@ -1573,16 +1573,94 @@
       "id": "hd-102",
       "label": "garden",
       "reason": "Requests a recurring history and source sweep that ignores isolated issues and routes repeated patterns."
+    },
+    {
+      "id": "rt-213",
+      "label": "design",
+      "reason": "The request explicitly asks for an interview and approved design with acceptance cases and measurable targets."
+    },
+    {
+      "id": "rt-214",
+      "label": "design",
+      "reason": "The request defines feature requirements, failure modes and staged delivery as design work."
+    },
+    {
+      "id": "rt-215",
+      "label": "design",
+      "reason": "The request turns an unsettled idea into an approved design with stories and scope boundaries."
+    },
+    {
+      "id": "rt-216",
+      "label": "design",
+      "reason": "The request compares approaches to produce an approved design for subsequent implementation planning."
+    },
+    {
+      "id": "rt-217",
+      "label": "design",
+      "reason": "The request resolves stories, failure modes and measurable targets before task planning."
+    },
+    {
+      "id": "rt-218",
+      "label": "design",
+      "reason": "The request scopes a feature through acceptance cases and rollout stages after the project vision is established."
+    },
+    {
+      "id": "rt-219",
+      "label": "design",
+      "reason": "The request seeks a design document covering tradeoffs and failure behaviour before implementation."
+    },
+    {
+      "id": "rt-220",
+      "label": "design",
+      "reason": "The request asks for an edge case interview and an approved feature specification."
+    },
+    {
+      "id": "rt-221",
+      "label": "design",
+      "reason": "The request explicitly seeks an approved design before choosing a stack or scaffolding the project."
+    },
+    {
+      "id": "hd-103",
+      "label": "design",
+      "reason": "The request resolves unsettled feature assumptions and produces an approved specification for planning."
+    },
+    {
+      "id": "hd-104",
+      "label": "design",
+      "reason": "The request researches implementation alternatives and failure handling to produce an approved design before code changes."
+    },
+    {
+      "id": "hd-105",
+      "label": "design",
+      "reason": "The request interviews for journeys, constraints, targets and build stages before implementation planning."
+    },
+    {
+      "id": "hd-106",
+      "label": "design",
+      "reason": "The request asks for a feature design covering stories, failure handling and verification stages."
+    },
+    {
+      "id": "hd-107",
+      "label": "design",
+      "reason": "The request defines initial scope, acceptance verification and exclusions for an undocumented feature."
+    },
+    {
+      "id": "hd-108",
+      "label": "plan",
+      "reason": "The design is already approved and the request asks only for implementation units, completion criteria and dependencies."
+    },
+    {
+      "id": "hd-109",
+      "label": "architecture",
+      "reason": "The request addresses circular dependencies by defining module boundaries, recording a decision and enforcing dependency direction."
+    },
+    {
+      "id": "hd-110",
+      "label": "none",
+      "reason": "The request is a bounded flag addition with a specific default and test requirement."
     }
   ],
   "resolutions": [
-    {
-      "id": "rt-210",
-      "authorLabel": "architecture",
-      "blindLabel": "none",
-      "finalLabel": "none",
-      "resolutionReason": "Resolved by owner label: a short feature design note is direct writing work, and bstack has no feature-design skill yet, so it routes to none until one is added."
-    },
     {
       "id": "hd-070",
       "authorLabel": "optimize-audit",

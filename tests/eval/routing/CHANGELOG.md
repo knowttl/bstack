@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+- Added the design skill to suite.skills and 17 new scored requests: 9 standard (rt-213 to rt-221) and 5 hard (hd-103 to hd-107) expecting design, plus 3 hard near-miss controls expecting plan (hd-108), architecture (hd-109) and none (hd-110).
+- Relabelled rt-210 from none to design by owner decision now that a feature-design skill exists, with nearMiss architecture and none.
+- Blind-labelled all 18 new or relabelled requests with OpenAI gpt-6.1-sol, a different family from the gemini author family, with 18/18 agreement; rt-210's new blind label is design, so its 1.2.0 disagreement resolution is removed.
+- rt-210 keeps its recorded train assignment although its stratum moved from standard:none to standard:design. The check replays the 1.2.0 batch with rt-210 as the only standard:design item, a stratum of one that always places in train, so the replay matches the record; the 1.3.0 batch then places only the new items by the seeded hash within their stratum.
+- Every other recorded item keeps its split; the new items are recorded under appended as the 1.3.0 batch.
+
 ## 1.2.0
 
 - Resolved the three ambiguous items by owner labels and moved them into scored items: rt-209 as architecture, rt-210 as none and hd-070 as optimize-audit.
