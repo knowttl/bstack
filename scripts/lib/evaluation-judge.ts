@@ -3,6 +3,8 @@ import { chmod, copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } fro
 import { constants } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { spawn } from 'node:child_process'
+import { performance } from 'node:perf_hooks'
 import { randomUUID } from 'node:crypto'
 import { root, text, object, array, readJSON, fail } from './evaluation.ts'
 import { scoreChecks, validateScore, correctedScore } from './evaluation-scoring.ts'
@@ -24,24 +26,57 @@ const result=spawnSync(config.executable,config.args,{input:readFileSync(input),
 if(result.status!==0||result.error)process.exit(1);
 process.stdout.write(JSON.stringify({output:result.stdout,toolVersion:version.stdout.trim()}));`
 
+const processVersionCache = new Map<string, string>()
+
+function spawnCaptured(executable: string, args: readonly string[], cwd: string, timeoutMs: number, outputLimitBytes: number, input?: string) {
+  return new Promise<{ status: number | null; stdout: string; truncated: boolean; error: Error | null; durationMs: number }>(done => {
+    const started = performance.now()
+    let stdout = Buffer.alloc(0)
+    let truncated = false
+    let error: Error | null = null
+    const proc = spawn(executable, args, { cwd, shell: false, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'ignore'] })
+    proc.stdout!.on('data', chunk => {
+      truncated ||= stdout.length + chunk.length > outputLimitBytes
+      stdout = Buffer.concat([stdout, chunk]).subarray(-outputLimitBytes)
+    })
+    proc.on('error', failure => { error = failure })
+    const timer = setTimeout(() => { error ??= new Error('timeout'); proc.kill('SIGKILL') }, timeoutMs)
+    proc.on('close', code => {
+      clearTimeout(timer)
+      done({ status: code, stdout: stdout.toString('utf8'), truncated, error, durationMs: performance.now() - started })
+    })
+    if (input !== undefined) proc.stdin!.end(input)
+  })
+}
+
 async function executeJudge(config: JudgeConfig, directory: string, input: string) {
   const home = join(directory, 'home')
   const work = join(directory, 'work')
   await mkdir(home, { mode: 0o700 })
   await mkdir(work)
+  const resolvedArgs = config.args.map((arg) => arg.replaceAll('{model}', config.model))
+  if (config.host === 'process') {
+    const versionKey = canonicalJSON([config.executable, config.versionArgs])
+    let toolVersion = processVersionCache.get(versionKey)
+    if (toolVersion === undefined) {
+      const version = await spawnCaptured(config.executable, config.versionArgs, directory, config.timeoutMs, config.outputLimitBytes)
+      if (version.status !== 0 || version.error || version.truncated) fail('Judge execution failed or output was truncated. Inspect the private provider session before any retry.')
+      toolVersion = version.stdout.trim()
+      processVersionCache.set(versionKey, toolVersion)
+    }
+    const result = await spawnCaptured(config.executable, resolvedArgs, directory, config.timeoutMs, config.outputLimitBytes, input)
+    if (result.status !== 0 || result.error || result.truncated) fail('Judge execution failed or output was truncated. Inspect the private provider session before any retry.')
+    return { output: result.stdout, toolVersion, durationMs: result.durationMs }
+  }
   const inputPath = join(home, 'input.json')
   const configPath = join(home, 'command.json')
   await writeFile(inputPath, input, { mode: 0o600 })
-  await writeFile(configPath, JSON.stringify({ ...config, args: config.args.map((arg) => arg.replaceAll('{model}', config.model)) }), { mode: 0o600 })
+  await writeFile(configPath, JSON.stringify({ ...config, args: resolvedArgs }), { mode: 0o600 })
   async function child(executable: string, args: readonly string[]) {
     const result = await runCommand({ root: directory }, { executable, args, cwd: '.',
       versionArgs: ['--version'], timeoutMs: config.timeoutMs }, { outputLimitBytes: config.outputLimitBytes, exactOutput: true })
     if (result.status !== 'passed' || result.outputTruncated) fail('Judge execution failed or output was truncated. Inspect the private provider session before any retry.')
     return result
-  }
-  if (config.host === 'process') {
-    const result = await child('node', ['-e', invoke, inputPath, configPath])
-    return { ...JSON.parse(result.stdout), durationMs: result.durationMs }
   }
   const name = `bstack-judge-${randomUUID()}`
   const login = join(home, '.claude', '.credentials.json')

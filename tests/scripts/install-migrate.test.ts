@@ -1,14 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { cpSync } from 'node:fs'
 import { access, cp, lstat, mkdir, readFile, readdir, readlink, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { root, command, fixture, inventory, interrupt } from './install-fixture.ts'
+import { cloneSeed } from './fixture-seed.ts'
+import { root, command, fixture, fixtureContext, prepareFixture, relocateOwnership, inventory, interrupt } from './install-fixture.ts'
 
 const legacyRelease = 'e10158ba867ec0a6199296393fc3174b304d1f09'
 const hosts = ['agents', 'claude']
 const skills = ['repo-audit', 'verification']
+const migrateSeedInputs = ['install', 'runtime', 'skills/repo-audit', 'skills/verification', 'scripts/check-package.mjs', 'skills/vision/package.json'].map(path => join(root, path))
 const recordName = (skill: string) => skill === 'repo-audit' ? '.bstack-install.json' : `.bstack-install-${skill}.json`
 
 async function snapshot(directory: string): Promise<Record<string, string>> {
@@ -24,20 +27,38 @@ async function snapshot(directory: string): Promise<Record<string, string>> {
 }
 
 async function legacyCopies(t: import('node:test').TestContext) {
-  const f = await fixture(t)
-  await cp(join(root, 'skills/verification'), join(f.checkout, 'skills/verification'), { recursive: true })
-  f.git('add', '.')
-  f.git('commit', '-m', 'add verification')
-  for (const name of ['install', 'lifecycle', 'links']) {
-    const path = `install/${name}.mjs`
-    f.git('update-index', '--assume-unchanged', path)
-    const shown = command('git', ['show', `${legacyRelease}:${path}`], root, f.env)
-    assert.equal(shown.status, 0, shown.stderr)
-    await writeFile(join(f.checkout, path), shown.stdout.replaceAll(/(\.\.\/runtime\/scripts\/lib\/[a-z-]+)\.mjs/g, '$1.ts'))
-  }
-  const seeded = f.run('--scope', 'user', '--host', 'all')
-  assert.equal(seeded.status, 0, seeded.stdout + seeded.stderr)
-  for (const name of ['install', 'lifecycle', 'links']) await cp(join(root, `install/${name}.mjs`), join(f.checkout, `install/${name}.mjs`))
+  const directory = await cloneSeed(t, migrateSeedInputs, 'install-migrate-legacy-copies', async seed => {
+    await prepareFixture(seed, false)
+    const f = fixtureContext(seed)
+    await cp(join(root, 'skills/verification'), join(f.checkout, 'skills/verification'), { recursive: true })
+    f.git('add', '.')
+    f.git('commit', '-m', 'add verification')
+    for (const name of ['install', 'lifecycle', 'links']) {
+      const path = `install/${name}.mjs`
+      f.git('update-index', '--assume-unchanged', path)
+      const shown = command('git', ['show', `${legacyRelease}:${path}`], root, f.env)
+      assert.equal(shown.status, 0, shown.stderr)
+      await writeFile(join(f.checkout, path), shown.stdout.replaceAll(/(\.\.\/runtime\/scripts\/lib\/[a-z-]+)\.mjs/g, '$1.ts'))
+    }
+    const seeded = f.run('--scope', 'user', '--host', 'all')
+    assert.equal(seeded.status, 0, seeded.stdout + seeded.stderr)
+    for (const name of ['install', 'lifecycle', 'links']) await cp(join(root, `install/${name}.mjs`), join(f.checkout, `install/${name}.mjs`))
+    const other = join(seed, 'other-repo/skills/notes')
+    await mkdir(other, { recursive: true })
+    await writeFile(join(other, 'SKILL.md'), '# Notes from another repository\n')
+    await mkdir(join(f.home, '.agents/skills/kun'))
+    await writeFile(join(f.home, '.agents/skills/kun/SKILL.md'), '# Kun\n')
+    await symlink('../../.agents/skills/kun', join(f.home, '.claude/skills/kun'))
+  }, async (seed, directory) => {
+    cpSync(seed, directory, { recursive: true, verbatimSymlinks: true })
+    for (const host of hosts) {
+      const parent = join(directory, 'home', `.${host}/skills`)
+      await relocateOwnership(seed, directory, join(parent, recordName('repo-audit')), true)
+      await relocateOwnership(seed, directory, join(parent, recordName('verification')), false)
+      await symlink(join(directory, 'other-repo/skills/notes'), join(parent, 'notes'), 'dir')
+    }
+  })
+  const f = fixtureContext(directory)
   for (const host of hosts) {
     const parent = join(f.home, `.${host}/skills`)
     const pinned = JSON.parse(await readFile(join(parent, recordName('repo-audit')), 'utf8'))
@@ -49,13 +70,6 @@ async function legacyCopies(t: import('node:test').TestContext) {
     assert.equal(typeof pinned.runtime.identity.ino, 'string')
     assert.equal(unpinned.runtime, null)
   }
-  const other = join(f.directory, 'other-repo/skills/notes')
-  await mkdir(other, { recursive: true })
-  await writeFile(join(other, 'SKILL.md'), '# Notes from another repository\n')
-  await mkdir(join(f.home, '.agents/skills/kun'))
-  await writeFile(join(f.home, '.agents/skills/kun/SKILL.md'), '# Kun\n')
-  await symlink('../../.agents/skills/kun', join(f.home, '.claude/skills/kun'))
-  for (const host of hosts) await symlink(other, join(f.home, `.${host}/skills/notes`), 'dir')
   const foreign = async () => ({ other: await inventory(join(f.directory, 'other-repo')), kun: await inventory(join(f.home, '.agents/skills/kun')),
     links: await Promise.all([...hosts.map(host => readlink(join(f.home, `.${host}/skills/notes`))), readlink(join(f.home, '.claude/skills/kun'))]) })
   return { ...f, args: ['--scope', 'user', '--host', 'all', '--link'], foreign, before: await foreign() }

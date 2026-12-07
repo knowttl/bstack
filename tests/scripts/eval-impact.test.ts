@@ -27,23 +27,22 @@ async function edit(repo: string, path: string, change: (source: string) => stri
 
 test('each runtime input has its own impact key without an unmapped fallback', async t => {
   const repo = await checkout(t)
-  const selected = new Set<string>()
+  const expectedKeys: string[] = []
   for (const directory of ['schemas', 'scripts/commands', 'assets', 'references']) {
     for (const file of await readdir(join(repo, 'runtime', directory), { recursive: true, withFileTypes: true })) {
       if (!file.isFile() || file.name.endsWith('.contract.md')) continue
       const path = resolve(file.parentPath, file.name)
       const key = path.slice(resolve(repo, 'runtime').length + 1).replaceAll('\\', '/')
+      expectedKeys.push(key)
       const original = await readFile(path, 'utf8')
       await writeFile(path, original + '\n')
-      const result = affected(repo)
-      assert.equal(result.exit, 0, JSON.stringify(result))
-      assert.deepEqual(result.data.keys, [key])
-      assert.deepEqual(result.data.unmapped, [], key)
-      for (const scenario of result.data.scenarios) selected.add(scenario)
-      await writeFile(path, original)
     }
   }
-  assert.deepEqual([...selected].sort(), definitions.filter((item: NonNullable<typeof definitions>[number]) => item.mode !== 'without').map((item: ReturnType<typeof JSON.parse>) => item.id).sort())
+  const result = affected(repo)
+  assert.equal(result.exit, 0, JSON.stringify(result))
+  assert.deepEqual(result.data.keys, expectedKeys.sort())
+  assert.deepEqual(result.data.unmapped, [])
+  assert.deepEqual([...result.data.scenarios].sort(), definitions.filter((item: NonNullable<typeof definitions>[number]) => item.mode !== 'without').map((item: ReturnType<typeof JSON.parse>) => item.id).sort())
 })
 
 test('skill changes select final runs and exclude skill-free runs', async t => {

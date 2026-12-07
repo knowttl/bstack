@@ -136,7 +136,16 @@ for (const [language, spec] of Object.entries(languages)) {
   })
 }
 
-for (const [name, source, expected] of [
+async function installCompiledGo(f: Awaited<ReturnType<typeof scratch>>, repo: string) {
+  const [command, ...args] = await install(f, repo, 'go')
+  const source = args.pop()!
+  const binary = join(f.directory, process.platform === 'win32' ? 'check-comments.exe' : 'check-comments')
+  const built = execute(repo, command, ['build', '-o', binary, args[1]])
+  assert.equal(built.exit, 0, built.output)
+  return { command: binary, args: [] as string[], source }
+}
+
+const goKeepListCases = [
   ['exported function', '// Run returns the result.\nfunc Run() {}\n', 0],
   ['local function', '// Run describes a local helper.\nfunc run() {}\n', 1],
   ['function body', 'func Run() {\n// Run narrates its body.\n}\n', 1],
@@ -161,20 +170,35 @@ for (const [name, source, expected] of [
   ['unlinked constraint', '// Vendor requires a limit.\nfunc run() {}\n', 1],
   ['blanket suppression on export', '//nolint:all\nfunc Run() {}\n', 1],
   ['linked blanket suppression', '//nolint:all https://example.invalid/reason\nfunc Run() {}\n', 1]
-] satisfies [unknown, unknown, unknown][]) {
-  test(`go comment keep-list: ${name}`, async t => {
-    const f = await scratch(t)
-    const repo = await repository(t, { 'main.go': `package main\n${source}`, 'go.mod': languages.go.extra!['go.mod'] })
-    const [command, ...args] = await install(f, repo, 'go')
-    args.pop()
-    const result = execute(repo, command, args)
-    assert.equal(result.exit, expected, result.output)
-    const listed = execute(repo, command, [...args, '--list'])
-    assert.equal(JSON.parse(listed.output).length, expected)
-  })
-}
+] satisfies [string, string, number][]
 
-for (const [name, source, expected, file = 'contract.ts'] of [
+test('go comment keep-list', async t => {
+  const f = await scratch(t)
+  const repo = await repository(t, { 'main.go': 'package main\n', 'go.mod': languages.go.extra!['go.mod'] })
+  const { command, args } = await installCompiledGo(f, repo)
+  const cleanFiles: string[] = []
+  const violationFiles: string[] = []
+  const allFiles: [string, string, number][] = []
+  for (const [index, [name, source, expected]] of goKeepListCases.entries()) {
+    const file = `case_${index}.go`
+    await writeFile(join(repo, file), `package main\n${source}`)
+    allFiles.push([name, file, expected])
+    if (expected) violationFiles.push(file)
+    else cleanFiles.push(file)
+  }
+  const cleanResult = execute(repo, command, [...args, ...cleanFiles])
+  assert.equal(cleanResult.exit, 0, cleanResult.output)
+  const violationResult = execute(repo, command, [...args, ...violationFiles])
+  assert.equal(violationResult.exit, 1, violationResult.output)
+  const listed = execute(repo, command, [...args, '--list', ...allFiles.map(([, file]) => file)])
+  assert.equal(listed.exit, 0, listed.output)
+  const entries = JSON.parse(listed.output) as { path: string }[]
+  for (const [name, file, expected] of allFiles) {
+    assert.equal(entries.filter(item => item.path === file).length, expected, `go keep-list: ${name}`)
+  }
+})
+
+const tsKeepListCases = [
   ['exported function', '/** Runs the operation. */\nexport function run() {}\n', 0],
   ['local function', '/** export function run is private. */\nfunction run() {}\n', 1],
   ['function body', 'export function run() {\n/** Explains a local operation. */\nconst value = 1\n}\n', 1],
@@ -273,26 +297,42 @@ for (const [name, source, expected, file = 'contract.ts'] of [
   ['linked file-wide type suppression', '// @ts-nocheck https://example.invalid/reason\nexport const value = 1\n', 1],
   ['linked block file-wide type suppression', '/* @ts-nocheck https://example.invalid/reason */\nexport const value = 1\n', 1],
   ['JSDoc file-wide type suppression', '/** @ts-nocheck */\nexport function run() {}\n', 1]
-] satisfies [unknown, unknown, unknown, unknown?][]) {
-  test(`typescript comment keep-list: ${name}`, async t => {
-    const f = await scratch(t)
-    const repo = build(t, 'ts-shop')
-    const [command, ...args] = await install(f, repo, 'typescript')
-    args.pop()
-    await writeFile(join(repo, file), source)
-    const result = execute(repo, command, [...args, file])
-    assert.equal(result.exit, expected, result.output)
-    const listed = execute(repo, command, [...args, '--list', file])
-    assert.equal(JSON.parse(listed.output).length, expected)
-  })
-}
+] satisfies [string, string, number, string?][]
+
+test('typescript comment keep-list', async t => {
+  const f = await scratch(t)
+  const repo = build(t, 'ts-shop')
+  const [command, ...args] = await install(f, repo, 'typescript')
+  args.pop()
+  const cleanFiles: string[] = []
+  const violationFiles: string[] = []
+  const allFiles: [string, string, number][] = []
+  for (const [index, [name, source, expected, file = 'contract.ts']] of tsKeepListCases.entries()) {
+    const extension = file.endsWith('.d.ts') ? '.d.ts' : '.ts'
+    const target = `case-${index}${extension}`
+    await writeFile(join(repo, target), source)
+    allFiles.push([name, target, expected])
+    if (expected) violationFiles.push(target)
+    else cleanFiles.push(target)
+  }
+  const cleanResult = execute(repo, command, [...args, ...cleanFiles])
+  assert.equal(cleanResult.exit, 0, cleanResult.output)
+  const violationResult = execute(repo, command, [...args, ...violationFiles])
+  assert.equal(violationResult.exit, 1, violationResult.output)
+  const listed = execute(repo, command, [...args, '--list', ...allFiles.map(([, file]) => file)])
+  assert.equal(listed.exit, 0, listed.output)
+  const entries = JSON.parse(listed.output) as { path: string }[]
+  for (const [name, file, expected] of allFiles) {
+    assert.equal(entries.filter(item => item.path === file).length, expected, `typescript keep-list: ${name}`)
+  }
+})
 
 test('typescript destructuring documentation visibility', async t => {
   const f = await scratch(t)
   const repo = build(t, 'ts-shop')
   const [command, ...args] = await install(f, repo, 'typescript')
   args.pop()
-  for (const [name, source, expected] of [
+  const cases = [
     ['object initializer', 'const { api, internal } = { api: 1,\n/** Private helper. */\ninternal: 2 }\nexport { api }\n', 1],
     ['array initializer', 'const [api, internal] = [1, {\n/** Private detail. */\ndetail: 2 }]\nexport { api }\n', 1],
     ['nested object initializer', 'export const { nested: { api } } = { nested: {\n/** Private detail. */\napi: 1 } }\n', 1],
@@ -318,15 +358,26 @@ test('typescript destructuring documentation visibility', async t => {
     ['separate identifier default export', 'const api = {\n/** Public detail. */\ndetail: 1 }\nexport default api\n', 0],
     ['namespace identifier export', 'export namespace API {\nexport const api = {\n/** Public detail. */\ndetail: 1 }\n}\n', 0],
     ['declaration documentation', '/** Public binding. */\nexport const { api } = source\n', 0]
-  ] satisfies [unknown, unknown, unknown][]) {
-    await t.test(name, async () => {
-      await writeFile(join(repo, 'destructuring.ts'), source)
-      const result = execute(repo, command, [...args, 'destructuring.ts'])
-      assert.equal(result.exit, expected, result.output)
-      const listed = execute(repo, command, [...args, '--list', 'destructuring.ts'])
-      assert.equal(listed.exit, 0, listed.output)
-      assert.equal(JSON.parse(listed.output).length, expected)
-    })
+  ] satisfies [string, string, number][]
+  const cleanFiles: string[] = []
+  const violationFiles: string[] = []
+  const allFiles: [string, string, number][] = []
+  for (const [index, [name, source, expected]] of cases.entries()) {
+    const file = `destructuring-${index}.ts`
+    await writeFile(join(repo, file), source)
+    allFiles.push([name, file, expected])
+    if (expected) violationFiles.push(file)
+    else cleanFiles.push(file)
+  }
+  const cleanResult = execute(repo, command, [...args, ...cleanFiles])
+  assert.equal(cleanResult.exit, 0, cleanResult.output)
+  const violationResult = execute(repo, command, [...args, ...violationFiles])
+  assert.equal(violationResult.exit, 1, violationResult.output)
+  const listed = execute(repo, command, [...args, '--list', ...allFiles.map(([, file]) => file)])
+  assert.equal(listed.exit, 0, listed.output)
+  const entries = JSON.parse(listed.output) as { path: string }[]
+  for (const [name, file, expected] of allFiles) {
+    assert.equal(entries.filter(item => item.path === file).length, expected, name)
   }
 })
 
@@ -492,19 +543,30 @@ for (const [language, cases] of Object.entries({
   test(`${language} comment checker distinguishes named directives from blanket suppressions`, async t => {
     const f = await scratch(t)
     const repo = language === 'typescript' ? build(t, 'ts-shop') : await repository(t, { [languages[language].file]: languages[language].clean, ...languages[language].extra })
-    const file = language === 'typescript' ? 'suppression.ts' : languages[language].file
-    const [command, ...args] = await install(f, repo, language)
-    args.pop()
-    for (const [directive, expected] of cases) {
-      await t.test(directive, async () => {
-        await writeFile(join(repo, file), `${directive}\n${language === 'go' ? 'package main\nfunc main() {}' : language === 'python' ? 'value = 1' : 'export const value = 1'}\n`)
-        const result = execute(repo, command, args)
-        assert.equal(result.exit, expected, result.output)
-        const listed = execute(repo, command, [...args, '--list'])
-        assert.equal(listed.exit, 0, listed.output)
-        assert.equal(JSON.parse(listed.output).length, expected)
-        if (expected) assert.match(result.output, /no-prose-comments: prose comment/)
-      })
+    const { command, args } = language === 'go'
+      ? await installCompiledGo(f, repo)
+      : await (async () => { const [cmd, ...rest] = await install(f, repo, language); rest.pop(); return { command: cmd, args: rest } })()
+    const ext = language === 'go' ? '.go' : language === 'python' ? '.py' : '.ts'
+    const cleanFiles: string[] = []
+    const violationFiles: string[] = []
+    const allFiles: [string, string, number][] = []
+    for (const [index, [directive, expected]] of cases.entries()) {
+      const target = `suppression_${index}${ext}`
+      await writeFile(join(repo, target), `${directive}\n${language === 'go' ? 'package main\nfunc main() {}' : language === 'python' ? 'value = 1' : 'export const value = 1'}\n`)
+      allFiles.push([directive, target, expected])
+      if (expected) violationFiles.push(target)
+      else cleanFiles.push(target)
+    }
+    const cleanResult = execute(repo, command, [...args, ...cleanFiles])
+    assert.equal(cleanResult.exit, 0, cleanResult.output)
+    const violationResult = execute(repo, command, [...args, ...violationFiles])
+    assert.equal(violationResult.exit, 1, violationResult.output)
+    assert.match(violationResult.output, /no-prose-comments: prose comment/)
+    const listed = execute(repo, command, [...args, '--list', ...allFiles.map(([, file]) => file)])
+    assert.equal(listed.exit, 0, listed.output)
+    const entries = JSON.parse(listed.output) as { path: string }[]
+    for (const [directive, file, expected] of allFiles) {
+      assert.equal(entries.filter(item => item.path === file).length, expected, directive)
     }
   })
 }
@@ -515,8 +577,9 @@ for (const language of ['python', 'go', 'typescript']) {
     const spec = language === 'typescript' ? { file: 'baseline.ts', prose: '// explain why\nexport const value = 1\n' } : languages[language]
     const repo = language === 'typescript' ? build(t, 'ts-shop') : await repository(t, { [spec.file]: spec.prose, ...(spec as {extra?: Record<string, string>}).extra })
     await writeFile(join(repo, spec.file), spec.prose)
-    const [command, ...args] = await install(f, repo, language)
-    args.pop()
+    const { command, args } = language === 'go'
+      ? await installCompiledGo(f, repo)
+      : await (async () => { const [cmd, ...rest] = await install(f, repo, language); rest.pop(); return { command: cmd, args: rest } })()
     const listed = execute(repo, command, [...args, '--list'])
     assert.equal(listed.exit, 0, listed.output)
     const entries = JSON.parse(listed.output)

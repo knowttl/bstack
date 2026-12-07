@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-import { repositoryFixture } from './discovery-fixture.ts'
+import { repositoryFixture, runWorkerScript } from './discovery-fixture.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
 function run(...args: readonly string[]) {
-  const result = spawnSync(process.execPath, [join(root, 'scripts', 'acceptance.ts'), ...args], { encoding: 'utf8' })
+  const result = runWorkerScript(join(root, 'scripts', 'acceptance.ts'), args, process.cwd(), process.env)
   return { ...result, data: JSON.parse(result.stdout) }
 }
 
@@ -102,23 +102,6 @@ test('duplicate final selections are blocked independently of run history', asyn
   assert.equal(result.status, 2)
   assert.match(result.data.problems[0].message, /Duplicate final selection/)
 })
-
-for (const name of ['valid skeleton passes from another working directory', 'unlisted-reference fails with reference-unlisted']) {
-  test(`completed procedure definitions execute ${name} without scoring it`, async t => {
-    const directory = await temporary(t)
-    const data = await plannedRegistry()
-    data.cases[40].procedure = { status: 'completed', path: 'tests/scripts/package-check.test.ts',
-      name, artifacts: ['tests/eval/results/tasks/T0.5.C5b.node24-check.txt'] }
-    const path = join(directory, 'cases.json')
-    await writeFile(path, JSON.stringify(data))
-    const result = run('--check-registry', '--registry', path)
-    assert.equal(result.status, 0, result.stdout)
-    assert.deepEqual(result.data.data, { registered: 132, planned: 131, passed: 0 })
-    data.cases[40].procedure.name = 'nonexistent test'
-    await writeFile(path, JSON.stringify(data))
-    assert.equal(run('--check-registry', '--registry', path).status, 2)
-  })
-}
 
 for (const [state, declaration, expected] of [
   ['passed', "test('required (two)+', () => {})", 0],

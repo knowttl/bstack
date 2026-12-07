@@ -1,15 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { cpSync } from 'node:fs'
+import { cp, mkdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-import { emptyRepo, git } from './discovery-fixture.ts'
+import { git } from './discovery-fixture.ts'
+import { cloneSeed } from './fixture-seed.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const full = ['CHECK ', 'TEST ']
 const registry: Record<string, string[]> = JSON.parse(await readFile(join(root, 'tests/tasks.json'), 'utf8'))
+const seedInputs = ['scripts/gate-test.ts', 'scripts/lib', 'scripts/test.ts', 'scripts/test-reporter.ts', 'tests/tasks.json', 'tests/affected.json', 'runtime'].map(path => join(root, path))
 
 async function put(repo: string, path: string, contents: string) {
   await mkdir(dirname(join(repo, path)), { recursive: true })
@@ -17,39 +20,49 @@ async function put(repo: string, path: string, contents: string) {
 }
 
 async function fixture(t: import('node:test').TestContext, { remote = true, realRunner = false } = {}) {
-  const { repo } = await emptyRepo(t)
-  for (const path of ['scripts/gate-test.ts', 'scripts/lib/affected.ts', 'scripts/test.ts', 'tests/tasks.json', 'tests/affected.json', 'runtime']) {
-    await mkdir(dirname(join(repo, path)), { recursive: true })
-    await cp(join(root, path), join(repo, path), { recursive: true })
-  }
-  if (realRunner) {
-    for (const path of ['scripts/lib', 'scripts/test-reporter.ts', 'node_modules/acorn']) {
+  const directory = await cloneSeed(t, seedInputs, { gateFixture: true, realRunner }, async seed => {
+    const repo = join(seed, 'target')
+    await mkdir(repo, { recursive: true })
+    git(repo, 'init', '-q', '--template=')
+    for (const path of ['scripts/gate-test.ts', 'scripts/lib/affected.ts', 'scripts/test.ts', 'tests/tasks.json', 'tests/affected.json', 'runtime']) {
       await mkdir(dirname(join(repo, path)), { recursive: true })
       await cp(join(root, path), join(repo, path), { recursive: true })
     }
-  }
-  await put(repo, '.gitignore', '.cache/\nnode_modules/\n')
-  await put(repo, '.no-mistakes.yaml', '{}\n')
-  await put(repo, 'record.mjs', "console.log(process.argv[2].toUpperCase(), process.argv.slice(3).join(' '))\n")
-  await put(repo, 'package.json', JSON.stringify({ type: 'module', scripts: {
-    check: 'node record.mjs check', test: realRunner ? 'node scripts/test.ts' : 'node record.mjs test'
-  } }))
-  await put(repo, 'README.md', 'Usage\n')
-  await put(repo, 'skills/architecture/SKILL.md', '# Architecture\n')
-  await put(repo, 'runtime/scripts/commands/measure.ts', 'console.log(2 + 2)\n')
-  await put(repo, 'runtime/scripts/commands/contract.ts', 'export const version = 1\n')
-  await put(repo, 'runtime/scripts/commands/docs-check.ts', "import { version } from './contract.ts'\nconsole.log(version)\n")
-  await mkdir(join(repo, 'tests/package-check'), { recursive: true })
-  for (const path of new Set(Object.values(registry).flat())) {
-    const name = path.split('/').at(-1)!.replace('.test.ts', '')
-    const command = ({ measure: ['measure', '4'], 'docs-check': ['docs-check', '1'] } as Record<string, string[]>)[name]
-    await put(repo, path, command ?
-      `import test from 'node:test'\nimport assert from 'node:assert/strict'\nimport { execFileSync } from 'node:child_process'\ntest('${name} public result', () => assert.equal(execFileSync(process.execPath, ['runtime/scripts/commands/${command[0]}.ts'], { encoding: 'utf8' }).trim(), '${command[1]}'))\n` :
-      `import test from 'node:test'\ntest('${name} fixture', () => console.log('SUITE ${name}'))\n`)
-  }
-  git(repo, 'add', '.')
-  git(repo, '-c', 'user.name=Fixture Author', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'base')
-  if (remote) git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+    if (realRunner) {
+      for (const path of ['scripts/lib', 'scripts/test-reporter.ts']) {
+        await mkdir(dirname(join(repo, path)), { recursive: true })
+        await cp(join(root, path), join(repo, path), { recursive: true })
+      }
+      await mkdir(join(repo, 'node_modules'), { recursive: true })
+      await symlink(join(root, 'node_modules/acorn'), join(repo, 'node_modules/acorn'), 'dir')
+    }
+    await put(repo, '.gitignore', '.cache/\nnode_modules/\n')
+    await put(repo, '.no-mistakes.yaml', '{}\n')
+    await put(repo, 'record.mjs', "console.log(process.argv[2].toUpperCase(), process.argv.slice(3).join(' '))\n")
+    await put(repo, 'package.json', JSON.stringify({ type: 'module', scripts: {
+      check: 'node record.mjs check', test: realRunner ? 'node scripts/test.ts' : 'node record.mjs test'
+    } }))
+    await put(repo, 'README.md', 'Usage\n')
+    await put(repo, 'skills/architecture/SKILL.md', '# Architecture\n')
+    await put(repo, 'runtime/scripts/commands/measure.ts', 'console.log(2 + 2)\n')
+    await put(repo, 'runtime/scripts/commands/contract.ts', 'export const version = 1\n')
+    await put(repo, 'runtime/scripts/commands/docs-check.ts', "import { version } from './contract.ts'\nconsole.log(version)\n")
+    await mkdir(join(repo, 'tests/package-check'), { recursive: true })
+    for (const path of new Set(Object.values(registry).flat())) {
+      const name = path.split('/').at(-1)!.replace('.test.ts', '')
+      const command = ({ measure: ['measure', '4'], 'docs-check': ['docs-check', '1'] } as Record<string, string[]>)[name]
+      await put(repo, path, command ?
+        `import test from 'node:test'\nimport assert from 'node:assert/strict'\nimport { execFileSync } from 'node:child_process'\ntest('${name} public result', () => assert.equal(execFileSync(process.execPath, ['runtime/scripts/commands/${command[0]}.ts'], { encoding: 'utf8' }).trim(), '${command[1]}'))\n` :
+        `import test from 'node:test'\ntest('${name} fixture', () => console.log('SUITE ${name}'))\n`)
+    }
+    git(repo, 'add', '.')
+    git(repo, '-c', 'user.name=Fixture Author', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'base')
+    git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+  }, async (seed, directory) => {
+    cpSync(join(seed, 'target'), join(directory, 'target'), { recursive: true, verbatimSymlinks: true })
+  })
+  const repo = join(directory, 'target')
+  if (!remote) await rm(join(repo, '.git/refs/remotes/origin/main'), { force: true })
   return repo
 }
 

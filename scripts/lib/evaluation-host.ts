@@ -16,9 +16,13 @@ type RedactionContext = Partial<Pick<EvaluationRecord, 'sessionId' | 'caseResult
   fixture?: Partial<EvaluationRecord['fixture']>; isolation?: Partial<Isolation>
 }
 
+const cachedUsername = userInfo().username
+const cachedGroup = process.platform === 'win32' ? cachedUsername : execFileSync('id', ['-gn'], { encoding: 'utf8' }).trim()
+const skillHashCache = new Map<string, string>()
+
 export function redactEvidence(content: string, record?: RedactionContext) {
-  const username = userInfo().username
-  const group = process.platform === 'win32' ? username : execFileSync('id', ['-gn'], { encoding: 'utf8' }).trim()
+  const username = cachedUsername
+  const group = cachedGroup
   const replacements = ([
     [record?.fixture?.path, '[fixture]'],
     [record?.isolation?.home, '[isolated-home]'],
@@ -135,6 +139,9 @@ export function candidateSkillHash(revision: string, skills: readonly string[]) 
 }
 
 function committedSkillHash(revision: string, skill: string) {
+  const cacheKey = `${revision}:${skill}`
+  const cached = skillHashCache.get(cacheKey)
+  if (cached) return cached
   const prefix = `skills/${skill}`
   const paths = execFileSync('git', ['ls-tree', '-r', '--name-only', '-z', revision, '--', prefix], { cwd: root, encoding: 'utf8' })
     .split('\0').filter(path => path && !path.split('/').includes('node_modules'))
@@ -146,8 +153,24 @@ function committedSkillHash(revision: string, skill: string) {
     }
     return a.length - b.length
   })
-  return hashBytes(canonicalJSON(paths.map(path => [path.slice(prefix.length).replaceAll('/', sep),
-    hashBytes(execFileSync('git', ['show', `${revision}:${path}`], { cwd: root, maxBuffer: 16777216 }))])))
+  const entries: [string, string][] = []
+  if (paths.length) {
+    const input = paths.map(path => `${revision}:${path}\n`).join('')
+    const output = execFileSync('git', ['cat-file', '--batch'], { cwd: root, input, maxBuffer: 64 * 1024 * 1024 })
+    let offset = 0
+    for (const path of paths) {
+      const newline = output.indexOf(10, offset)
+      const header = output.subarray(offset, newline).toString('utf8')
+      const size = Number(header.split(' ').at(-1))
+      const start = newline + 1
+      const bytes = output.subarray(start, start + size)
+      entries.push([path.slice(prefix.length).replaceAll('/', sep), hashBytes(bytes)])
+      offset = start + size + 1
+    }
+  }
+  const digest = hashBytes(canonicalJSON(entries))
+  skillHashCache.set(cacheKey, digest)
+  return digest
 }
 
 function isolatedEnvironment(isolation: Isolation) {

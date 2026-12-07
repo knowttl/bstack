@@ -3,11 +3,13 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { connect } from 'node:net'
+import { cpSync, readFileSync, writeFileSync } from 'node:fs'
 import { appendFile, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parse } from 'yaml'
 import { build, git, runVerification } from './discovery-fixture.ts'
+import { sharedSeedSync } from './fixture-seed.ts'
 
 const doctorHelper = `import sys
 from urllib.request import urlopen
@@ -71,20 +73,39 @@ type PlanInput = Omit<BasePlan, 'launch' | 'features'> & {
   features: (Omit<Feature, 'steps'> & { steps: (Omit<Feature['steps'][number], 'artifacts'> & { artifacts?: string[]; cwd?: string; env?: Record<string, string> })[] })[]
 }
 
-async function setup(t: import('node:test').TestContext, adjust: (value: PlanInput) => void = () => {}) {
+async function setup(t: import('node:test').TestContext, adjust?: (value: PlanInput) => void) {
   const repo = build(t, 'py-greeter')
   const cache = await mkdtemp(join(tmpdir(), 'bstack verification cache '))
   t.after(() => rm(cache, { recursive: true, force: true }))
   const value: PlanInput = plan()
-  adjust(value)
+  const isDefault = !adjust
+  if (adjust) adjust(value)
   const file = join(cache, 'kit-plan.json')
   await writeFile(file, JSON.stringify(value))
   const env = { ...process.env, XDG_CACHE_HOME: cache, LOCALAPPDATA: cache }
   const call = (command: string, extra: readonly string[] = []) => runVerification(command, repo, env, extra)
-  return { repo, file, call, env, cache }
+  const initialHead = isDefault ? git(repo, 'rev-parse', 'HEAD') : ''
+  return { repo, file, call, env, cache, isDefault, initialHead }
 }
 
 async function createKit(f: Awaited<ReturnType<typeof setup>>) {
+  if (f.isDefault && git(f.repo, 'rev-parse', 'HEAD') === f.initialHead && git(f.repo, 'status', '--porcelain') === '') {
+    const seed = sharedSeedSync('verification-create-default-kit', directory => {
+      const seededRepo = join(directory, 'repo')
+      const seededCache = join(directory, 'cache')
+      cpSync(f.repo, seededRepo, { recursive: true, verbatimSymlinks: true })
+      const seededEnv = { ...process.env, XDG_CACHE_HOME: seededCache, LOCALAPPDATA: seededCache }
+      const scaffold = runVerification('kit scaffold', seededRepo, seededEnv, ['--plan', f.file])
+      assert.equal(scaffold.exit, 0, JSON.stringify(scaffold))
+      const applied = runVerification('apply', seededRepo, seededEnv, ['--plan', scaffold.data.path])
+      assert.equal(applied.exit, 0, JSON.stringify(applied))
+      writeFileSync(join(directory, 'scaffold.json'), JSON.stringify(scaffold))
+    })
+    for (const entry of ['.agents', '.claude', 'AGENTS.md']) {
+      cpSync(join(seed, 'repo', entry), join(f.repo, entry), { recursive: true, force: true, verbatimSymlinks: true })
+    }
+    return JSON.parse(readFileSync(join(seed, 'scaffold.json'), 'utf8'))
+  }
   const scaffold = f.call('kit scaffold', ['--plan', f.file])
   assert.equal(scaffold.exit, 0, JSON.stringify(scaffold))
   const applied = f.call('apply', ['--plan', scaffold.data.path])

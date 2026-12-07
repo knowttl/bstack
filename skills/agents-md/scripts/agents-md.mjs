@@ -5677,6 +5677,11 @@ var init_browser = __esm({
   }
 });
 
+// runtime/scripts/runtime/scripts/agents-md.mjs
+import { realpathSync } from "node:fs";
+import { resolve as resolve5 } from "node:path";
+import { fileURLToPath } from "node:url";
+
 // runtime/scripts/lib/result.ts
 var exitCodes = { passed: 0, failed: 1, blocked: 2, "usage-error": 3 };
 var CommandError = class extends Error {
@@ -7410,7 +7415,11 @@ function* referenceTokens(tokens) {
     else if (token.tokens) yield* referenceTokens(token.tokens);
   }
 }
+var anchorCache = /* @__PURE__ */ new Map();
+var coverageCache = /* @__PURE__ */ new Map();
 function markdownAnchors(text) {
+  const cached = anchorCache.get(text);
+  if (cached) return new Set(cached);
   const anchors = /* @__PURE__ */ new Set();
   const counts = /* @__PURE__ */ new Map();
   mn(markdownTokens(text), (token) => {
@@ -7423,16 +7432,22 @@ function markdownAnchors(text) {
     counts.set(slug, count + 1);
     anchors.add(anchor);
   });
-  return anchors;
+  if (anchorCache.size >= 64) anchorCache.clear();
+  anchorCache.set(text, anchors);
+  return new Set(anchors);
 }
 function markdownCoverageLimit(text) {
+  if (coverageCache.has(text)) return coverageCache.get(text);
   let limited = false;
   mn(markdownTokens(text), (token) => {
     if (token.type === "html" && !token.text.startsWith("<!--")) limited = true;
     const value = ["link", "image", "def"].includes(token.type) ? token.href : ["text", "escape"].includes(token.type) && !token.tokens ? token.raw : "";
     if (/&[\w#]+;|\{#[^}]+\}/.test(value)) limited = true;
   });
-  return limited ? "HTML, entities and custom anchors require renderer review." : null;
+  const result = limited ? "HTML, entities and custom anchors require renderer review." : null;
+  if (coverageCache.size >= 64) coverageCache.clear();
+  coverageCache.set(text, result);
+  return result;
 }
 function markdownLinks(text) {
   const links = [];
@@ -8943,9 +8958,23 @@ async function run4(options) {
 }
 
 // runtime/scripts/runtime/scripts/agents-md.mjs
-await dispatch(process.argv.slice(2), "agents-md", {
+var skillCommands = {
   "apply": { options: ["plan", "dry-run", "approved-fingerprint"], help: "Apply or resume a reviewed change set with recoverable originals.\nUsage: agents-md.mjs apply --repo <path>|--workspace <path> --plan <file> [--dry-run] [--approved-fingerprint <planDigest>] [--json]\nPlan follows schemas/change-set.schema.json. --dry-run previews exact bytes without writes. Assessment writes require --approved-fingerprint matching the preview planDigest; that value must come from the owner's approval reply for the exact preview, never from the agent's own approval. Repeating a plan resumes its digest-bound run and still requires the approved fingerprint for assessment writes.\nDigests use SHA-256 of UTF-8 JSON: recursively sort object keys, preserve array order, encode keys and primitive values with JSON.stringify and omit whitespace between tokens. Hash the complete findings object for findingsDigest; omit only the top-level planDigest when hashing each plan. Creation changeSetDigest equals the referenced change set's planDigest.", run },
   "state show": { options: ["run"], help: "Inspect actual pending, applied and conflicting edits without writes.\nUsage: agents-md.mjs state show --repo <path>|--workspace <path> --run <id> [--json]", run: run2 },
   "inventory": { options: [], help: "Discover document sources and scoped instructions without writes.\nUsage: agents-md.mjs inventory --repo <path>|--workspace <path> [--json]\nAbsent document kinds are reported without failure. Instruction consolidation is a candidate requiring review.", run: run3 },
   "instructions measure": { options: [], help: "Measure the size of the instructions an agent loads in this repo without writes.\nUsage: agents-md.mjs instructions measure --repo <path>|--workspace <path> [--json]\nReports bytes, lines and approximate tokens (bytes divided by four, rounded up) for each AGENTS.md and CLAUDE.md file, each file a CLAUDE.md imports with @path (up to five hops, inside the repo only, skipping fenced and inline code) and the description of each model-invocable skill under .claude/skills and .agents/skills, with a total that counts every file once. CLAUDE.local.md and skills with disable-model-invocation: true are not measured. Paths matching instructions.exclude in .bstack/project.json, such as fixture trees, are left out of this command and of inventory. The total bytes are the value instructions.baseline.bytes records for the bstack-check --docs-only growth gate.", run: run4 }
-});
+};
+async function main(argv = process.argv.slice(2)) {
+  await dispatch(argv, "agents-md", skillCommands);
+}
+var resolveEntry = (target) => {
+  try {
+    return realpathSync(target);
+  } catch {
+    return resolve5(target);
+  }
+};
+if (process.argv[1] && resolveEntry(process.argv[1]) === resolveEntry(fileURLToPath(import.meta.url))) await main();
+export {
+  main
+};

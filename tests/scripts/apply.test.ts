@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { parse } from 'yaml'
-import { emptyRepo, run, runMaintenance, snapshot, git } from './discovery-fixture.ts'
+import { emptyRepo, run, runMaintenance, runWorkerScript, snapshot, git } from './discovery-fixture.ts'
 import { maintenanceRepo } from './maintenance-fixture.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -585,10 +585,13 @@ for (const [name, original] of [
 }
 
 function execute(context: ApplyContext, fault?: string, command = 'apply', extra = ['--plan', context.file]) {
-  const result = spawnSync(process.execPath, [...(fault ? ['--import', join(root, 'tests/inputs/write-fault.ts')] : []),
-    join(root, 'skills/maintenance/scripts/maintenance.mjs'), ...command.split(' '), '--repo', context.repo, '--json', ...extra],
-  { encoding: 'utf8', cwd: context.directory, env: { ...context.env, BSTACK_TEST_FAULT: fault,
-    BSTACK_TEST_DESTINATION: fault === 'resolution-user-change' ? join(context.repo, context.plan.edits[0].path) : context.plan.reviewedScope[0].resolvedPath } })
+  const script = join(root, 'skills/maintenance/scripts/maintenance.mjs')
+  const args = [...command.split(' '), '--repo', context.repo, '--json', ...extra]
+  const result = fault
+    ? spawnSync(process.execPath, ['--import', join(root, 'tests/inputs/write-fault.ts'), script, ...args],
+      { encoding: 'utf8', cwd: context.directory, env: { ...context.env, BSTACK_TEST_FAULT: fault,
+        BSTACK_TEST_DESTINATION: fault === 'resolution-user-change' ? join(context.repo, context.plan.edits[0].path) : context.plan.reviewedScope[0].resolvedPath } })
+    : runWorkerScript(script, args, context.directory, context.env)
   assert.equal(result.stderr, '')
   return { exit: result.status, ...(result.stdout ? JSON.parse(result.stdout) : {}) }
 }

@@ -5912,7 +5912,7 @@ async function createScratch(target) {
 
 // runtime/scripts/lib/run.ts
 import { spawn } from "node:child_process";
-import { access } from "node:fs/promises";
+import { access, stat as stat3 } from "node:fs/promises";
 import { dirname as dirname2, join as join4 } from "node:path";
 import { performance } from "node:perf_hooks";
 var outputLimit = 65536;
@@ -5950,7 +5950,10 @@ async function runCommand(target, command, { signal, env = process.env, outputLi
   const cwd = await resolvePath(target.root, command.cwd);
   const selected = await selectCommand(command.executable, command.args, { env });
   const version = await selectCommand(command.executable, command.versionArgs, { env });
-  const toolVersion = await capture(version, { cwd, timeoutMs, signal, env, outputLimitBytes });
+  const nodeVersionLine = `${process.version}
+`;
+  const canInlineNodeVersion = version.executable === process.execPath && version.args.length === 1 && version.args[0] === "--version" && !env.NODE_OPTIONS && !signal?.aborted && timeoutMs >= 1e3 && outputLimitBytes >= Buffer.byteLength(nodeVersionLine) && await stat3(cwd).then((info) => info.isDirectory(), () => false);
+  const toolVersion = canInlineNodeVersion ? { status: "passed", stdout: nodeVersionLine, stderr: "", durationMs: 0, exitCode: 0, signal: null, timedOut: false, cancelled: false, outputTruncated: false, error: null } : await capture(version, { cwd, timeoutMs, signal, env, outputLimitBytes });
   if (toolVersion.status !== "passed") return { ...toolVersion, toolVersion };
   return { ...await capture(selected, { cwd, timeoutMs, signal, env, outputLimitBytes, exactOutput }), toolVersion };
 }
@@ -6044,7 +6047,7 @@ async function capture(command, { cwd, timeoutMs, signal, env, outputLimitBytes,
 
 // runtime/scripts/lib/fingerprint.ts
 import { createHash as createHash2 } from "node:crypto";
-import { readFile, stat as stat3, realpath as realpath4, lstat as lstat2, readlink as readlink2 } from "node:fs/promises";
+import { readFile, stat as stat4, realpath as realpath4, lstat as lstat2, readlink as readlink2 } from "node:fs/promises";
 import { resolve as resolve3 } from "node:path";
 function hashBytes(bytes) {
   return createHash2("sha256").update(bytes).digest("hex");
@@ -6071,7 +6074,7 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
       if (!["ENOENT", "ENOTDIR"].includes(error.code)) throw error;
     }
     try {
-      const info = await stat3(resolved);
+      const info = await stat4(resolved);
       let contentHash = null;
       if (info.isFile() && resolved !== evidenceFile) contentHash = hashBytes(await readFile(resolved));
       else if (info.isDirectory() && gitlinks.has(path)) {
@@ -7450,7 +7453,7 @@ var Rn = T.parse;
 var Tn = R.lex;
 
 // runtime/scripts/lib/document-references.ts
-import { readFile as readFile2, readdir as readdir2, stat as stat4 } from "node:fs/promises";
+import { readFile as readFile2, readdir as readdir2, stat as stat5 } from "node:fs/promises";
 import { dirname as dirname3, extname, join as join5, relative as relative3, resolve as resolve4 } from "node:path";
 function markdownTokens(text) {
   return Tn(text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n"), { gfm: true });
@@ -7476,7 +7479,11 @@ function* referenceTokens(tokens) {
     else if (token.tokens) yield* referenceTokens(token.tokens);
   }
 }
+var anchorCache = /* @__PURE__ */ new Map();
+var coverageCache = /* @__PURE__ */ new Map();
 function markdownAnchors(text) {
+  const cached = anchorCache.get(text);
+  if (cached) return new Set(cached);
   const anchors = /* @__PURE__ */ new Set();
   const counts = /* @__PURE__ */ new Map();
   mn(markdownTokens(text), (token) => {
@@ -7489,16 +7496,22 @@ function markdownAnchors(text) {
     counts.set(slug, count + 1);
     anchors.add(anchor);
   });
-  return anchors;
+  if (anchorCache.size >= 64) anchorCache.clear();
+  anchorCache.set(text, anchors);
+  return new Set(anchors);
 }
 function markdownCoverageLimit(text) {
+  if (coverageCache.has(text)) return coverageCache.get(text);
   let limited = false;
   mn(markdownTokens(text), (token) => {
     if (token.type === "html" && !token.text.startsWith("<!--")) limited = true;
     const value = ["link", "image", "def"].includes(token.type) ? token.href : ["text", "escape"].includes(token.type) && !token.tokens ? token.raw : "";
     if (/&[\w#]+;|\{#[^}]+\}/.test(value)) limited = true;
   });
-  return limited ? "HTML, entities and custom anchors require renderer review." : null;
+  const result = limited ? "HTML, entities and custom anchors require renderer review." : null;
+  if (coverageCache.size >= 64) coverageCache.clear();
+  coverageCache.set(text, result);
+  return result;
 }
 function markdownLinks(text) {
   const links = [];
@@ -7530,7 +7543,7 @@ async function checkLocalLink(root, source, href, documents = /* @__PURE__ */ ne
       if (!(await readdir2(parent)).includes(segment)) {
         if (documents.has(resolved)) {
           try {
-            await stat4(join5(parent, segment));
+            await stat5(join5(parent, segment));
             return problem("Wrong-case destination");
           } catch (error) {
             if (error.code !== "ENOENT") throw error;
@@ -7541,7 +7554,7 @@ async function checkLocalLink(root, source, href, documents = /* @__PURE__ */ ne
       }
       parent = join5(parent, segment);
     }
-    if (!documents.has(resolved)) await stat4(resolved);
+    if (!documents.has(resolved)) await stat5(resolved);
     if (fragment && [".md", ".markdown"].includes(extname(local).toLowerCase())) {
       const unsupported = () => ({
         code: "unsupported-link-fragment",
@@ -8224,7 +8237,7 @@ async function checkConstraints(root, contractFile) {
 }
 
 // runtime/scripts/commands/contract.ts
-import { readFile as readFile5, readdir as readdir3, stat as stat5 } from "node:fs/promises";
+import { readFile as readFile5, readdir as readdir3, stat as stat6 } from "node:fs/promises";
 import { dirname as dirname4, join as join7, relative as relative4, resolve as resolve5, sep as sep3 } from "node:path";
 
 // runtime/scripts/lib/check-integration.ts
@@ -8366,7 +8379,7 @@ async function packageManifestPath(root, cwd, name) {
 async function leafCommand(root, command, stack = [], discovery = false) {
   const cwd = await resolvePath(root, command.cwd);
   await exactPathCase(root, command.cwd);
-  if (!(await stat5(cwd)).isDirectory()) reject2("invalid-cwd", command.cwd, "Child command cwd must be an existing directory.");
+  if (!(await stat6(cwd)).isDirectory()) reject2("invalid-cwd", command.cwd, "Child command cwd must be an existing directory.");
   if (command.timeoutMs !== void 0 && (!Number.isSafeInteger(command.timeoutMs) || command.timeoutMs <= 0)) reject2("invalid-command", command.cwd, "Timeout must be a positive safe integer.");
   const commands = [];
   const configPaths = [];
@@ -8436,7 +8449,7 @@ async function sourcePointer(root, input, removed) {
   if (removed) return;
   const path = await resolveFilePath(root, input);
   await exactPathCase(root, input);
-  if (!(await stat5(path)).isFile()) reject2("missing-path", input, "Source pointers must identify existing files.");
+  if (!(await stat6(path)).isFile()) reject2("missing-path", input, "Source pointers must identify existing files.");
 }
 async function loadContract(target, input = ".bstack/project.json", removedPaths = /* @__PURE__ */ new Set(), sourceProblems) {
   pathGlob(input);
@@ -8808,7 +8821,7 @@ function collectInventory(root, base) {
 }
 
 // runtime/scripts/commands/run-checks.ts
-import { readFile as readFile7, stat as stat6, writeFile } from "node:fs/promises";
+import { readFile as readFile7, stat as stat7, writeFile } from "node:fs/promises";
 import { basename, join as join8, relative as relative5, resolve as resolve6 } from "node:path";
 async function checkCommandPaths(target, checks, paths = []) {
   const known = new Set([
@@ -10055,8 +10068,7 @@ async function runChecker(options, { comparisonPolicy = false } = {}) {
   };
   return saveResult({ ...validated, status, data });
 }
-if (process.argv[1] && await resolveLinks(resolve8(process.argv[1])) === fileURLToPath(import.meta.url)) {
-  const argv = process.argv.slice(2);
+async function main(argv = process.argv.slice(2)) {
   if (argv.length === 1 && argv[0] === "--help") console.log("Usage: node .bstack/bin/bstack-check.mjs --repo <path> --base <ref> --assessment <file> [--contract <path>] [--json]\n       node .bstack/bin/bstack-check.mjs --repo <path> --docs-only [--contract <path>] [--json]\nWith --docs-only, check registered document links, glossary structure and generated sections in the current tree without a base or assessment, fail when the loaded instructions measure more bytes than instructions.baseline records, and validate the constraint ledger at .bstack/constraints.json when the repo has one.");
   else {
     try {
@@ -10075,9 +10087,13 @@ if (process.argv[1] && await resolveLinks(resolve8(process.argv[1])) === fileURL
     }
   }
 }
+if (process.argv[1] && await resolveLinks(resolve8(process.argv[1])) === fileURLToPath(import.meta.url)) {
+  await main();
+}
 export {
   run2 as checkDocuments,
   checkGeneratedFacts,
+  main,
   runChecker,
   runDocsOnly,
   run as validateContract,
@@ -10086,4 +10102,4 @@ export {
 };
 
 // Build identity binds validator sources, schemas and generation inputs.
-export const buildVersion = {"version":"0.0.0","bundler":"0.28.2","inputs":"c6180da3c5ce699e3cbbae01c72456bc84d26555ac32310b7588a32e5271b771"}
+export const buildVersion = {"version":"0.0.0","bundler":"0.28.2","inputs":"da5bbd2187128d6f80e14bf0ef269086a560ec9ea7a2d1f2da0812fcf62acb75"}

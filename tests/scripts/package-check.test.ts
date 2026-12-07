@@ -4,13 +4,13 @@ import { appendFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { runWorkerScript } from './discovery-fixture.ts'
 
 const checker = fileURLToPath(new URL('../../scripts/check-package.mjs', import.meta.url))
 const fixtures = fileURLToPath(new URL('../package-check/', import.meta.url))
 
 function run(...args: readonly string[]) {
-  return spawnSync(process.execPath, [checker, ...args], { encoding: 'utf8', cwd: tmpdir() })
+  return runWorkerScript(checker, args, tmpdir(), process.env)
 }
 
 test('valid skeleton passes from another working directory', () => {

@@ -1,17 +1,20 @@
+import { spawn } from 'node:child_process'
 import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, unlink, writeFile } from 'node:fs/promises'
 import { createConnection, createServer } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve } from 'node:path'
+import { performance } from 'node:perf_hooks'
 import { fileURLToPath } from 'node:url'
 import { hashBytes, canonicalJSON } from '../runtime/scripts/lib/fingerprint.ts'
 import { isInside, resolvePath } from '../runtime/scripts/lib/paths.ts'
-import { runCommand } from '../runtime/scripts/lib/run.ts'
+import { selectCommand } from '../runtime/scripts/lib/run.ts'
 import { saveRecovery } from '../runtime/scripts/lib/protected-write.ts'
 import { CommandError, emitResult } from '../runtime/scripts/lib/result.ts'
 import { installLinks } from './links.mjs'
 import { planLifecycle, applyLifecycle, finishLifecycle, verifyCleanup, resumeCopy, inspectInstallation, inspectCompletion, previewRecovery, verifyDestination, runtimeIdentity, ownsRuntime, legacyRuntimeDecision, matchesReplacement, matchesRuntimeAdoption, approveRecoveryReplacements } from './lifecycle.mjs'
 
-const checkout = fileURLToPath(new URL('../', import.meta.url))
+const defaultCheckout = fileURLToPath(new URL('../', import.meta.url))
+const verifiedToolPaths = new Set()
 const unauthoredDirectories = new Set(['node_modules', '.git', '.cache', 'scratch'])
 const help = 'Usage: node install/install.mjs --scope user|project [--project <path>] --host claude|agents|all [--skill <name>]... [--link] [--dry-run] [--uninstall] [--replace <host>:<path>:<actual-hash|absent>] [--adopt-runtime <host>:<displayed-hash>] [--json]\nInstalls require Node 24+, Git, npm and root development dependencies (npm ci).\nEvery skill folder beside this installer installs on its own; repeat --skill to select some instead of all.\nUser scope uses the current home. Project scope requires an existing --project directory.\nRepeat --replace for specific conflicts after reviewing their diff. Use the displayed --adopt-runtime decision to confirm legacy runtime ownership. Interrupted runs resume automatically.\n--link prepares the pinned runtime in the source checkout before linking. Updates require --link; removal preserves the target.\nExamples:\n  node install/install.mjs --scope user --host agents --dry-run\n  node install/install.mjs --scope project --project ./example --host all --uninstall --json'
 
@@ -63,10 +66,34 @@ async function authored(directory, prefix = '') {
   return files
 }
 
-async function child(root, executable, args, versionArgs = ['--version']) {
+async function child(root, executable, args) {
   const env = executable === 'git' ? { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_DIR: undefined, GIT_WORK_TREE: undefined,
     GIT_COMMON_DIR: undefined, GIT_INDEX_FILE: undefined } : process.env
-  return runCommand({ root }, { executable, args, versionArgs, cwd: '.', timeoutMs: 120000 }, { env })
+  const cwd = await resolvePath(root, '.')
+  const selected = await selectCommand(executable, args, { env })
+  const started = performance.now()
+  const limit = 65536
+  let stdout = Buffer.alloc(0)
+  let stderr = Buffer.alloc(0)
+  let timedOut = false
+  let error = null
+  let outputTruncated = false
+  const proc = spawn(selected.executable, selected.args, { cwd, env, shell: false, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] })
+  proc.stdout.on('data', chunk => { outputTruncated ||= stdout.length + chunk.length > limit; stdout = Buffer.concat([stdout, chunk]).subarray(-limit) })
+  proc.stderr.on('data', chunk => { outputTruncated ||= stderr.length + chunk.length > limit; stderr = Buffer.concat([stderr, chunk]).subarray(-limit) })
+  proc.on('error', failure => { error = failure.message })
+  const [exitCode, signal] = await new Promise(done => {
+    const timer = setTimeout(() => {
+      timedOut = true
+      if (proc.pid) {
+        try { process.kill(process.platform === 'win32' ? proc.pid : -proc.pid, 'SIGKILL') } catch {}
+      }
+    }, 120000)
+    proc.on('close', (code, exitSignal) => { clearTimeout(timer); done([code, exitSignal]) })
+  })
+  return { status: error ? 'blocked' : exitCode === 0 && !timedOut ? 'passed' : 'failed',
+    stdout: stdout.toString('utf8'), stderr: stderr.toString('utf8'), durationMs: performance.now() - started,
+    exitCode, signal, timedOut, cancelled: false, outputTruncated, error }
 }
 
 async function runtimeVersion(directory, expected) {
@@ -95,9 +122,10 @@ function recordNames(skill) {
   return { ownership: `${stem}.json`, journal: `${stem}-journal.json` }
 }
 
-async function installSkill(selected, skill, skills, decisions) {
+async function installSkill(selected, skill, skills, decisions, shared = {}) {
+  const checkout = shared.checkout ?? defaultCheckout
   if (Number(process.versions.node.split('.')[0]) < 24) reject('blocked', 'node-version', 'Node 24 or later is required.', 'Install a supported Node release.')
-  const root = await realpath(selected.scope === 'user' ? homedir() : resolve(selected.project))
+  const root = shared.root ?? await realpath(selected.scope === 'user' ? homedir() : resolve(selected.project))
   if (!(await lstat(root)).isDirectory()) reject('blocked', 'invalid-directory', 'Installation root must be an existing directory.', 'Select an existing home or project directory.')
   const source = join(checkout, 'skills', skill)
   const records = recordNames(skill)
@@ -142,21 +170,46 @@ async function installSkill(selected, skill, skills, decisions) {
   } else if (selected.uninstall && selected.link && !linked.includes('copy') && !pendingCleanup) {
     return installLinks({ root, source, destinations, selected, version: 'not-requested', pendingCleanup })
   }
-  let checkPackage
-  try { ({ checkPackage } = await import('../scripts/check-package.mjs')) } catch (error) {
-    if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error
-    reject('blocked', 'missing-checker-prerequisite', 'Package validation dependencies are unavailable in the source checkout.', 'Run npm ci in the source checkout, then retry installation.')
+  let checkPackage = shared.checkPackage
+  if (!checkPackage) {
+    try { ({ checkPackage } = await import('../scripts/check-package.mjs')) } catch (error) {
+      if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error
+      reject('blocked', 'missing-checker-prerequisite', 'Package validation dependencies are unavailable in the source checkout.', 'Run npm ci in the source checkout, then retry installation.')
+    }
+    shared.checkPackage = checkPackage
   }
-  const problems = await checkPackage(source, { sourcePreflight: true })
-  if (problems.length) throw new CommandError('failed', problems)
-  const files = await authored(source)
-  const runtime = await pinnedRuntime(source)
-  for (const tool of ['git', 'npm']) {
-    const result = await child(checkout, tool, ['--version'])
-    if (result.status !== 'passed') reject('blocked', 'missing-prerequisite', `${tool} is unavailable.`, `Install ${tool} and make it available on PATH.`)
+  shared.sources ??= new Map()
+  let sourceState = shared.sources.get(skill)
+  if (!sourceState) {
+    const problems = await checkPackage(source, { sourcePreflight: true })
+    if (problems.length) throw new CommandError('failed', problems)
+    const files = await authored(source)
+    const runtime = await pinnedRuntime(source)
+    sourceState = { files, runtime, hashes: Object.fromEntries(files.map(file => [file.path, file.hash])) }
+    shared.sources.set(skill, sourceState)
   }
-  const revision = await child(checkout, 'git', ['rev-parse', '--verify', 'HEAD'])
-  const tag = await child(checkout, 'git', ['describe', '--tags', '--exact-match', 'HEAD'])
+  const { files, runtime, hashes } = sourceState
+  if (!shared.toolsChecked) {
+    const pathEnv = process.env.PATH ?? ''
+    const missingTools = ['git', 'npm'].filter(tool => !pathEnv || !verifiedToolPaths.has(`${tool}\0${pathEnv}`))
+    if (missingTools.length) {
+      const toolResults = await Promise.all(missingTools.map(async tool => [tool, await child(checkout, tool, ['--version'])]))
+      for (const [tool, result] of toolResults) {
+        if (result.status !== 'passed') reject('blocked', 'missing-prerequisite', `${tool} is unavailable.`, `Install ${tool} and make it available on PATH.`)
+        if (pathEnv) verifiedToolPaths.add(`${tool}\0${pathEnv}`)
+      }
+    }
+    shared.toolsChecked = true
+  }
+  if (!shared.gitBase) {
+    const [revision, tag, dirty] = await Promise.all([
+      child(checkout, 'git', ['rev-parse', '--verify', 'HEAD']),
+      child(checkout, 'git', ['describe', '--tags', '--exact-match', 'HEAD']),
+      child(checkout, 'git', ['status', '--porcelain', '--untracked-files=no'])
+    ])
+    shared.gitBase = { revision, tag, dirty }
+  }
+  const { revision, tag, dirty } = shared.gitBase
   for (const entry of destinations) entry.sourceFiles = files
   const generatedPaths = [cleanupPath, ...[...destinations, ...linkDestinations].flatMap(entry => [entry.destination, entry.ownership])]
   generatedPaths.push(...linkStages.filter(path => dirname(path) === dirname(source) && /^\.bstack-stage-/.test(path.split(/[\\/]/).at(-1))))
@@ -202,24 +255,29 @@ async function installSkill(selected, skill, skills, decisions) {
       if (hostWrite || cleanupWrite) generatedPaths.push(path)
     }
   }
-  const dirty = await child(checkout, 'git', ['status', '--porcelain', '--untracked-files=no'])
-  const untracked = await child(checkout, 'git', ['ls-files', '--others', '--exclude-standard', '--', '.',
-    ...['claude', 'agents'].flatMap(host => [
-      ...skills.flatMap(name => [`:(glob,exclude)**/.${host}/skills/${name}/**`,
-        ...Object.values(recordNames(name)).map(file => `:(glob,exclude)**/.${host}/skills/${file}`)]),
-      `:(glob,exclude)**/.${host}/skills/.bstack-stage-*/**`,
-      `:(glob,exclude)**/.${host}/skills/.bstack-backup-*/**`]),
-    ...generatedPaths.filter(path => isInside(checkout, path))
-      .map(path => `:(literal,exclude)${relative(checkout, path).replaceAll('\\', '/')}`),
-    ...generatedParents.filter(path => isInside(checkout, path)).flatMap(path => {
-      const parent = relative(checkout, path).replaceAll('\\', '/').replace(/[*?\[\]]/g, '\\$&')
-      return ['.bstack-stage-*', '.bstack-stage-*/**', '.bstack-backup-*/**', ...skills.map(name => recordNames(name).journal)]
-        .map(pattern => `:(glob,exclude)${parent ? parent + '/' : ''}${pattern}`)
-    })])
+  const insideGeneratedPaths = generatedPaths.filter(path => isInside(checkout, path))
+  const insideGeneratedParents = generatedParents.filter(path => isInside(checkout, path))
+  const cacheableUntracked = !insideGeneratedPaths.length && !insideGeneratedParents.length
+  let untracked = cacheableUntracked ? shared.untracked : undefined
+  if (!untracked) {
+    untracked = await child(checkout, 'git', ['ls-files', '--others', '--exclude-standard', '--', '.',
+      ...['claude', 'agents'].flatMap(host => [
+        ...skills.flatMap(name => [`:(glob,exclude)**/.${host}/skills/${name}/**`,
+          ...Object.values(recordNames(name)).map(file => `:(glob,exclude)**/.${host}/skills/${file}`)]),
+        `:(glob,exclude)**/.${host}/skills/.bstack-stage-*/**`,
+        `:(glob,exclude)**/.${host}/skills/.bstack-backup-*/**`]),
+      ...insideGeneratedPaths
+        .map(path => `:(literal,exclude)${relative(checkout, path).replaceAll('\\', '/')}`),
+      ...insideGeneratedParents.flatMap(path => {
+        const parent = relative(checkout, path).replaceAll('\\', '/').replace(/[*?\[\]]/g, '\\$&')
+        return ['.bstack-stage-*', '.bstack-stage-*/**', '.bstack-backup-*/**', ...skills.map(name => recordNames(name).journal)]
+          .map(pattern => `:(glob,exclude)${parent ? parent + '/' : ''}${pattern}`)
+      })])
+    if (cacheableUntracked) shared.untracked = untracked
+  }
   const sourceDirty = Boolean(dirty.stdout.trim() || untracked.stdout.trim())
   const version = tag.status === 'passed' && /^v\d+\.\d+\.\d+$/.test(tag.stdout.trim()) && dirty.status === 'passed' && untracked.status === 'passed' && !sourceDirty ?
     tag.stdout.trim() : `development:${revision.status === 'passed' ? revision.stdout.trim() : 'unversioned'}${sourceDirty ? ':dirty' : ''}`
-  const hashes = Object.fromEntries(files.map(file => [file.path, file.hash]))
   if (!selected.uninstall && (selected.link || linked.includes('link'))) {
     if (!selected.link) reject('blocked', 'link-mode-required', 'Updating a linked checkout requires --link.', 'Review the source checkout and rerun with --link.')
     return installLinks({ root, source, files, hashes, version, runtime, destinations, selected: { ...selected, replace: requestedReplace }, decisions, child, runtimeVersion, checkPackage, authored, pendingCleanup })
@@ -487,9 +545,10 @@ async function lockScope(root) {
     return listen(path).catch(locked)
   })
   server.unref()
+  return server
 }
 
-async function install(selected) {
+async function install(selected, checkout = defaultCheckout) {
   const skills = []
   for (const entry of await readdir(join(checkout, 'skills'), { withFileTypes: true })) {
     if (entry.isDirectory() && /^[a-z0-9][a-z0-9-]*$/.test(entry.name) && await exists(join(checkout, 'skills', entry.name, 'SKILL.md'))) skills.push(entry.name)
@@ -499,62 +558,67 @@ async function install(selected) {
   if (unknown.length) reject('usage-error', 'unknown-skill', `Unknown skill: ${unknown.join(', ')}`, `Select from: ${skills.join(', ')}.`)
   const selection = [...(selected.skill ?? skills)]
   const root = await realpath(selected.scope === 'user' ? homedir() : resolve(selected.project))
-  await lockScope(root)
-  const cleanupPath = join(root, '.bstack-install-cleanup.json')
-  if (await exists(cleanupPath)) {
-    const cleanup = JSON.parse(await readFile(cleanupPath, 'utf8'))
-    const owner = cleanup.entries?.length ? basename(cleanup.entries[0].destination) : null
-    if (!selection.includes(owner) || !cleanup.entries.every(entry => basename(entry.destination) === owner)) reject('blocked', 'pending-recovery', 'Resume the original command before changing cleanup inputs or skills.', help)
-    selection.splice(selection.indexOf(owner), 1)
-    selection.unshift(owner)
-  }
-  let total = { destinations: [], changes: [], installations: [], blocked: false }
-  const merge = part => ({ ...total, ...part, destinations: [...total.destinations, ...(part.destinations ?? [])],
-    changes: [...total.changes, ...(part.changes ?? [])], installations: [...total.installations, ...(part.installations ?? [])],
-    mode: total.mode && part.mode && total.mode !== part.mode ? 'mixed' : part.mode ?? total.mode,
-    blocked: total.blocked || Boolean(part.blocked) })
-  const decisions = new Map()
-  const collisions = []
-  const collided = (error, preview) => {
-    if (!preview || !(error instanceof CommandError) || !error.problems.every(problem => problem.code === 'unowned-collision')) return false
-    collisions.push(...error.problems)
-    total = merge(error.data ?? {})
-    return true
-  }
-  const refuseCollisions = () => {
-    if (collisions.length) throw new CommandError('blocked', collisions, total)
-  }
-  if (selected.replace?.length || selected['adopt-runtime']?.length) {
-    for (const skill of selection) {
-      const matches = { replace: [], 'adopt-runtime': [] }
-      try { total = merge(await installSkill({ ...selected, 'dry-run': true }, skill, skills, matches)) } catch (error) {
-        if (!collided(error, true)) {
-          error.data = merge(error.data ?? {})
-          throw error
+  const lockServer = await lockScope(root)
+  try {
+    const cleanupPath = join(root, '.bstack-install-cleanup.json')
+    if (await exists(cleanupPath)) {
+      const cleanup = JSON.parse(await readFile(cleanupPath, 'utf8'))
+      const owner = cleanup.entries?.length ? basename(cleanup.entries[0].destination) : null
+      if (!selection.includes(owner) || !cleanup.entries.every(entry => basename(entry.destination) === owner)) reject('blocked', 'pending-recovery', 'Resume the original command before changing cleanup inputs or skills.', help)
+      selection.splice(selection.indexOf(owner), 1)
+      selection.unshift(owner)
+    }
+    let total = { destinations: [], changes: [], installations: [], blocked: false }
+    const merge = part => ({ ...total, ...part, destinations: [...total.destinations, ...(part.destinations ?? [])],
+      changes: [...total.changes, ...(part.changes ?? [])], installations: [...total.installations, ...(part.installations ?? [])],
+      mode: total.mode && part.mode && total.mode !== part.mode ? 'mixed' : part.mode ?? total.mode,
+      blocked: total.blocked || Boolean(part.blocked) })
+    const decisions = new Map()
+    const collisions = []
+    const collided = (error, preview) => {
+      if (!preview || !(error instanceof CommandError) || !error.problems.every(problem => problem.code === 'unowned-collision')) return false
+      collisions.push(...error.problems)
+      total = merge(error.data ?? {})
+      return true
+    }
+    const refuseCollisions = () => {
+      if (collisions.length) throw new CommandError('blocked', collisions, total)
+    }
+    const shared = { root, checkout }
+    if (selected.replace?.length || selected['adopt-runtime']?.length) {
+      for (const skill of selection) {
+        const matches = { replace: [], 'adopt-runtime': [] }
+        try { total = merge(await installSkill({ ...selected, 'dry-run': true }, skill, skills, matches, shared)) } catch (error) {
+          if (!collided(error, true)) {
+            error.data = merge(error.data ?? {})
+            throw error
+          }
         }
+        decisions.set(skill, matches)
       }
-      decisions.set(skill, matches)
-    }
-    try {
-      refuseCollisions()
-      for (const key of ['replace', 'adopt-runtime']) {
-        if ((selected[key] ?? []).some(value => ![...decisions.values()].some(matches => matches[key].includes(value)))) reject('usage-error', key === 'replace' ? 'stale-replacement' : 'stale-runtime-decision', 'Decision does not match any selected skill.', 'Review the current conflicts and use their exact displayed decisions.')
+      try {
+        refuseCollisions()
+        for (const key of ['replace', 'adopt-runtime']) {
+          if ((selected[key] ?? []).some(value => ![...decisions.values()].some(matches => matches[key].includes(value)))) reject('usage-error', key === 'replace' ? 'stale-replacement' : 'stale-runtime-decision', 'Decision does not match any selected skill.', 'Review the current conflicts and use their exact displayed decisions.')
+        }
+      } catch (error) {
+        error.data = total
+        throw error
       }
-    } catch (error) {
-      error.data = total
-      throw error
+      total = { destinations: [], changes: [], installations: [], blocked: false }
     }
-    total = { destinations: [], changes: [], installations: [], blocked: false }
-  }
-  for (const skill of selection) {
-    try { total = merge(await installSkill({ ...selected, ...decisions.get(skill) }, skill, skills)) } catch (error) {
-      if (collided(error, selected['dry-run'])) continue
-      if (error.data || total.installations.length) error.data = merge(error.data ?? {})
-      throw error
+    for (const skill of selection) {
+      try { total = merge(await installSkill({ ...selected, ...decisions.get(skill) }, skill, skills, undefined, shared)) } catch (error) {
+        if (collided(error, selected['dry-run'])) continue
+        if (error.data || total.installations.length) error.data = merge(error.data ?? {})
+        throw error
+      }
     }
+    refuseCollisions()
+    return total
+  } finally {
+    await new Promise(done => lockServer.close(() => done()))
   }
-  refuseCollisions()
-  return total
 }
 
 function printInstallations(data) {
@@ -569,23 +633,26 @@ function printInstallations(data) {
   }
 }
 
-try {
-  const args = process.argv.slice(2)
-  if (!args.length || (args.length === 1 && args[0] === '--help')) console.log(help)
-  else {
-    const selected = options(args)
-    const data = await install(selected)
-    if (!selected.json) console.log([`mode: ${data.mode}`, `source: ${data.sourceVersion}`, ...data.destinations.map(entry => `${entry.action}: ${entry.destination}`),
-      ...data.changes.map(change => `${change.action}: ${change.path}`)].join('\n'))
-    if (!selected.json) printInstallations(data)
-    emitResult({ command: 'install', status: data.blocked ? 'blocked' : 'passed', data }, selected.json)
+export async function main(args = process.argv.slice(2), sourceCheckout = defaultCheckout) {
+  try {
+    if (!args.length || (args.length === 1 && args[0] === '--help')) console.log(help)
+    else {
+      const selected = options(args)
+      const data = await install(selected, sourceCheckout)
+      if (!selected.json) console.log([`mode: ${data.mode}`, `source: ${data.sourceVersion}`, ...data.destinations.map(entry => `${entry.action}: ${entry.destination}`),
+        ...data.changes.map(change => `${change.action}: ${change.path}`)].join('\n'))
+      if (!selected.json) printInstallations(data)
+      emitResult({ command: 'install', status: data.blocked ? 'blocked' : 'passed', data }, selected.json)
+    }
+  } catch (error) {
+    if (!args.includes('--json')) {
+      for (const change of error.data?.changes ?? []) console.log(`${change.action}: ${change.path}`)
+      printInstallations(error.data)
+    }
+    emitResult({ command: 'install', status: error instanceof CommandError ? error.status : 'blocked',
+      data: error.data,
+      problems: error instanceof CommandError ? error.problems : [{ code: 'install-io-failure', message: error.message, fix: 'Check source and destination access. Preserve any journal and stage for inspection.' }] }, args.includes('--json'))
   }
-} catch (error) {
-  if (!process.argv.includes('--json')) {
-    for (const change of error.data?.changes ?? []) console.log(`${change.action}: ${change.path}`)
-    printInstallations(error.data)
-  }
-  emitResult({ command: 'install', status: error instanceof CommandError ? error.status : 'blocked',
-    data: error.data,
-    problems: error instanceof CommandError ? error.problems : [{ code: 'install-io-failure', message: error.message, fix: 'Check source and destination access. Preserve any journal and stage for inspection.' }] }, process.argv.includes('--json'))
 }
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main()

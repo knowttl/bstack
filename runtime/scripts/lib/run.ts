@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { access } from 'node:fs/promises'
+import { access, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { resolvePath } from './paths.ts'
@@ -57,7 +57,15 @@ export async function runCommand(target: Pick<Target, 'root'>, command: ChildCom
   const cwd = await resolvePath(target.root, command.cwd)
   const selected = await selectCommand(command.executable, command.args, { env })
   const version = await selectCommand(command.executable, command.versionArgs, { env })
-  const toolVersion = await capture(version, { cwd, timeoutMs, signal, env, outputLimitBytes })
+  const nodeVersionLine = `${process.version}\n`
+  const canInlineNodeVersion = version.executable === process.execPath &&
+    version.args.length === 1 && version.args[0] === '--version' &&
+    !env.NODE_OPTIONS && !signal?.aborted && timeoutMs >= 1000 &&
+    outputLimitBytes >= Buffer.byteLength(nodeVersionLine) &&
+    await stat(cwd).then(info => info.isDirectory(), () => false)
+  const toolVersion: ProcessCapture = canInlineNodeVersion
+    ? { status: 'passed', stdout: nodeVersionLine, stderr: '', durationMs: 0, exitCode: 0, signal: null, timedOut: false, cancelled: false, outputTruncated: false, error: null }
+    : await capture(version, { cwd, timeoutMs, signal, env, outputLimitBytes })
   if (toolVersion.status !== 'passed') return { ...toolVersion, toolVersion }
   return { ...await capture(selected, { cwd, timeoutMs, signal, env, outputLimitBytes, exactOutput }), toolVersion }
 }

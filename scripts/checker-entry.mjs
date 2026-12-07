@@ -130,8 +130,7 @@ export async function runChecker(options, { comparisonPolicy = false } = {}) {
   return saveResult({ ...validated, status, data })
 }
 
-if (process.argv[1] && await resolveLinks(resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
-  const argv = process.argv.slice(2)
+export async function main(argv = process.argv.slice(2)) {
   if (argv.length === 1 && argv[0] === '--help') console.log('Usage: node .bstack/bin/bstack-check.mjs --repo <path> --base <ref> --assessment <file> [--contract <path>] [--json]\n       node .bstack/bin/bstack-check.mjs --repo <path> --docs-only [--contract <path>] [--json]\nWith --docs-only, check registered document links, glossary structure and generated sections in the current tree without a base or assessment, fail when the loaded instructions measure more bytes than instructions.baseline records, and validate the constraint ledger at .bstack/constraints.json when the repo has one.')
   else {
     try {
@@ -143,4 +142,8 @@ if (process.argv[1] && await resolveLinks(resolve(process.argv[1])) === fileURLT
           fix: 'Restore the selected inputs and Node 24 runtime.' }] }, argv.includes('--json'))
     }
   }
+}
+
+if (process.argv[1] && await resolveLinks(resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
+  await main()
 }

@@ -1,4 +1,4 @@
-import test from 'node:test'
+import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { repositoryFixture, git } from './discovery-fixture.ts'
+import { repositoryFixture, git, runWorkerScript } from './discovery-fixture.ts'
 import { fixtureHash } from '../../scripts/lib/evaluation.ts'
 import type { Scenario } from '../../scripts/lib/evaluation-types.ts'
 
@@ -29,6 +29,22 @@ type SyntheticRecord = {
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const hardChecks = ['deterministic-suite', 'package-check', 'registry', 'installer', 'fixture-unchanged',
   'approval-before-write', 'isolation', 'explicit-invocation', 'implicit-invocation']
+const cachedDefinitions: Scenario[] = JSON.parse(await readFile(join(root, 'tests/eval/scenarios/scenarios.json'), 'utf8')).scenarios
+const cachedSmoke = cachedDefinitions.filter((item) => item.tier === 'smoke')
+const cachedHashes = new Map(await Promise.all([...new Set(cachedDefinitions.map((item) => item.fixture))].map(async name => [name, await fixtureHash(name)] as const)))
+const cachedRecipeHash = createHash('sha256').update(await readFile(join(root, 'tests/eval/container/Dockerfile'))).digest('hex')
+
+let sharedReadOnlyRepo: Promise<string> | null = null
+const sharedCleanups: (() => Promise<void>)[] = []
+after(() => Promise.all(sharedCleanups.map(fn => fn())))
+
+function getSharedReleaseRepo() {
+  if (!sharedReadOnlyRepo) {
+    const holder = { after: (fn: () => Promise<void>) => sharedCleanups.push(fn) } as unknown as import('node:test').TestContext
+    sharedReadOnlyRepo = releaseRepo(holder)
+  }
+  return sharedReadOnlyRepo
+}
 
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
@@ -41,14 +57,15 @@ async function releaseRepo(t: import('node:test').TestContext) {
 }
 
 async function fixture(t: import('node:test').TestContext, repository?: string) {
-  repository ??= await releaseRepo(t)
+  const shared = !repository
+  repository ??= await getSharedReleaseRepo()
   const candidate = git(repository, 'rev-parse', 'HEAD')
   const directory = await mkdtemp(join(tmpdir(), 'bstack release '))
   t.after(() => rm(directory, { recursive: true, force: true }))
-  const definitions: Scenario[] = JSON.parse(await readFile(join(root, 'tests/eval/scenarios/scenarios.json'), 'utf8')).scenarios
-  const smoke = definitions.filter((item) => item.tier === 'smoke')
-  const hashes = new Map(await Promise.all([...new Set(definitions.map((item) => item.fixture))].map(async name => [name, await fixtureHash(name)] as const)))
-  const recipeHash = createHash('sha256').update(await readFile(join(root, 'tests/eval/container/Dockerfile'))).digest('hex')
+  const definitions = cachedDefinitions
+  const smoke = cachedSmoke
+  const hashes = cachedHashes
+  const recipeHash = cachedRecipeHash
   const report = { schemaVersion: 1, candidate, model: 'synthetic-model',
     checks: hardChecks.map(id => ({ id, passed: true })),
     agentProcesses: smoke.map((item) => ({ scenario: item.id, runs: 5, failures: 0, infrastructureFailures: 0 })) }
@@ -90,8 +107,10 @@ async function fixture(t: import('node:test').TestContext, repository?: string) 
     }
     await writeFile(join(directory, 'ledger.jsonl'), rows.map((row) => JSON.stringify(row)).join('\n') + '\n')
     await writeFile(join(directory, 'checks.json'), JSON.stringify(report))
-    const result = spawnSync(process.execPath, [join(repository!, 'scripts/acceptance.ts'), '--release', version,
-      '--candidate', report.candidate, '--checks', join(directory, 'checks.json'), '--results', directory], { cwd: repository, encoding: 'utf8' })
+    const args = ['--release', version, '--candidate', report.candidate, '--checks', join(directory, 'checks.json'), '--results', directory]
+    const result = shared
+      ? runWorkerScript(join(repository!, 'scripts/acceptance.ts'), args, repository!, process.env)
+      : spawnSync(process.execPath, [join(repository!, 'scripts/acceptance.ts'), ...args], { cwd: repository, encoding: 'utf8' })
     return { ...result, data: JSON.parse(result.stdout) }
   }
   function measure(passes: unknown, baseline?: unknown, extra?: unknown) {

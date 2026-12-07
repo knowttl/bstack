@@ -337,9 +337,13 @@ test('measure and discovery apply the same generated directory conventions', asy
 
 test('measure reads head inventory and history larger than one MiB', async t => {
   const { repo } = await emptyRepo(t)
-  await mkdir(join(repo, 'dist'))
-  await Promise.all(Array.from({ length: 4400 }, (_, index) => writeFile(join(repo, 'dist', `${String(index).padStart(4, '0')}-${'x'.repeat(230)}.txt`), 'Generated\n')))
-  commit(repo, 'generated inventory')
+  const blob = spawnSync('git', ['-C', repo, 'hash-object', '-w', '--stdin'], { input: 'Generated\n', encoding: 'utf8' })
+  assert.equal(blob.status, 0, blob.stderr)
+  const hash = blob.stdout.trim()
+  const lines = Array.from({ length: 4400 }, (_, index) => `100644 blob ${hash}\tdist/${String(index).padStart(4, '0')}-${'x'.repeat(230)}.txt`).join('\n') + '\n'
+  const indexed = spawnSync('git', ['-C', repo, 'update-index', '--index-info'], { input: lines, encoding: 'utf8' })
+  assert.equal(indexed.status, 0, indexed.stderr)
+  commitIndex(repo, 'generated inventory')
   const result = run('measure', repo, process.env, ['--range', 'HEAD'])
   assert.equal(result.exit, 0)
   assert.deepEqual(result.data.files, [])

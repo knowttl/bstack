@@ -1,14 +1,48 @@
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
 import { createWriteStream, existsSync } from 'node:fs'
-import { availableParallelism } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
+import { performance } from 'node:perf_hooks'
 import { finished } from 'node:stream/promises'
 import type { CaptureBinding } from './lib/test-evidence.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const suiteRoots = ['scripts', 'package-check'].map(name => join(root, 'tests', name))
+
+type TapCounts = {
+  tests: number
+  suites: number
+  pass: number
+  fail: number
+  cancelled: number
+  skipped: number
+  todo: number
+}
+
+type ReporterEvent = {
+  type?: string
+  file?: string | null
+  name?: string
+  line?: number
+  column?: number
+  nesting?: number
+  skip?: string | boolean
+  todo?: string | boolean
+  counts?: {
+    tests: number
+    failed: number
+    passed: number
+    cancelled: number
+    skipped: number
+    todo: number
+    topLevel: number
+    suites: number
+  }
+  success?: boolean
+  duration_ms?: number
+}
 
 async function discover(directory: string): Promise<string[]> {
   let entries
@@ -25,6 +59,115 @@ async function discover(directory: string): Promise<string[]> {
     else if (entry.isFile() && entry.name.endsWith('.test.ts')) files.push(path)
   }
   return files
+}
+
+function parseTapWorker(raw: string) {
+  const lines = raw.replace(/\r\n/g, '\n').split('\n')
+  const counts: TapCounts = { tests: 0, suites: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0 }
+  let start = 0
+  if (lines[0] === 'TAP version 13') start = 1
+  let end = lines.length
+  while (end > start && lines[end - 1] === '') end--
+  const footerMatchers: [RegExp, keyof TapCounts | 'plan' | 'duration'][] = [
+    [/^# duration_ms /, 'duration'],
+    [/^# todo (\d+)$/, 'todo'],
+    [/^# skipped (\d+)$/, 'skipped'],
+    [/^# cancelled (\d+)$/, 'cancelled'],
+    [/^# fail (\d+)$/, 'fail'],
+    [/^# pass (\d+)$/, 'pass'],
+    [/^# suites (\d+)$/, 'suites'],
+    [/^# tests (\d+)$/, 'tests'],
+    [/^1\.\.(\d+)$/, 'plan']
+  ]
+  for (const [pattern, key] of footerMatchers) {
+    if (end > start) {
+      const match = pattern.exec(lines[end - 1])
+      if (match) {
+        if (key !== 'duration' && key !== 'plan') counts[key] = Number(match[1])
+        end--
+      }
+    }
+  }
+  return { body: lines.slice(start, end), counts }
+}
+
+function buildMergedEvents(rawParts: string[], suiteNames: string[], totalDurationMs: number, overallSuccess: boolean) {
+  const events: ReporterEvent[] = []
+  const byFile = new Map<string, { tests: number; failed: number; passed: number; cancelled: number; skipped: number; todo: number; topLevel: number; suites: number; durationMs: number; success: boolean }>()
+  for (const name of suiteNames) {
+    byFile.set(name, { tests: 0, failed: 0, passed: 0, cancelled: 0, skipped: 0, todo: 0, topLevel: 0, suites: 0, durationMs: 0, success: true })
+  }
+  const totals = { tests: 0, failed: 0, passed: 0, cancelled: 0, skipped: 0, todo: 0, topLevel: 0, suites: 0 }
+  let workerSummarySuccess = true
+  for (const raw of rawParts) {
+    for (const line of raw.split('\n')) {
+      if (!line) continue
+      let parsed: ReporterEvent
+      try { parsed = JSON.parse(line) as ReporterEvent } catch { continue }
+      if (parsed.type === 'test:summary') {
+        if (parsed.file === null && parsed.counts) {
+          totals.tests += parsed.counts.tests ?? 0
+          totals.failed += parsed.counts.failed ?? 0
+          totals.passed += parsed.counts.passed ?? 0
+          totals.cancelled += parsed.counts.cancelled ?? 0
+          totals.skipped += parsed.counts.skipped ?? 0
+          totals.todo += parsed.counts.todo ?? 0
+          totals.topLevel += parsed.counts.topLevel ?? 0
+          totals.suites += parsed.counts.suites ?? 0
+          if (!parsed.success) workerSummarySuccess = false
+        }
+        continue
+      }
+      events.push(parsed)
+      if (parsed.file && byFile.has(parsed.file)) {
+        const entry = byFile.get(parsed.file)!
+        if (parsed.type === 'test:pass' || parsed.type === 'test:fail') {
+          entry.tests++
+          if (parsed.nesting === 0) {
+            entry.topLevel++
+            entry.durationMs += parsed.duration_ms ?? 0
+          }
+          if (parsed.type === 'test:fail') {
+            entry.failed++
+            entry.success = false
+          } else if (parsed.skip !== undefined && parsed.skip !== false) {
+            entry.skipped++
+          } else if (parsed.todo !== undefined && parsed.todo !== false) {
+            entry.todo++
+          } else {
+            entry.passed++
+          }
+        }
+      }
+    }
+  }
+  for (const name of suiteNames) {
+    const entry = byFile.get(name)!
+    events.push({
+      type: 'test:summary',
+      file: name,
+      counts: {
+        tests: entry.tests,
+        failed: entry.failed,
+        passed: entry.passed,
+        cancelled: entry.cancelled,
+        skipped: entry.skipped,
+        todo: entry.todo,
+        topLevel: entry.topLevel,
+        suites: entry.suites
+      },
+      success: entry.success,
+      duration_ms: entry.durationMs
+    })
+  }
+  events.push({
+    type: 'test:summary',
+    file: null,
+    counts: totals,
+    success: overallSuccess && workerSummarySuccess,
+    duration_ms: totalDurationMs
+  })
+  return events.map(event => JSON.stringify(event)).join('\n') + '\n'
 }
 
 try {
@@ -94,25 +237,106 @@ try {
       capture = null
     }
   }
-  const runnerArgs = ['--test', `--test-concurrency=${concurrency}`, '--test-reporter=tap', ...(capture ? ['--test-reporter-destination=stdout',
-    `--test-reporter=${join(root, 'scripts', 'test-reporter.ts')}`, `--test-reporter-destination=${capture}.events`] : []), ...files.map(path => relative(root, path))]
-  const child = spawn(process.execPath, runnerArgs, { cwd: root, stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit' })
-  const transcript = capture ? createWriteStream(`${capture}.tap`) : null
-  if (transcript) {
-    child.stdout!.pipe(process.stdout, { end: false })
-    child.stderr!.pipe(process.stderr, { end: false })
-    child.stdout!.pipe(transcript, { end: false })
-    child.stderr!.pipe(transcript, { end: false })
+  const timingsPath = join(root, '.cache', 'suite-timings.json')
+  let timings: Record<string, number> = {}
+  try { timings = JSON.parse(await readFile(timingsPath, 'utf8')) } catch {}
+  const weights = new Map(await Promise.all(files.map(async path => {
+    const name = suiteName(path)
+    if (typeof timings[name] === 'number' && timings[name] > 0) return [path, timings[name]] as const
+    const info = await stat(path).catch(() => null)
+    return [path, info?.size ?? 0] as const
+  })))
+  const scheduled = [...files].sort((a, b) => (weights.get(b) ?? 0) - (weights.get(a) ?? 0) || a.localeCompare(b))
+  const workerCount = Math.min(scheduled.length, Number(concurrency))
+  const seedDir = await mkdtemp(join(tmpdir(), 'bstack-seeds-'))
+  const startedAt = performance.now()
+  let mergedEventsText = ''
+  try {
+    if (workerCount === 1) {
+      const runnerArgs = ['--test', '--test-isolation=none', '--test-reporter=tap', ...(capture ? ['--test-reporter-destination=stdout',
+        `--test-reporter=${join(root, 'scripts', 'test-reporter.ts')}`, `--test-reporter-destination=${capture}.events`] : []), ...scheduled.map(path => relative(root, path))]
+      const child = spawn(process.execPath, runnerArgs, { cwd: root, stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit', env: { ...process.env, BSTACK_SEED_DIR: seedDir } })
+      const transcript = capture ? createWriteStream(`${capture}.tap`) : null
+      if (transcript) {
+        child.stdout!.pipe(process.stdout, { end: false })
+        child.stderr!.pipe(process.stderr, { end: false })
+        child.stdout!.pipe(transcript, { end: false })
+        child.stderr!.pipe(transcript, { end: false })
+      }
+      const completion = new Promise<number>((resolveCode, reject) => {
+        child.once('error', reject)
+        child.once('close', code => { transcript?.end(); resolveCode(code ?? 1) })
+      })
+      const saved = transcript ? finished(transcript).catch(error => { child.kill(); throw error }) : Promise.resolve()
+      process.exitCode = (await Promise.all([completion, saved]))[0]
+      if (capture) {
+        const rawEvents = await readFile(`${capture}.events`, 'utf8')
+        mergedEventsText = buildMergedEvents([rawEvents], files.map(suiteName), performance.now() - startedAt, process.exitCode === 0)
+      }
+    } else {
+      const buckets: string[][] = Array.from({ length: workerCount }, () => [])
+      const loads = new Array<number>(workerCount).fill(0)
+      for (const path of scheduled) {
+        let lightest = 0
+        for (let i = 1; i < workerCount; i++) {
+          if (loads[i] < loads[lightest]) lightest = i
+        }
+        buckets[lightest].push(path)
+        loads[lightest] += weights.get(path) ?? 0
+      }
+      const transcript = capture ? createWriteStream(`${capture}.tap`) : null
+      const emit = (text: string) => {
+        process.stdout.write(text)
+        transcript?.write(text)
+      }
+      emit('TAP version 13\n')
+      let rootIndex = 0
+      const totalCounts: TapCounts = { tests: 0, suites: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0 }
+      const workerEventPaths: string[] = []
+      const codes = await Promise.all(buckets.map((bucket, index) => new Promise<number>((resolveCode, reject) => {
+        const eventPath = capture ? `${capture}.worker-${index}.events` : null
+        if (eventPath) workerEventPaths.push(eventPath)
+        const runnerArgs = ['--test', '--test-isolation=none', '--test-reporter=tap', ...(eventPath ? ['--test-reporter-destination=stdout',
+          `--test-reporter=${join(root, 'scripts', 'test-reporter.ts')}`, `--test-reporter-destination=${eventPath}`] : []), ...bucket.map(path => relative(root, path))]
+        const child = spawn(process.execPath, runnerArgs, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, BSTACK_SEED_DIR: seedDir } })
+        const outChunks: Buffer[] = []
+        child.stdout!.on('data', chunk => outChunks.push(chunk))
+        child.stderr!.on('data', chunk => {
+          process.stderr.write(chunk)
+          transcript?.write(chunk)
+        })
+        child.once('error', reject)
+        child.once('close', code => {
+          const parsed = parseTapWorker(Buffer.concat(outChunks).toString('utf8'))
+          const renumbered = parsed.body.map(line => line.replace(/^(not ok |ok )\d+( -|$)/, (_, prefix: string, suffix: string) => `${prefix}${++rootIndex}${suffix}`))
+          if (renumbered.length) emit(renumbered.join('\n') + '\n')
+          totalCounts.tests += parsed.counts.tests
+          totalCounts.suites += parsed.counts.suites
+          totalCounts.pass += parsed.counts.pass
+          totalCounts.fail += parsed.counts.fail
+          totalCounts.cancelled += parsed.counts.cancelled
+          totalCounts.skipped += parsed.counts.skipped
+          totalCounts.todo += parsed.counts.todo
+          resolveCode(code ?? 1)
+        })
+      })))
+      const elapsedMs = performance.now() - startedAt
+      emit(`1..${rootIndex}\n# tests ${totalCounts.tests}\n# suites ${totalCounts.suites}\n# pass ${totalCounts.pass}\n# fail ${totalCounts.fail}\n# cancelled ${totalCounts.cancelled}\n# skipped ${totalCounts.skipped}\n# todo ${totalCounts.todo}\n# duration_ms ${elapsedMs}\n`)
+      transcript?.end()
+      if (transcript) await finished(transcript)
+      process.exitCode = codes.find(code => code !== 0) ?? 0
+      if (capture) {
+        const rawParts = await Promise.all(workerEventPaths.map(path => readFile(path, 'utf8').catch(() => '')))
+        await Promise.all(workerEventPaths.map(path => rm(path, { force: true })))
+        mergedEventsText = buildMergedEvents(rawParts, files.map(suiteName), elapsedMs, process.exitCode === 0)
+      }
+    }
+  } finally {
+    await rm(seedDir, { recursive: true, force: true })
   }
-  const completion = new Promise<number>((resolve, reject) => {
-    child.once('error', reject)
-    child.once('close', code => { transcript?.end(); resolve(code ?? 1) })
-  })
-  const saved = transcript ? finished(transcript).catch(error => { child.kill(); throw error }) : Promise.resolve()
-  process.exitCode = (await Promise.all([completion, saved]))[0]
   if (capture) {
     const output = redactEvidence(await readFile(`${capture}.tap`, 'utf8'))
-    const events = redactEvidence(await readFile(`${capture}.events`, 'utf8'))
+    const events = redactEvidence(mergedEventsText)
     await writeFile(`${capture}.tap`, output)
     await writeFile(`${capture}.events`, events)
     if (JSON.stringify(binding.inputs) !== JSON.stringify(await evidence.inputs(root))) throw new Error('Evidence inputs changed during the suite')
@@ -120,6 +344,19 @@ try {
       command: { executable: 'node', args: ['scripts/test.ts', ...args], cwd: '.', exitCode: process.exitCode },
       suites: files.map(path => relative(root, path).replaceAll('\\', '/')),
       outputSha256: evidence.hash(output), eventsSha256: evidence.hash(events) }, null, 2) + '\n')
+    const measured: Record<string, number> = { ...timings }
+    const totals = new Map<string, number>()
+    for (const line of events.split('\n')) {
+      if (!line) continue
+      try {
+        const event = JSON.parse(line) as { type?: string; nesting?: number; file?: string; duration_ms?: number }
+        if (event.type === 'test:pass' && event.nesting === 0 && event.file && typeof event.duration_ms === 'number') {
+          totals.set(event.file, (totals.get(event.file) ?? 0) + event.duration_ms)
+        }
+      } catch {}
+    }
+    for (const [name, duration] of totals) measured[name] = Math.round(duration)
+    await writeFile(timingsPath, JSON.stringify(measured, null, 2) + '\n').catch(() => {})
   }
   if (process.exitCode === 0 && cache && keys) await cache.recordPasses(passesPath, keys)
 } catch (error) {

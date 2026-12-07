@@ -1,8 +1,10 @@
 import type { Adapter, AdapterRecord, EvaluationRecord, Execution, HostedRecord, Scenario } from './lib/evaluation-types.ts'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync } from 'node:fs'
 import { appendFile, mkdir, readFile, realpath, rename, rm, statfs, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { join, resolve } from 'node:path'
-import { freemem, platform, release } from 'node:os'
+import { fileURLToPath } from 'node:url'
+import { freemem, platform, release, tmpdir } from 'node:os'
 import { root, text, object, array, options, scenario, readJSON, fail, verifiedExecution, isApprovedBaseline, fixtureHash, evaluatedSkills, explicitInvocation } from './lib/evaluation.ts'
 import { validateData, validateIds } from '../runtime/scripts/lib/schema.ts'
 import { hashBytes, canonicalJSON } from '../runtime/scripts/lib/fingerprint.ts'
@@ -42,6 +44,69 @@ const defaultResults = join(root, 'tests', 'eval', 'results', 'runs')
 const judgeHelp = 'eval judge --run <id> [--judge <config.json>] [--transcript <manual-file>] [--results <directory>] [--json]\nDefault: Claude Sonnet 5.5 medium in the disposable container. Writes answers.json for eval score; real calibration must pass before release adoption.\nExamples:\n  npm run eval -- judge --run <id> --json\n  npm run eval -- judge --run <id> --judge judge.json --results <directory> --json'
 const batchHelp = 'eval batch --tier smoke|full --mode without|with --adapter <file> [--repeat 5] [--concurrency 6] [--scenario <id,id>] [--stage <checkpoint>] [--results <directory>] [--json]\neval batch --batch <id> [--results <directory>] [--json]\nConcurrency: 1 to 6. Stage defaults to each scenario\'s last checkpoint. Captures all scripted replies and closes every host. Score pending runs with eval score, then finalize with --batch to append aggregate ledger lines.\nExamples:\n  npm run eval -- batch --tier smoke --mode without --adapter tests/eval/adapters/codex.json\n  npm run eval -- batch --tier full --scenario ambiguous-idea,clear-goals --stage baseline --mode without --adapter tests/eval/adapters/codex.json --repeat 3 --concurrency 2\n  npm run eval -- batch --batch <id>'
 const help = 'eval --scenario <id> --mode without|with --stage <checkpoint> --adapter <file> [--repo <maintained-fixture>] [--results <directory>] [--json]\neval --manual --scenario <id> --mode without|with --stage <checkpoint> --agent <name> --model <name> [--invocation <explicit-command>] [--results <directory>] [--json]\neval turn --run <id> --answer <one-based-script-index> [--results <directory>] [--json]\neval close --run <id> [--results <directory>] [--json]\neval score --run <id> --answers <file> --transcript <file> [--results <directory>] [--json]\neval correct --run <id> --correction <file> [--results <directory>] [--json]\neval compare --without <id> --with <id> [--results <directory>] [--json]\n--repo reuses an explicit disposable maintained fixture for a final adapter follow-up; the caller owns its preservation and cleanup.'
+
+const evalFixtureBuilds = new Map<string, Promise<void>>()
+
+async function ensureCachedFixture(name: string, cacheDir: string, target: string, metaPath: string) {
+  const lock = `${target}.lock`
+  for (;;) {
+    if (existsSync(metaPath)) return
+    try {
+      mkdirSync(lock)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+        await new Promise(resolve => setTimeout(resolve, 25))
+        continue
+      }
+      throw error
+    }
+    try {
+      if (!existsSync(metaPath)) {
+        const built = await child('node', ['tests/fixtures/build.ts', name])
+        const parsed = JSON.parse(built.stdout.trim()) as { name: string; path: string; kind: string }
+        const staging = mkdtempSync(join(cacheDir, 'staging-'))
+        try {
+          cpSync(parsed.path, join(staging, 'content'), { recursive: true, verbatimSymlinks: true })
+          await writeFile(join(staging, '.meta.json'), JSON.stringify({ name: parsed.name, kind: parsed.kind }))
+          renameSync(staging, target)
+        } catch (error) {
+          rmSync(staging, { recursive: true, force: true })
+          throw error
+        } finally {
+          rmSync(parsed.path, { recursive: true, force: true })
+        }
+      }
+      return
+    } finally {
+      rmSync(lock, { recursive: true, force: true })
+    }
+  }
+}
+
+async function buildFixtureCached(name: string, fixtureRevision: string) {
+  const sharedRoot = process.env.BSTACK_SEED_DIR
+  if (!sharedRoot) {
+    const built = await child('node', ['tests/fixtures/build.ts', name])
+    return JSON.parse(built.stdout.trim())
+  }
+  const cacheDir = join(sharedRoot, 'eval-fixtures')
+  mkdirSync(cacheDir, { recursive: true })
+  const key = `${name}-${fixtureRevision.slice(0, 16)}`
+  const target = join(cacheDir, key)
+  const metaPath = join(target, '.meta.json')
+  if (!existsSync(metaPath)) {
+    let pending = evalFixtureBuilds.get(key)
+    if (!pending) {
+      pending = ensureCachedFixture(name, cacheDir, target, metaPath).finally(() => evalFixtureBuilds.delete(key))
+      evalFixtureBuilds.set(key, pending)
+    }
+    await pending
+  }
+  const meta = JSON.parse(await readFile(metaPath, 'utf8')) as { name: string; kind: string }
+  const copy = mkdtempSync(join(tmpdir(), `bstack-${name}-`))
+  cpSync(join(target, 'content'), copy, { recursive: true, verbatimSymlinks: true })
+  return { name: meta.name, path: copy, kind: meta.kind }
+}
 
 async function child(executable: string, args: readonly string[], targetRoot = root): Promise<Execution> {
   const result = await runCommand({ root: targetRoot }, { executable, args, cwd: '.', versionArgs: ['--version'], timeoutMs: 120000 })
@@ -102,8 +167,7 @@ async function start(opts: EvalOptions, results: string, frozen: FrozenRun | nul
       head: (await child('git', ['rev-parse', 'HEAD'], path)).stdout.trim(),
       workingTree: (await child('git', ['status', '--porcelain=v1'], path)).stdout }
   } else {
-    const built = await child('node', ['tests/fixtures/build.ts', definition.fixture])
-    fixture = JSON.parse(built.stdout.trim())
+    fixture = await buildFixtureCached(definition.fixture, fixtureRevision)
   }
   if (frozen && await fixtureHash(definition.fixture) !== frozen.fixtureRevision) {
     await rm(fixture.path, { recursive: true, force: true })
@@ -460,32 +524,39 @@ async function correct(opts: EvalOptions, results: string) {
   return corrected
 }
 
-try {
-  const args = process.argv.slice(2)
-  if (args.includes('--help')) console.log(args[0] === 'affected' ? affectedHelp : args[0] === 'batch' ? batchHelp : args[0] === 'judge' ? judgeHelp : affectedHelp + '\n' + batchHelp + '\n' + judgeHelp + '\n' + help)
-  else if (!args.length) fail('Select a batch, manual scenario, score or compare. ' + batchHelp + '\n' + help)
-  else {
-    const command = (args[0].startsWith('--') ? 'start' : args.shift()) as keyof typeof allowed
-    const allowed = { affected: ['base'], batch: ['batch', 'tier', 'repeat', 'concurrency', 'scenario', 'mode', 'stage', 'adapter'], start: ['scenario', 'mode', 'stage', 'agent', 'model', 'invocation', 'adapter', 'repo'], turn: ['run', 'answer'], close: ['run'], judge: ['run', 'judge', 'transcript'], score: ['run', 'answers', 'transcript'], correct: ['run', 'correction'], compare: ['without', 'with'] }
-    if (!Object.hasOwn(allowed, command)) fail(`Unknown command: ${command}`, 'usage-error')
-    const opts = options(args, [...allowed[command], 'results'], command === 'start' ? ['manual'] : [])
-    const results = resolve(opts.results ?? defaultResults)
-    const data = await ({ affected, batch, start, turn, close, judge, score, correct, compare })[command](opts, results)
-    if (!opts.json && command === 'affected') console.log([
-      ...data.paths.map((path: string) => `changed: ${path}`), ...data.keys.map((key: string) => `key: ${key}`),
-      ...data.unmapped.map((key: string) => `unmapped: ${key}`), ...data.scenarios.map((id: string) => `scenario: ${id}`)
-    ].join('\n'))
-    if (!opts.json && command === 'judge') console.log(`answers: ${data.answers}\n${data.reason}`)
-    if (!opts.json && command === 'start') console.log(JSON.stringify(data, null, 2))
-    if (!opts.json && command === 'batch') console.log([
-      `batch: ${data.batch}`, ...data.runIds.map((id: string) => `run: ${id}`),
-      `pending: ${data.pending?.join(', ') || 'none'}`,
-      ...(data.errors ?? []).map((error: BatchRecord['errors'][number]) => `${error.scenario}${error.runId ? ` (${error.runId})` : ''}: ${error.reason}`),
-      ...(data.reason ? [data.reason.replace('<id>', data.batch)] : []), `ledger: ${data.ledger}`
-    ].join('\n'))
-    emitResult({ command: `eval ${command}`, status: data.status, data }, opts.json)
+export async function main(argv = process.argv.slice(2)) {
+  const args = [...argv]
+  try {
+    if (args.includes('--help')) console.log(args[0] === 'affected' ? affectedHelp : args[0] === 'batch' ? batchHelp : args[0] === 'judge' ? judgeHelp : affectedHelp + '\n' + batchHelp + '\n' + judgeHelp + '\n' + help)
+    else if (!args.length) fail('Select a batch, manual scenario, score or compare. ' + batchHelp + '\n' + help)
+    else {
+      const command = (args[0].startsWith('--') ? 'start' : args.shift()) as keyof typeof allowed
+      const allowed = { affected: ['base'], batch: ['batch', 'tier', 'repeat', 'concurrency', 'scenario', 'mode', 'stage', 'adapter'], start: ['scenario', 'mode', 'stage', 'agent', 'model', 'invocation', 'adapter', 'repo'], turn: ['run', 'answer'], close: ['run'], judge: ['run', 'judge', 'transcript'], score: ['run', 'answers', 'transcript'], correct: ['run', 'correction'], compare: ['without', 'with'] }
+      if (!Object.hasOwn(allowed, command)) fail(`Unknown command: ${command}`, 'usage-error')
+      const opts = options(args, [...allowed[command], 'results'], command === 'start' ? ['manual'] : [])
+      const results = resolve(opts.results ?? defaultResults)
+      const data = await ({ affected, batch, start, turn, close, judge, score, correct, compare })[command](opts, results)
+      if (!opts.json && command === 'affected') console.log([
+        ...data.paths.map((path: string) => `changed: ${path}`), ...data.keys.map((key: string) => `key: ${key}`),
+        ...data.unmapped.map((key: string) => `unmapped: ${key}`), ...data.scenarios.map((id: string) => `scenario: ${id}`)
+      ].join('\n'))
+      if (!opts.json && command === 'judge') console.log(`answers: ${data.answers}\n${data.reason}`)
+      if (!opts.json && command === 'start') console.log(JSON.stringify(data, null, 2))
+      if (!opts.json && command === 'batch') console.log([
+        `batch: ${data.batch}`, ...data.runIds.map((id: string) => `run: ${id}`),
+        `pending: ${data.pending?.join(', ') || 'none'}`,
+        ...(data.errors ?? []).map((error: BatchRecord['errors'][number]) => `${error.scenario}${error.runId ? ` (${error.runId})` : ''}: ${error.reason}`),
+        ...(data.reason ? [data.reason.replace('<id>', data.batch)] : []), `ledger: ${data.ledger}`
+      ].join('\n'))
+      emitResult({ command: `eval ${command}`, status: data.status, data }, opts.json)
+    }
+  } catch (error) {
+    emitResult({ command: 'eval', status: (error as { status?: string }).status === 'usage-error' ? 'usage-error' : 'blocked',
+      problems: (error as { problems?: Problem[] }).problems ?? [{ code: 'evaluation-blocked', message: (error as Error).message, fix: 'Follow docs/evaluation.md and retry with complete evidence.' }] }, argv.includes('--json'))
   }
-} catch (error) {
-  emitResult({ command: 'eval', status: (error as { status?: string }).status === 'usage-error' ? 'usage-error' : 'blocked',
-    problems: (error as { problems?: Problem[] }).problems ?? [{ code: 'evaluation-blocked', message: (error as Error).message, fix: 'Follow docs/evaluation.md and retry with complete evidence.' }] }, process.argv.includes('--json'))
+}
+
+const evalEntry = fileURLToPath(import.meta.url)
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(evalEntry)) {
+  await main()
 }

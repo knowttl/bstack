@@ -1,8 +1,9 @@
 import type { Adapter, EvaluationRecord, MachineCheck, Scenario } from './evaluation-types.ts'
 import { readFile, readdir, stat } from 'node:fs/promises'
+import { availableParallelism } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { parse } from 'acorn'
 import { validateData, validateIds } from '../../runtime/scripts/lib/schema.ts'
 import type { Schema } from '../../runtime/scripts/lib/schema.ts'
@@ -52,10 +53,15 @@ export async function fixtureHash(name: string) {
   if (fixture.overlay) await collect(join(directory, name, fixture.overlay), `${name}/${fixture.overlay}`)
   if (fixture.kitPlan) await collect(join(directory, name, fixture.kitPlan), `${name}/${fixture.kitPlan}`)
   await collect(join(directory, name, 'sanity.ts'), `${name}/sanity.ts`)
-  if (source !== name && parse((await (await import('esbuild')).transform(await readFile(join(directory, name, 'sanity.ts'), 'utf8'), { loader: 'ts', format: 'esm', target: 'node24' })).code,
-    { ecmaVersion: 'latest', sourceType: 'module' }).body.some(node => node.type === 'ImportDeclaration' &&
-      resolve(directory, name, node.source.value as string) === join(directory, source, 'sanity.ts'))) {
-    await collect(join(directory, source, 'sanity.ts'), `${source}/sanity.ts`)
+  if (source !== name) {
+    const sanitySource = await readFile(join(directory, name, 'sanity.ts'), 'utf8')
+    if (sanitySource.includes('sanity.ts')) {
+      const transformed = (await (await import('esbuild')).transform(sanitySource, { loader: 'ts', format: 'esm', target: 'node24' })).code
+      if (parse(transformed, { ecmaVersion: 'latest', sourceType: 'module' }).body.some(node => node.type === 'ImportDeclaration' &&
+          resolve(directory, name, node.source.value as string) === join(directory, source, 'sanity.ts'))) {
+        await collect(join(directory, source, 'sanity.ts'), `${source}/sanity.ts`)
+      }
+    }
   }
   await collect(join(directory, 'build.ts'), 'build.ts')
   return hashBytes(canonicalJSON({ fixture, inputs }))
@@ -174,25 +180,43 @@ export async function checkRegistry(path: string) {
       }
     }
   }
-  for (const [path, names] of automated) {
-    const result = spawnSync(process.execPath, ['-', resolve(root, path), JSON.stringify([...names])], {
-      cwd: root, encoding: 'utf8', timeout: 120000, env: { ...process.env, NODE_TEST_CONTEXT: undefined },
-      input: `
-        const { run } = require('node:test')
-        const [file, encodedNames] = process.argv.slice(2)
-        const names = JSON.parse(encodedNames)
-        ;(async () => {
-          const passed = new Set()
-          const failed = new Set()
-          for await (const event of run({ files: [file], testNamePatterns: names.map(name => new RegExp('^' + RegExp.escape(name) + '$')) })) {
-            if (event.type === 'test:pass' && !event.data.skip && !event.data.todo) passed.add(event.data.name)
-            if (event.type === 'test:fail') failed.add(event.data.name)
-          }
-          console.log(JSON.stringify({ executed: names.filter(name => passed.has(name) && !failed.has(name)) }))
-        })()
-      `
-    })
-    const executed = result.status === 0 ? JSON.parse(result.stdout).executed : []
+  const entries = [...automated.entries()]
+  const limit = Math.max(1, Math.floor(availableParallelism() / 3))
+  let nextIndex = 0
+  const executedByPath = new Map<string, string[]>()
+  const runnerScript = `
+    const { run } = require('node:test')
+    const [file, encodedNames] = process.argv.slice(2)
+    const names = JSON.parse(encodedNames)
+    ;(async () => {
+      const passed = new Set()
+      const failed = new Set()
+      for await (const event of run({ files: [file], testNamePatterns: names.map(name => new RegExp('^' + RegExp.escape(name) + '$')) })) {
+        if (event.type === 'test:pass' && !event.data.skip && !event.data.todo) passed.add(event.data.name)
+        if (event.type === 'test:fail') failed.add(event.data.name)
+      }
+      console.log(JSON.stringify({ executed: names.filter(name => passed.has(name) && !failed.has(name)) }))
+    })()
+  `
+  const workerEnv = { ...process.env, NODE_TEST_CONTEXT: undefined }
+  await Promise.all(Array.from({ length: Math.min(limit, entries.length) }, async () => {
+    while (nextIndex < entries.length) {
+      const [suitePath, names] = entries[nextIndex++]
+      const result = await new Promise<{ status: number | null; stdout: string }>(done => {
+        const proc = spawn(process.execPath, ['-', resolve(root, suitePath), JSON.stringify([...names])], {
+          cwd: root, env: workerEnv, stdio: ['pipe', 'pipe', 'ignore']
+        })
+        const chunks: Buffer[] = []
+        proc.stdout.on('data', chunk => chunks.push(chunk))
+        const timer = setTimeout(() => proc.kill('SIGKILL'), 120000)
+        proc.on('close', code => { clearTimeout(timer); done({ status: code, stdout: Buffer.concat(chunks).toString('utf8') }) })
+        proc.stdin.end(runnerScript)
+      })
+      executedByPath.set(suitePath, result.status === 0 ? JSON.parse(result.stdout).executed : [])
+    }
+  }))
+  for (const [suitePath, names] of entries) {
+    const executed = executedByPath.get(suitePath) ?? []
     for (const name of names) if (!executed.includes(name)) fail(`Completed procedure must name a successfully executed test: ${name}`)
   }
   return { registered: registry.cases.length, planned: registry.cases.filter((item: NonNullable<typeof registry.cases>[number]) => item.procedure.status === 'planned').length, passed: 0 }

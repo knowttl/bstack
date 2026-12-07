@@ -7,6 +7,7 @@ import { delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { hashBytes, canonicalJSON } from '../../runtime/scripts/lib/fingerprint.ts'
+import { runWorkerScript } from './discovery-fixture.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
@@ -17,7 +18,7 @@ async function temporary(t: import('node:test').TestContext) {
 }
 
 function command(script: string, args: readonly string[], env = process.env) {
-  const result = spawnSync(process.execPath, [join(root, 'scripts', script), ...args, '--json'], { encoding: 'utf8', env })
+  const result = runWorkerScript(join(root, 'scripts', script), [...args, '--json'], process.cwd(), env)
   assert.equal(result.stderr, '')
   return { ...result, body: JSON.parse(result.stdout) }
 }

@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
-import { emptyRepo, snapshot } from './discovery-fixture.ts'
+import { emptyRepo, runWorkerScript, snapshot } from './discovery-fixture.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const entry = join(root, 'skills/agents-md/scripts/agents-md.mjs')
@@ -21,7 +21,7 @@ function canonical(value: unknown): string {
 
 function agentsMd(directory: string, args: readonly string[]) {
   const env = { ...process.env, HOME: directory, USERPROFILE: directory, XDG_CACHE_HOME: join(directory, 'cache'), LOCALAPPDATA: join(directory, 'cache') }
-  const result = spawnSync(process.execPath, [entry, ...args, '--json'], { encoding: 'utf8', env })
+  const result = runWorkerScript(entry, [...args, '--json'], process.cwd(), env)
   assert.equal(result.stderr, '')
   return { exit: result.status, ...JSON.parse(result.stdout) }
 }
