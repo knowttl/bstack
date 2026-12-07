@@ -5,7 +5,8 @@
   "paths": [
     { "pattern": "^install/", "tasks": ["C25a", "C25b", "C25c", "T0.4", "T0.5", "T1.2"] },
     { "pattern": "^(README\\.md|docs/(?!design\\.md$|implementation-plan\\.md$|command-contract\\.md$|evaluation\\.md$).+\\.md)$", "tasks": ["T3.1", "generate-readme"] },
-    { "pattern": "^(?:scripts/eval-routing\\.ts|scripts/lib/routing-eval\\.ts|tests/eval/routing/.+)$", "tasks": ["eval-routing"] }
+    { "pattern": "^(?:scripts/eval-routing\\.ts|scripts/lib/routing-eval\\.ts|scripts/lib/privacy\\.ts|tests/eval/routing/.+)$", "tasks": ["eval-routing"] },
+    { "pattern": "^(?:scripts/privacy-check\\.ts|scripts/lib/privacy\\.ts|skills/design/.+|runtime/scripts/commands/design-check\\..+|tests/fixtures/design-.+|tests/eval/routing/.+)$", "tasks": ["design-privacy"] }
   ],
   "commands": {
     "cite-check": { "tasks": ["T2.1", "optimize-skills"], "dependents": ["plan-check", "formal-check", "formal-scaffold", "findings", "vision-board-build", "evaluation"] },

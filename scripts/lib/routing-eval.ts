@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import type { Problem } from '../../runtime/scripts/lib/result.ts'
+import { privatePatterns } from './privacy.ts'
 
 const execFileAsync = promisify(execFile)
 
@@ -157,14 +158,6 @@ export type RoutingRunReport = {
     predictions: RoutingPrediction[]
   }[]
 }
-
-const privatePatterns: readonly { label: string; pattern: RegExp }[] = [
-  { label: 'unix home path', pattern: /\/(?:home|Users)\/[a-zA-Z0-9._-]+/ },
-  { label: 'windows user path', pattern: /[A-Za-z]:\\Users\\[a-zA-Z0-9._-]+/ },
-  { label: 'email address', pattern: /\b[a-zA-Z0-9._%+-]+@(?!example\.(?:com|org|net|invalid)\b)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b/ },
-  { label: 'tailscale host', pattern: /\b[a-zA-Z0-9-]+\.ts\.net\b/i },
-  { label: 'private RFC1918 IP', pattern: /\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b/ }
-]
 
 export function sha256(text: string) {
   return createHash('sha256').update(text).digest('hex')
