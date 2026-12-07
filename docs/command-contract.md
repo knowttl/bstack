@@ -1877,8 +1877,10 @@ It needs only Git and Node, and it writes nothing.
 A Go file counts as named when any `*_test.go` file shares its directory, and helper scripts under `.agents/skills/` are not checked.
 A JS or TS file that a test file imports by relative path counts as named, including a directory import that resolves to an `index` file with a `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.mts` or `.cts` extension, which is resolved against the importing test's directory.
 `test-map-gap` also skips Go files that only hold `//go:embed` declarations, test helper files and directories such as `*_testhelpers.go` and `testutil/`, and gate or check tools under `scripts/`.
+A repo declares helper packages and gate or check scripts that no name reveals as path globs under `garden.testHelpers` and `garden.gateTools` in `.bstack/project.json`, and `test-map-gap` skips every file that matches either list.
+Globs follow the project contract's path glob rules, and the file is read only when it exists and is checked against the [project schema](../runtime/schemas/project.schema.json).
 `god-file` skips test files and vendored or minified files and cites the largest files first.
-`skipped-test` ignores skips guarded by an environment variable or executable lookup on the same line or either of the two lines before it, and skip calls inside string or raw-string literals.
+`skipped-test` ignores a conditional `t.Skip` or `t.Skipf` inside a Go helper function that is not a `Test` function and takes `testing.TB` or `*testing.T`, and ignores skips guarded by an environment variable or executable lookup on the same line or either of the two lines before it, and skip calls inside string or raw-string literals.
 Markdown files are not mined for `TODO` or other comment markers.
 Files whose first three lines say they are generated are skipped, and `test-map-gap` is not reported in a repo without test files.
 `--extra-signals` reads a file that follows [garden-signals.json](../runtime/schemas/garden-signals.json), such as a cross-task feed, and drops any finding whose class and ref were already found locally.

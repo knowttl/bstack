@@ -1987,6 +1987,14 @@ var project_schema_default = {
         }
       }
     },
+    garden: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        testHelpers: { type: "array", uniqueItems: true, items: { type: "string", minLength: 1 } },
+        gateTools: { type: "array", uniqueItems: true, items: { type: "string", minLength: 1 } }
+      }
+    },
     acceptanceSources: {
       type: "array",
       items: {
