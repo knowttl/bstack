@@ -206,6 +206,36 @@ test('skipped-test treats a conditional skip in a Go helper function as a helper
   assert.deepEqual(refs('skipped-test'), ['pkg/helper_test.go:23', 'pkg/helper_test.go:27'])
 })
 
+test('skipped-test treats a Go helper skip as conditional when statements sit between the condition and the skip', async t => {
+  const refs = await scanClasses(t, {
+    'pkg/parcel_test.go': [
+      'package pkg', '', 'import "testing"', '',
+      'func requireParcel(t testing.TB, ready bool) {',
+      '	if !ready {',
+      '		t.Helper()',
+      '		t.Log("parcel unavailable")',
+      '		t.Skip("parcel unavailable")',
+      '	}',
+      '}', '',
+      'func requireSort(t *testing.T, mode string) {',
+      '	switch mode {',
+      '	case "slow":',
+      '		t.Log("slow")',
+      '		t.Skipf("mode %s", mode)',
+      '	}',
+      '}', '',
+      'func requireAlways(t testing.TB) {',
+      '	t.Helper()',
+      '	t.Skip("always")',
+      '}', '',
+      'func TestParcel(t *testing.T) {',
+      '	t.Skip("broken parcel")',
+      '}', ''
+    ].join('\n')
+  })
+  assert.deepEqual(refs('skipped-test'), ['pkg/parcel_test.go:23', 'pkg/parcel_test.go:27'])
+})
+
 test('test-map-gap resolves relative directory imports to index files', async t => {
   const refs = await scanClasses(t, {
     'tests/widgets.test.ts': "import { cart } from '../src/cart'\nconst ledger = require('../src/ledger')\nimport { shelf } from '../src/shelf/'\nimport { crate } from '../src/crate.ts'\nexport { cart, ledger, shelf, crate }\n",
