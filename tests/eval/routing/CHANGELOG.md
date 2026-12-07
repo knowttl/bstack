@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+
+- Resolved the three ambiguous items by owner labels and moved them into scored items: rt-209 as architecture, rt-210 as none and hd-070 as optimize-audit.
+- rt-210 is labelled none because bstack has no feature-design skill yet; it would be relabelled if one is added.
+- The split rule is now append-stable: items already recorded in split.yaml keep their split, and only new items are placed by the seeded hash within their (tier, expected) stratum, filling held-out up to the same 0.35 ratio target.
+- split.yaml records each appended batch under appended, so eval-routing check replays the frozen split and then each batch in order.
+- Existing items, labels and split assignments are unchanged.
+
 ## 1.1.0
 
 - Added 4 scored requests for the new garden skill (rt-211, rt-212 standard; hd-101, hd-102 hard; 3 near-miss against repo-audit, why, verification and maintenance), authored by Gemini and blind-labelled by OpenAI gpt-6.1-sol with 4/4 agreement.
