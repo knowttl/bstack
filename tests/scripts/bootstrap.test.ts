@@ -543,3 +543,63 @@ test('check-test-budget enforces the budget only when start load was under 1 per
   assert.equal(oldSchema.status, 1)
   assert.match(oldSchema.stderr, /Invalid full-suite timing record/)
 })
+
+function fullRun(directory: string, env: Record<string, string>) {
+  const { BSTACK_TEST_BUDGET_MS, ...baseEnv } = bootstrapEnv()
+  return spawnSync(process.execPath, [join(directory, 'scripts', 'test.ts')], { encoding: 'utf8', env: { ...baseEnv, ...env } })
+}
+
+async function delayCacheStep(directory: string, step: 'suiteKeys' | 'recordPasses') {
+  const pause = 'new Promise(resolve => setTimeout(resolve, 1500))'
+  await writeFile(join(directory, 'scripts', 'lib', 'suite-cache.ts'), `export const readPasses = async () => ({})
+export const suiteKeys = async () => { ${step === 'suiteKeys' ? `await ${pause}; ` : ''}return new Map<string, string>() }
+export const recordPasses = async () => { ${step === 'recordPasses' ? `await ${pause}` : ''} }
+`)
+  for (const args of [['add', '.'], ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'delay']]) {
+    assert.equal(spawnSync('git', args, { cwd: directory, encoding: 'utf8' }).status, 0)
+  }
+}
+
+test('the recorded wall time covers suite setup and the final cache write', async t => {
+  for (const step of ['suiteKeys', 'recordPasses'] as const) {
+    const directory = await evidenceSandbox(t)
+    await delayCacheStep(directory, step)
+    const result = fullRun(directory, { BSTACK_TEST_BUDGET_MS: '1000' })
+    assert.equal(result.status, 0, result.stderr + result.stdout)
+    const record = JSON.parse(await readFile(join(directory, '.cache', 'full-suite-timing.json'), 'utf8'))
+    assert.ok(record.durationMs >= 1400, `${step} delay of 1500ms missing from recorded ${record.durationMs}ms`)
+  }
+})
+
+test('full-suite timing is recorded and bound to HEAD when release evidence capture falls back', async t => {
+  const directory = await evidenceSandbox(t)
+  assert.equal(spawnSync('git', ['update-ref', '-d', 'refs/remotes/origin/main'], { cwd: directory }).status, 0)
+  const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: directory, encoding: 'utf8' }).stdout.trim()
+  const result = fullRun(directory, {})
+  assert.equal(result.status, 0, result.stderr + result.stdout)
+  assert.match(result.stderr, /Evidence capture unavailable/)
+  const record = JSON.parse(await readFile(join(directory, '.cache', 'full-suite-timing.json'), 'utf8'))
+  assert.equal(record.sourceRevision, head)
+  assert.equal(record.passed, true)
+  assert.equal(record.enforced, true)
+})
+
+test('external load that begins after the suite starts makes the budget check skip with the measured load', async t => {
+  const directory = await evidenceSandbox(t,
+    "import test from 'node:test'\nimport { mkdirSync, writeFileSync } from 'node:fs'\n" +
+    "test('external load arrives mid-run', () => { mkdirSync('.cache', { recursive: true }); writeFileSync('.cache/external-load.flag', ''); return new Promise(resolve => setTimeout(resolve, 2500)) })\n")
+  const preload = join(directory, 'mock-load.cjs')
+  await writeFile(preload, `const os = require('node:os')
+const { existsSync } = require('node:fs')
+const { syncBuiltinESMExports } = require('node:module')
+const flag = ${JSON.stringify(join(directory, '.cache', 'external-load.flag'))}
+os.loadavg = () => [existsSync(flag) ? 100000 : 0, 0, 0]
+syncBuiltinESMExports()
+`)
+  const result = fullRun(directory, { BSTACK_TEST_BUDGET_MS: '10', NODE_OPTIONS: `--require ${JSON.stringify(preload)}` })
+  assert.equal(result.status, 0, result.stderr + result.stdout)
+  const check = spawnSync(process.execPath, [join(root, 'scripts', 'check-test-budget.ts'), '--file', join(directory, '.cache', 'full-suite-timing.json')],
+    { encoding: 'utf8' })
+  assert.equal(check.status, 0, check.stderr + check.stdout)
+  assert.match(check.stdout, /test-budget: skipped \(load was not under 1 per core.*peak 100000\.00/)
+})
