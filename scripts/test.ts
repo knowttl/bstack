@@ -1,7 +1,7 @@
 import { access, constants, mkdir, mkdtemp, readdir, readFile, rm, stat, statfs, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { createWriteStream, existsSync } from 'node:fs'
 import { availableParallelism, cpus, loadavg, tmpdir } from 'node:os'
 import { performance } from 'node:perf_hooks'
@@ -11,6 +11,16 @@ import type { CaptureBinding } from './lib/test-evidence.ts'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const suiteRoots = ['scripts', 'package-check'].map(name => join(root, 'tests', name))
 const defaultBudgetMs = 300_000
+const runEnteredAt = performance.now()
+const loadSampleIntervalMs = 500
+
+function headRevision() {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  } catch {
+    return null
+  }
+}
 
 type TapCounts = {
   tests: number
@@ -289,6 +299,9 @@ try {
   }
   const startedAt = performance.now()
   const startLoad1m = Number(loadavg()[0].toFixed(2))
+  let peakLoad1m = startLoad1m
+  const loadSampler = setInterval(() => { peakLoad1m = Math.max(peakLoad1m, Number(loadavg()[0].toFixed(2))) }, loadSampleIntervalMs)
+  loadSampler.unref()
   let mergedEventsText = ''
   try {
     if (workerCount === 1) {
@@ -390,9 +403,10 @@ try {
       }
     }
   } finally {
+    clearInterval(loadSampler)
+    peakLoad1m = Math.max(peakLoad1m, Number(loadavg()[0].toFixed(2)))
     await rm(runTmpDir, { recursive: true, force: true })
   }
-  const totalElapsedMs = Math.round(performance.now() - startedAt)
   const measuredTotals = new Map<string, number>()
   if (capture) {
     const output = redactEvidence(await readFile(`${capture}.tap`, 'utf8'))
@@ -417,7 +431,8 @@ try {
     for (const [name, duration] of measuredTotals) measured[name] = Math.round(duration)
     await writeFile(timingsPath, JSON.stringify(measured, null, 2) + '\n').catch(() => {})
   }
-  if (!args.length && (capture !== null || explicitBudget !== undefined)) {
+  if (process.exitCode === 0 && cache && keys) await cache.recordPasses(passesPath, keys)
+  if (!args.length) {
     const budgetPath = join(root, '.cache', 'full-suite-timing.json')
     const budgetEnforced = explicitBudget !== undefined || Number(concurrency) >= defaultConcurrency
     const cpuCount = cpus().length
@@ -427,10 +442,10 @@ try {
       .map(([suite, duration]) => ({ suite, durationMs: Math.round(duration) }))
     await mkdir(dirname(budgetPath), { recursive: true })
     await writeFile(budgetPath, JSON.stringify({
-      schemaVersion: 2,
+      schemaVersion: 3,
       recordedAt: new Date().toISOString(),
-      sourceRevision: capture ? binding.sourceRevision : null,
-      durationMs: totalElapsedMs,
+      sourceRevision: headRevision(),
+      durationMs: Math.round(performance.now() - runEnteredAt),
       budgetMs,
       passed: process.exitCode === 0,
       enforced: budgetEnforced,
@@ -438,10 +453,10 @@ try {
       availableParallelism: availableParallelism(),
       cpus: cpuCount,
       startLoad1m,
+      peakLoad1m,
       slowestSuites
     }, null, 2) + '\n')
   }
-  if (process.exitCode === 0 && cache && keys) await cache.recordPasses(passesPath, keys)
 } catch (error) {
   console.error((error as Error).message)
   process.exitCode = 1

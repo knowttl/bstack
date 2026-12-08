@@ -466,11 +466,12 @@ test('full-suite runs record timing and load without failing on the budget thems
   })
   assert.equal(run.status, 0, run.stderr + run.stdout)
   const record = JSON.parse(await readFile(timingPath, 'utf8'))
-  assert.equal(record.schemaVersion, 2)
+  assert.equal(record.schemaVersion, 3)
   assert.equal(record.passed, true)
   assert.equal(record.enforced, true)
   assert.equal(record.budgetMs, 60000)
   assert.equal(typeof record.startLoad1m, 'number')
+  assert.ok(record.peakLoad1m >= record.startLoad1m)
   assert.ok(record.cpus > 0 && record.availableParallelism > 0)
   assert.ok(record.durationMs > 0 && record.durationMs < 60000)
 
@@ -505,8 +506,8 @@ test('check-test-budget enforces the budget only when start load was under 1 per
   const directory = await sandbox(t)
   const timingPath = join(directory, 'timing.json')
   const baseRecord = {
-    schemaVersion: 2, sourceRevision: null, durationMs: 310000, budgetMs: 300000, passed: true, enforced: true,
-    workers: 5, availableParallelism: 8, cpus: 12, startLoad1m: 3,
+    schemaVersion: 3, sourceRevision: null, durationMs: 310000, budgetMs: 300000, passed: true, enforced: true,
+    workers: 5, availableParallelism: 8, cpus: 12, startLoad1m: 3, peakLoad1m: 7,
     slowestSuites: [{ suite: 'tests/scripts/evidence-validate.test.ts', durationMs: 60000 }]
   }
   const check = async (patch: Record<string, unknown>) => {
@@ -521,11 +522,18 @@ test('check-test-budget enforces the budget only when start load was under 1 per
 
   const loaded = await check({ startLoad1m: 8 })
   assert.equal(loaded.status, 0, loaded.stderr + loaded.stdout)
-  assert.match(loaded.stdout, /test-budget: skipped \(start load 8\.00 was not under 1 per core on 8 cores/)
+  assert.match(loaded.stdout, /test-budget: skipped \(load was not under 1 per core on 8 cores: start 8\.00/)
 
   const loadedAndFast = await check({ startLoad1m: 20, durationMs: 120000 })
   assert.equal(loadedAndFast.status, 0, loadedAndFast.stderr + loadedAndFast.stdout)
-  assert.match(loadedAndFast.stdout, /skipped \(start load 20\.00/)
+  assert.match(loadedAndFast.stdout, /skipped \(load was not under 1 per core on 8 cores: start 20\.00/)
+
+  const loadedMidRun = await check({ startLoad1m: 0, peakLoad1m: 14 })
+  assert.equal(loadedMidRun.status, 0, loadedMidRun.stderr + loadedMidRun.stdout)
+  assert.match(loadedMidRun.stdout, /skipped \(load was not under 1 per core on 8 cores: start 0\.00, peak 14\.00 less 5 suite workers/)
+
+  const ownWorkersOnly = await check({ startLoad1m: 0, peakLoad1m: 12 })
+  assert.equal(ownWorkersOnly.status, 1, ownWorkersOnly.stderr + ownWorkersOnly.stdout)
 
   const withinBudget = await check({ startLoad1m: 3, durationMs: 120000 })
   assert.equal(withinBudget.status, 0, withinBudget.stderr + withinBudget.stdout)
@@ -539,7 +547,7 @@ test('check-test-budget enforces the budget only when start load was under 1 per
   assert.equal(failedRun.status, 1)
   assert.match(failedRun.stderr, /latest full-suite run did not pass/)
 
-  const oldSchema = await check({ schemaVersion: 1 })
+  const oldSchema = await check({ schemaVersion: 2 })
   assert.equal(oldSchema.status, 1)
   assert.match(oldSchema.stderr, /Invalid full-suite timing record/)
 })
