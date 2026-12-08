@@ -593,15 +593,16 @@ test('full-suite timing is recorded and bound to HEAD when release evidence capt
 })
 
 test('external load that begins after the suite starts makes the budget check skip with the measured load', async t => {
+  const busyProcesses = Math.min(availableParallelism(), cpus().length) * 3
+  const busy = JSON.stringify('const end = Date.now() + 4500; while (Date.now() < end);')
+  const launcher = `for i in $(seq ${busyProcesses}); do ${JSON.stringify(process.execPath)} -e ${busy} & done`
   const directory = await evidenceSandbox(t,
-    "import test from 'node:test'\nimport { mkdirSync, writeFileSync } from 'node:fs'\n" +
-    "test('external load arrives mid-run', () => { mkdirSync('.cache', { recursive: true }); writeFileSync('.cache/external-load.flag', ''); return new Promise(resolve => setTimeout(resolve, 2500)) })\n")
+    "import test from 'node:test'\nimport { spawn } from 'node:child_process'\n" +
+    `test('external load arrives mid-run', () => { spawn('sh', ['-c', ${JSON.stringify(launcher)}], { detached: true, stdio: 'ignore' }).unref(); return new Promise(resolve => setTimeout(resolve, 3200)) })\n`)
   const preload = join(directory, 'mock-load.cjs')
   await writeFile(preload, `const os = require('node:os')
-const { existsSync } = require('node:fs')
 const { syncBuiltinESMExports } = require('node:module')
-const flag = ${JSON.stringify(join(directory, '.cache', 'external-load.flag'))}
-os.loadavg = () => [existsSync(flag) ? 100000 : 0, 0, 0]
+os.loadavg = () => [0, 0, 0]
 syncBuiltinESMExports()
 `)
   const result = fullRun(directory, { BSTACK_TEST_BUDGET_MS: '10', NODE_OPTIONS: `--require ${JSON.stringify(preload)}` })
@@ -609,5 +610,5 @@ syncBuiltinESMExports()
   const check = spawnSync(process.execPath, [join(root, 'scripts', 'check-test-budget.ts'), '--file', join(directory, '.cache', 'full-suite-timing.json')],
     { encoding: 'utf8' })
   assert.equal(check.status, 0, check.stderr + check.stdout)
-  assert.match(check.stdout, /test-budget: skipped \(load was not under 1 per core.*peak 100000\.00/)
+  assert.match(check.stdout, /test-budget: skipped \(load was not under 1 per core.*external/)
 })
