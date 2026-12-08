@@ -18,8 +18,7 @@ type TimingRecord = {
   availableParallelism: number
   cpus: number
   startLoad1m: number
-  peakLoad1m: number
-  workers: number
+  externalLoad: number | null
   slowestSuites: SuiteEntry[]
 }
 
@@ -61,8 +60,7 @@ function isTimingRecord(value: unknown): value is TimingRecord {
     typeof record.availableParallelism === 'number' && record.availableParallelism > 0 &&
     typeof record.cpus === 'number' && record.cpus > 0 &&
     typeof record.startLoad1m === 'number' && Number.isFinite(record.startLoad1m) && record.startLoad1m >= 0 &&
-    typeof record.peakLoad1m === 'number' && Number.isFinite(record.peakLoad1m) && record.peakLoad1m >= 0 &&
-    typeof record.workers === 'number' && record.workers > 0 &&
+    (record.externalLoad === null || typeof record.externalLoad === 'number' && Number.isFinite(record.externalLoad) && record.externalLoad >= 0) &&
     Array.isArray(record.slowestSuites)
 }
 
@@ -96,15 +94,14 @@ try {
     }
   }
   const cores = Math.min(parsed.cpus, parsed.availableParallelism)
-  const externalPeak = parsed.peakLoad1m - parsed.workers
   const limit = budgetMs ?? Math.min(defaultBudgetMs, parsed.budgetMs)
   if (!parsed.passed) {
     console.error(`test-budget: failed (latest full-suite run did not pass; duration ${(parsed.durationMs / 1000).toFixed(1)}s)`)
     process.exitCode = 1
   } else if (!parsed.enforced) {
     console.log(`test-budget: skipped (run used reduced concurrency; ${(parsed.durationMs / 1000).toFixed(1)}s)`)
-  } else if (parsed.startLoad1m >= cores || externalPeak >= cores) {
-    console.log(`test-budget: skipped (load was not under 1 per core on ${cores} cores: start ${parsed.startLoad1m.toFixed(2)}, peak ${parsed.peakLoad1m.toFixed(2)} less ${parsed.workers} suite workers; ${(parsed.durationMs / 1000).toFixed(1)}s)`)
+  } else if (parsed.startLoad1m >= cores || parsed.externalLoad !== null && parsed.externalLoad >= cores) {
+    console.log(`test-budget: skipped (load was not under 1 per core on ${cores} cores: start ${parsed.startLoad1m.toFixed(2)}, external ${parsed.externalLoad === null ? 'unmeasured' : parsed.externalLoad.toFixed(2)} runnable processes outside the suite; ${(parsed.durationMs / 1000).toFixed(1)}s)`)
   } else if (parsed.durationMs > limit) {
     console.error(`test-budget: failed (full-suite wall time ${(parsed.durationMs / 1000).toFixed(1)}s exceeded ${(limit / 1000).toFixed(1)}s budget at start load ${parsed.startLoad1m.toFixed(2)} on ${cores} cores).${formatSlowest(parsed.slowestSuites)}`)
     process.exitCode = 1

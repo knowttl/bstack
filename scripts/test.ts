@@ -6,13 +6,14 @@ import { createWriteStream, existsSync } from 'node:fs'
 import { availableParallelism, cpus, loadavg, tmpdir } from 'node:os'
 import { performance } from 'node:perf_hooks'
 import { finished } from 'node:stream/promises'
+import { externalRunnable } from './lib/external-load.ts'
 import type { CaptureBinding } from './lib/test-evidence.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const suiteRoots = ['scripts', 'package-check'].map(name => join(root, 'tests', name))
 const defaultBudgetMs = 300_000
 const runEnteredAt = performance.now()
-const loadSampleIntervalMs = 500
+const loadSampleIntervalMs = 1000
 
 function headRevision() {
   try {
@@ -299,8 +300,14 @@ try {
   }
   const startedAt = performance.now()
   const startLoad1m = Number(loadavg()[0].toFixed(2))
-  let peakLoad1m = startLoad1m
-  const loadSampler = setInterval(() => { peakLoad1m = Math.max(peakLoad1m, Number(loadavg()[0].toFixed(2))) }, loadSampleIntervalMs)
+  let externalSum = 0
+  let externalSamples = 0
+  const loadSampler = setInterval(() => {
+    const runnable = externalRunnable(process.pid)
+    if (runnable === null) return
+    externalSum += runnable
+    externalSamples++
+  }, loadSampleIntervalMs)
   loadSampler.unref()
   let mergedEventsText = ''
   try {
@@ -404,7 +411,6 @@ try {
     }
   } finally {
     clearInterval(loadSampler)
-    peakLoad1m = Math.max(peakLoad1m, Number(loadavg()[0].toFixed(2)))
     await rm(runTmpDir, { recursive: true, force: true })
   }
   const measuredTotals = new Map<string, number>()
@@ -453,7 +459,7 @@ try {
       availableParallelism: availableParallelism(),
       cpus: cpuCount,
       startLoad1m,
-      peakLoad1m,
+      externalLoad: externalSamples ? Number((externalSum / externalSamples).toFixed(2)) : null,
       slowestSuites
     }, null, 2) + '\n')
   }

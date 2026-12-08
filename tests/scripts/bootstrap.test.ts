@@ -40,6 +40,8 @@ async function sandbox(t: import('node:test').TestContext) {
   t.after(() => rm(directory, { recursive: true, force: true }))
   await mkdir(join(directory, 'scripts'))
   await cp(join(root, 'scripts', 'test.ts'), join(directory, 'scripts', 'test.ts'))
+  await mkdir(join(directory, 'scripts', 'lib'))
+  await cp(join(root, 'scripts', 'lib', 'external-load.ts'), join(directory, 'scripts', 'lib', 'external-load.ts'))
   return directory
 }
 
@@ -471,7 +473,7 @@ test('full-suite runs record timing and load without failing on the budget thems
   assert.equal(record.enforced, true)
   assert.equal(record.budgetMs, 60000)
   assert.equal(typeof record.startLoad1m, 'number')
-  assert.ok(record.peakLoad1m >= record.startLoad1m)
+  assert.ok(record.externalLoad === null || record.externalLoad >= 0)
   assert.ok(record.cpus > 0 && record.availableParallelism > 0)
   assert.ok(record.durationMs > 0 && record.durationMs < 60000)
 
@@ -507,7 +509,7 @@ test('check-test-budget enforces the budget only when start load was under 1 per
   const timingPath = join(directory, 'timing.json')
   const baseRecord = {
     schemaVersion: 3, sourceRevision: null, durationMs: 310000, budgetMs: 300000, passed: true, enforced: true,
-    workers: 5, availableParallelism: 8, cpus: 12, startLoad1m: 3, peakLoad1m: 7,
+    workers: 5, availableParallelism: 8, cpus: 12, startLoad1m: 3, externalLoad: 2,
     slowestSuites: [{ suite: 'tests/scripts/evidence-validate.test.ts', durationMs: 60000 }]
   }
   const check = async (patch: Record<string, unknown>) => {
@@ -528,12 +530,12 @@ test('check-test-budget enforces the budget only when start load was under 1 per
   assert.equal(loadedAndFast.status, 0, loadedAndFast.stderr + loadedAndFast.stdout)
   assert.match(loadedAndFast.stdout, /skipped \(load was not under 1 per core on 8 cores: start 20\.00/)
 
-  const loadedMidRun = await check({ startLoad1m: 0, peakLoad1m: 14 })
+  const loadedMidRun = await check({ startLoad1m: 0, externalLoad: 14 })
   assert.equal(loadedMidRun.status, 0, loadedMidRun.stderr + loadedMidRun.stdout)
-  assert.match(loadedMidRun.stdout, /skipped \(load was not under 1 per core on 8 cores: start 0\.00, peak 14\.00 less 5 suite workers/)
+  assert.match(loadedMidRun.stdout, /skipped \(load was not under 1 per core on 8 cores: start 0\.00, external 14\.00 runnable processes outside the suite/)
 
-  const ownWorkersOnly = await check({ startLoad1m: 0, peakLoad1m: 12 })
-  assert.equal(ownWorkersOnly.status, 1, ownWorkersOnly.stderr + ownWorkersOnly.stdout)
+  const externalUnmeasured = await check({ startLoad1m: 0, externalLoad: null })
+  assert.equal(externalUnmeasured.status, 1, externalUnmeasured.stderr + externalUnmeasured.stdout)
 
   const withinBudget = await check({ startLoad1m: 3, durationMs: 120000 })
   assert.equal(withinBudget.status, 0, withinBudget.stderr + withinBudget.stdout)
