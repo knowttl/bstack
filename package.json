@@ -12,6 +12,7 @@
     "test": "node scripts/test.ts",
     "eval": "node scripts/eval.ts",
     "eval:routing": "node scripts/eval-routing.ts",
+    "prepare-skills": "node scripts/prepare-skill-runtimes.ts",
     "postinstall": "node scripts/prepare-skill-runtimes.ts"
   },
   "devDependencies": {
