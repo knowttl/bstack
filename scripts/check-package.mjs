@@ -233,7 +233,7 @@ export async function checkPackage(skill, { sourcePreflight = false } = {}) {
         add('reference-nested', file, `Reference points to another reference: ${raw}`, 'Link each reference directly from SKILL.md instead.')
       }
       try { await stat(target) } catch {
-        add('local-path-missing', file, `Local path does not exist: ${raw}`, 'Restore the resource or correct the path.')
+        add('local-path-missing', file, `Local path does not exist: ${raw}`, runtimeResource ? 'Run npm run prepare-skills from the bstack checkout root to install every skill runtime.' : 'Restore the resource or correct the path.')
       }
     }
   }

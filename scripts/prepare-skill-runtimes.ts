@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 const skills = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'skills')
 const npm = process.env.npm_execpath
 if (!npm) {
-  console.error('prepare-skill-runtimes: run through npm, for example npm ci, so npm_execpath is set.')
+  console.error('prepare-skill-runtimes: run through npm, for example npm run prepare-skills, so npm_execpath is set.')
   process.exit(1)
 }
 

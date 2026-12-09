@@ -285,9 +285,7 @@ The installer in this repository previews changes, repeats as a verified no-op, 
 git clone https://github.com/knowttl/bstack.git
 cd bstack
 npm ci --ignore-scripts
-for p in skills/*/package.json; do
-  npm ci --omit=dev --prefix "$(dirname "$p")" || exit "$?"
-done
+npm run prepare-skills
 node install/install.mjs --scope project --project <project-path> --host all --dry-run
 node install/install.mjs --scope project --project <project-path> --host all
 ```
@@ -340,9 +338,7 @@ There is no hosted CI, so run the checks locally before opening a pull request:
 
 ```sh
 npm ci --ignore-scripts
-for p in skills/*/package.json; do
-  npm ci --omit=dev --prefix "$(dirname "$p")" || exit "$?"
-done
+npm run prepare-skills
 npm run check
 npm test
 ```

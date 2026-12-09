@@ -44,9 +44,7 @@ Clone the source and install its dependencies using Node 24 or later, Git and np
 git clone https://github.com/knowttl/bstack.git
 cd bstack
 npm ci --ignore-scripts
-for p in skills/*/package.json; do
-  npm ci --omit=dev --prefix "$(dirname "$p")" || exit "$?"
-done
+npm run prepare-skills
 ```
 
 From this checkout, preview and then copy every skill folder into an existing project.

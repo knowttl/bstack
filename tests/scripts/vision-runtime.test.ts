@@ -22,6 +22,10 @@ test('gate prepare fails when an earlier skill runtime has no lockfile', async t
     await writeFile(join(path, 'package.json'), JSON.stringify(packageJson))
     await writeFile(join(path, 'package-lock.json'), JSON.stringify(lock))
   }
+  await mkdir(join(directory, 'scripts'))
+  await copyFile(join(root, 'scripts/prepare-skill-runtimes.ts'), join(directory, 'scripts/prepare-skill-runtimes.ts'))
+  const rootManifest = { ...packageJson, scripts: { 'prepare-skills': JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).scripts['prepare-skills'] } }
+  await writeFile(join(directory, 'package.json'), JSON.stringify(rootManifest))
   const { NODE_TEST_CONTEXT, ...env } = process.env
   const isolated = { ...env, HOME: home, USERPROFILE: home, XDG_CACHE_HOME: join(home, 'cache'), LOCALAPPDATA: join(home, 'cache'),
     npm_config_cache: join(home, 'npm-cache'), npm_config_userconfig: join(home, 'npmrc') }
@@ -42,7 +46,8 @@ test('gate prepare installs both locks and runs the pinned runtime without globa
   const checkout = join(directory, 'checkout')
   await mkdir(home)
   await mkdir(checkout)
-  for (const name of ['package.json', 'package-lock.json']) await copyFile(join(root, name), join(checkout, name))
+  await mkdir(join(checkout, 'scripts'))
+  for (const name of ['package.json', 'package-lock.json', 'scripts/prepare-skill-runtimes.ts']) await copyFile(join(root, name), join(checkout, name))
   await cp(join(root, 'skills/vision'), join(checkout, 'skills/vision'), { recursive: true,
     filter: path => !path.split(/[\\/]/).includes('node_modules') })
   assert.deepEqual(await readdir(home), [])
@@ -90,6 +95,34 @@ test('root npm ci with lifecycle scripts prepares the vision runtime for the pac
   assert.match(before.stdout, /local-path-missing:.*node_modules\/lavish-axi\/dist\/cli\.mjs/)
   const install = spawnSync('npm ci --omit=dev --no-audit --no-fund', { cwd: checkout, env: isolated, shell: true, encoding: 'utf8', timeout: 120000 })
   assert.equal(install.status, 0, install.stderr + install.stdout)
+  const after = validate()
+  assert.equal(after.status, 0, after.stdout)
+  assert.match(after.stdout, /check-package: passed/)
+})
+
+test('prepare-skills installs the vision runtime after an ignore-scripts root install and check-package names it when missing', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'bstack prepare '))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const home = join(directory, 'home')
+  const checkout = join(directory, 'checkout')
+  await mkdir(home)
+  await mkdir(join(checkout, 'scripts'), { recursive: true })
+  for (const name of ['package.json', 'package-lock.json', 'scripts/prepare-skill-runtimes.ts']) await copyFile(join(root, name), join(checkout, name))
+  await cp(join(root, 'skills/vision'), join(checkout, 'skills/vision'), { recursive: true,
+    filter: path => !path.split(/[\\/]/).includes('node_modules') })
+  const { NODE_TEST_CONTEXT, ...env } = process.env
+  const isolated = { ...env, HOME: home, USERPROFILE: home, XDG_CACHE_HOME: join(home, 'cache'), LOCALAPPDATA: join(home, 'cache'),
+    npm_config_cache: join(home, 'npm-cache'), npm_config_userconfig: join(home, 'npmrc') }
+  const validate = () => spawnSync(process.execPath, [join(root, 'scripts/check-package.mjs'), '--skill', join(checkout, 'skills/vision')], { cwd: home, env: isolated, encoding: 'utf8' })
+  const before = validate()
+  assert.equal(before.status, 1, before.stdout)
+  assert.match(before.stdout, /Run npm run prepare-skills from the bstack checkout root/)
+  const install = spawnSync('npm ci --ignore-scripts --omit=dev --no-audit --no-fund', { cwd: checkout, env: isolated, shell: true, encoding: 'utf8', timeout: 120000 })
+  assert.equal(install.status, 0, install.stderr + install.stdout)
+  const stillMissing = validate()
+  assert.equal(stillMissing.status, 1, stillMissing.stdout)
+  const prepare = spawnSync('npm run prepare-skills', { cwd: checkout, env: isolated, shell: true, encoding: 'utf8', timeout: 120000 })
+  assert.equal(prepare.status, 0, prepare.stderr + prepare.stdout)
   const after = validate()
   assert.equal(after.status, 0, after.stdout)
   assert.match(after.stdout, /check-package: passed/)

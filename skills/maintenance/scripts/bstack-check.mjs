@@ -10110,4 +10110,4 @@ export {
 };
 
 // Build identity binds validator sources, schemas and generation inputs.
-export const buildVersion = {"version":"0.0.0","bundler":"0.28.2","inputs":"888f5590c4b451d0751e6f94950a13ebcf4f6ab8335f87aa40f2d66e32fd9467"}
+export const buildVersion = {"version":"0.0.0","bundler":"0.28.2","inputs":"5b61973eb74e8310b5de562a6a7a605cde8eaff0b8e229fb16c0b35810628da3"}
