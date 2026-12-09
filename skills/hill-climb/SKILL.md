@@ -79,6 +79,7 @@ Use the [writing reference](references/writing.md) to write `report.md` with the
 If nothing was promoted, report that result and write an empty `winning.patch` without running patch replay.
 Otherwise export `winning.patch` from the original baseline revision to the best revision using `git diff --binary --output=<scratch>/winning.patch <original> <best> --` from the best clone, review the full diff, confirm it touches no kit evidence or protected-input paths, and verify it applies cleanly in a fresh scratch copy of the original baseline with `git -C <fresh> apply --check <scratch>/winning.patch` followed by `git -C <fresh> apply <scratch>/winning.patch`, recording the result in the journal.
 Repeat the Step 1 target Git and content-hash manifest checks at handoff, including on an early stop after recording state, and report any mismatch.
+When a win is promoted, propose in the report a permanent benchmark regression check that fails when the measured number regresses, for the owner to add through review.
 Hand back the report and patch for human review.
 Apply changes only in scratch.
 

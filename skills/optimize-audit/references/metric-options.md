@@ -29,3 +29,33 @@ Pick a differential check that compares baseline and candidate output for normal
 State any allowed tolerance or normalization up front.
 Set a maintainability cap using evidence the reviewer can inspect, such as maximum added lines, acceptable dependency changes or an explicit limit on new branches, states or coupling.
 Keep these guardrails separate from the metric so an improvement cannot make a correctness failure acceptable.
+
+## USE checklist
+
+Before ranking options, check each resource for utilization, saturation and errors.
+Report all three per resource; a resource with high saturation or any errors is a candidate bottleneck even when its utilization looks low.
+
+| Resource | Utilization | Saturation | Errors |
+|---|---|---|---|
+| CPU | Busy share per core | Run-queue length or throttling | Machine checks or failed workers |
+| Main or UI thread | Busy share of the frame or event loop | Queued tasks and long tasks over one frame | Dropped frames and unhandled exceptions |
+| GPU | Busy share of render and compute | Queued work and frame misses | Device loss and driver errors |
+| Disk | Busy share and throughput against the device limit | Queue depth and wait time | I/O errors and retries |
+| Network | Throughput against link capacity | Queued requests, retransmits and connection limits | Failed requests, timeouts and resets |
+
+## Worst-case user latency targets
+
+For a product users wait on, judge each path at p99 and the worst realistic input, on realistic devices and networks, not by the average on a fast machine.
+
+- Feedback: every input shows a visible change within 100 ms; work over 1 s shows progress; work over 10 s shows progress and a way to cancel.
+- Frame budget: scrolling, typing and animation keep up with the display (16.7 ms at 60 Hz, 8.33 ms at 120 Hz), and no main-thread task runs longer than a frame.
+- Cold start: launch or first load reaches a usable first screen loading only what that screen needs.
+- Layout shift: content that loads or changes state never moves what is already on screen (CLS under 0.1 on the web).
+- Zero idle polling: when nothing changes there is no CPU work, no redraw and no polling.
+- Incremental updates: an update costs time in proportion to what changed, and long lists render only visible rows.
+- Bursty input: debounce or throttle it, discard stale responses so no race leaves an old result on screen, and apply backpressure so streamed output never freezes the UI.
+
+## Hard physical limits
+
+For any path that cannot reach its target, report its current p99 and the hard limit that stops it, such as display refresh, network round trip, device, operating system or a third-party service.
+Do not propose work that cannot beat that limit.

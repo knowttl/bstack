@@ -130,7 +130,7 @@ Done when: Each repeated mistake has a proposed rung and evidence (or none found
 ### Step M7: Audit and speed up the suite
 
 Before measuring timings or relying on a measured saving, read [Explain the number](references/principles/explain-the-number.md); read [Build the lever](references/principles/build-the-lever.md) when evidence collection is hard to repeat or review.
-Using [testing.md](references/testing.md), [fast-feedback.md](references/fast-feedback.md), and [no-mistakes.md](references/no-mistakes.md#change-scoped-test-command), audit four areas: (1) wasteful-test patterns and test-quality rules TQ1-TQ5 with exemptions; (2) per-layer timings, slow tests, workers, setup reuse, and timeouts; (3) suite sections and affected/full commands with safe full fallback; (4) selector misses and scheduled full-run companion. Rank proposals by saving (labelling estimates) and apply only owner-selected changes.
+Using [testing.md](references/testing.md), [fast-feedback.md](references/fast-feedback.md), and [no-mistakes.md](references/no-mistakes.md#change-scoped-test-command), audit four areas: (1) wasteful-test patterns and test-quality rules TQ1-TQ5 with exemptions; (2) per-layer timings, slow tests, workers, setup reuse, and timeouts; (3) suite sections and affected/full commands with safe full fallback; (4) selector misses and scheduled full-run companion. For a large suite, offer the advisory mutation-based pruning method in `references/mutation-pruning.md`, which recommends deletions and never deletes tests itself. Rank proposals by saving (labelling estimates) and apply only owner-selected changes.
 
 Done when: All four parts have evidence or named limitations, each applicable layer has its command and measured time or prerequisite, and proposals are ranked by saving with nothing removed without selection.
 
@@ -199,6 +199,7 @@ Read each reference only when the current step needs it, once per run unless it 
 | Interviewing the repo, writing the kit plan or proving the kit | `references/create.md` |
 | Writing the kit plan's prose or the testing guidance | `references/writing.md` |
 | Proposing testing guidance or auditing the suite | `references/testing.md` |
+| Recommending which tests of a large suite are redundant | `references/mutation-pruning.md` |
 | Adding the safety section's `AGENTS.md` pointer | `references/agents-pointer.md` |
 | Planning feedback layers, proposing affected/full commands or auditing suite speed | `references/fast-feedback.md` |
 | Proposing hard constraints, rule proofs or a baseline, or running a correct pass | `references/constraints.md` |
