@@ -336,5 +336,28 @@
       "pstack/skills/principle-subtract-before-you-add/SKILL.md": "8c93bb9d1a7f38e2ef37655d93f0e790fa59903105af3d500cc8a663ebe45f3f",
       "pstack/skills/principle-type-system-discipline/SKILL.md": "9cd1ce345bc9d666c73c64c89c89164217b659aa4c4dde5600cbbe6f6e775461"
     }
+  },
+  {
+    "name": "sorrycc-skills",
+    "repoUrl": "https://github.com/sorrycc/skills",
+    "commit": "de5ab15197014935539a1a4229f5add2625315eb",
+    "files": [
+      "LICENSE",
+      "skills/prune-dead/SKILL.md",
+      "skills/prune-complexity/SKILL.md",
+      "skills/go-better/SKILL.md",
+      "skills/go-better/subagent.md",
+      "skills/prune-tests/SKILL.md",
+      "skills/go-faster/SKILL.md"
+    ],
+    "sha256": {
+      "LICENSE": "d394dbb8310f2649c2475c63d8a850e6c7d1e5d5a4c1e80b097e2bca1b3d8737",
+      "skills/prune-dead/SKILL.md": "6882fdd666b154d70effdfb79eff51b8849142a13d71c69f5637fe5fbf51d874",
+      "skills/prune-complexity/SKILL.md": "35b6d01c267986dd93cb1a0e70d2f515208d91b9c1b98961b07dc0679b190b53",
+      "skills/go-better/SKILL.md": "e72078197acccd0806a206b542f1ab047214ec69956b23760b250f56048033be",
+      "skills/go-better/subagent.md": "f4570a273a670793028952bc6ee882ad574d8c4381e290d0a39e66d9210e6b6d",
+      "skills/prune-tests/SKILL.md": "c2bc07f361fe22863d4fbf7bb8c774d25332c93a1040042227d69c1f588edc57",
+      "skills/go-faster/SKILL.md": "8f19b0a6ee89de2a4f04fb754e316dbc15ec0187bbe585c0f80cf2086337d4b4"
+    }
   }
 ]

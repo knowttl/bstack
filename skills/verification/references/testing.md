@@ -171,6 +171,7 @@ An important journey protected only by unit or mocked tests is a missing protect
 Run the project's own test command when its prerequisites permit, and record the result and tool versions actually used; unavailable checks are limitations, not evidence.
 Get approval before any check that affects external systems or shared data.
 Flagged tests are removed only through a change the owner selects.
+For a large suite, the mutation-pruning reference gives advisory evidence of redundant tests and never deletes any.
 
 ## Write testing guidance
 
