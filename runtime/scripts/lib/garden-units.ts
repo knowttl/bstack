@@ -42,7 +42,7 @@ function manifestEntries(manifest: string | undefined) {
   return entries
 }
 
-export function buildUnits(groups: Group[], tracked: string[], manifest: string | undefined): GardenUnit[] {
+export function buildUnits(groups: Group[], tracked: string[], manifest: string | undefined, imports: Map<string, Set<string>>): GardenUnit[] {
   const entries = manifestEntries(manifest)
   const tests = tracked.filter(path => /(?:^|\/)(?:tests?|__tests__|spec)\/|[._-](?:test|spec)\.[^/]+$|(?:^|\/)test_[^/]+\.py$/.test(path))
   const claimed = new Set<string>()
@@ -70,7 +70,7 @@ export function buildUnits(groups: Group[], tracked: string[], manifest: string 
           files: chunk,
           findings: chunk.flatMap(file => files.get(file)!),
           proof: proofs[group.class] ?? fallbackProof,
-          keepList: tests.filter(path => stems.has(testStem(path)) && !chunk.includes(path)).sort(),
+          keepList: tests.filter(path => !chunk.includes(path) && (stems.has(testStem(path)) || chunk.some(file => imports.get(path)?.has(file)))).sort(),
           blockers: chunk.flatMap(file => {
             const reasons = []
             if (entries.has(file)) reasons.push('Named as an entry point in package.json, so its exports are a public contract.')

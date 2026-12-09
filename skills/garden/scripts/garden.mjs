@@ -563,7 +563,7 @@ function manifestEntries(manifest) {
   for (const key of ["main", "module", "types", "bin", "exports"]) walk(parsed?.[key]);
   return entries;
 }
-function buildUnits(groups, tracked, manifest) {
+function buildUnits(groups, tracked, manifest, imports) {
   const entries = manifestEntries(manifest);
   const tests = tracked.filter((path) => /(?:^|\/)(?:tests?|__tests__|spec)\/|[._-](?:test|spec)\.[^/]+$|(?:^|\/)test_[^/]+\.py$/.test(path));
   const claimed = /* @__PURE__ */ new Set();
@@ -591,7 +591,7 @@ function buildUnits(groups, tracked, manifest) {
           files: chunk,
           findings: chunk.flatMap((file) => files.get(file)),
           proof: proofs[group.class] ?? fallbackProof,
-          keepList: tests.filter((path) => stems.has(testStem(path)) && !chunk.includes(path)).sort(),
+          keepList: tests.filter((path) => !chunk.includes(path) && (stems.has(testStem(path)) || chunk.some((file) => imports.get(path)?.has(file)))).sort(),
           blockers: chunk.flatMap((file) => {
             const reasons = [];
             if (entries.has(file)) reasons.push("Named as an entry point in package.json, so its exports are a public contract.");
@@ -739,20 +739,27 @@ function repoFindings(root, limitations) {
   } else limitations.push("Git history is unreadable, so reverts were not mined.");
   return found;
 }
-async function treeFindings(root, paths, found, settings) {
-  const add = (name, ref, note) => found.push({ class: name, ref, note, source: "repo" });
+async function testImports(root, paths) {
   const tested = new Set(paths.filter((path) => testFile.test(path)).map(stem));
   const trackedFiles = new Set(paths);
   const testedFiles = /* @__PURE__ */ new Set();
+  const byTest = /* @__PURE__ */ new Map();
   for (const path of paths.filter((path2) => testFile.test(path2) && jsLike.test(path2))) {
     const text = await readFile(join2(root, path), "utf8").catch(() => "");
     for (const [, specifier] of text.matchAll(importSpecifier)) {
       if (!specifier.startsWith(".")) continue;
       tested.add(stem(specifier));
       const resolved = resolveImport(path, specifier, trackedFiles);
-      if (resolved) testedFiles.add(resolved);
+      if (!resolved) continue;
+      testedFiles.add(resolved);
+      byTest.set(path, (byTest.get(path) ?? /* @__PURE__ */ new Set()).add(resolved));
     }
   }
+  return { tested, testedFiles, byTest };
+}
+async function treeFindings(root, paths, imports, found, settings) {
+  const add = (name, ref, note) => found.push({ class: name, ref, note, source: "repo" });
+  const { tested, testedFiles } = imports;
   const goTested = new Set(paths.filter((path) => path.endsWith("_test.go")).map((path) => dirname3(path)));
   const godFiles = [];
   for (const path of paths) {
@@ -812,7 +819,8 @@ async function run(options) {
   const local = repoFindings(target.root, limitations);
   const listed = readGit(target.root, ["ls-files", "-z"]);
   const tracked = listed.status === 0 ? listed.stdout.split("\0").filter(Boolean) : [];
-  await treeFindings(target.root, tracked, local, await loadGardenSettings(target.root));
+  const imports = await testImports(target.root, tracked);
+  await treeFindings(target.root, tracked, imports, local, await loadGardenSettings(target.root));
   const extra = options["extra-signals"] ? await extraFindings(options["extra-signals"]) : [];
   const seen = /* @__PURE__ */ new Set();
   const groups = /* @__PURE__ */ new Map();
@@ -829,7 +837,7 @@ async function run(options) {
     prUnit: { title: `Encode the recurring ${group[0]} pattern as a check via ${routes[group[0]]}`, requires: ["failing-first proof", "owner approval"] }
   }));
   const manifest = tracked.includes("package.json") ? await readFile(join2(target.root, "package.json"), "utf8").catch(() => void 0) : void 0;
-  const units = buildUnits(ranked.filter(([, findings]) => findings.length >= 2).map(([name, findings]) => ({ class: name, route: routes[name], findings: findings.map(({ class: kind, ref, note }) => ({ class: kind, ref, ...note ? { note } : {} })) })), tracked, manifest);
+  const units = buildUnits(ranked.filter(([, findings]) => findings.length >= 2).map(([name, findings]) => ({ class: name, route: routes[name], findings: findings.map(({ class: kind, ref, note }) => ({ class: kind, ref, ...note ? { note } : {} })) })), tracked, manifest, imports.byTest);
   const belowThreshold = ranked.filter(([, findings]) => findings.length < 2).map((group) => ({ ...summary(group), highSeverity: highSeverity.has(group[0]) }));
   return {
     data: { status: clusters.length ? "action" : "no-action", root: target.root, clusters, units, belowThreshold, limitations },

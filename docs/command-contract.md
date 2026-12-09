@@ -1889,7 +1889,7 @@ An unreadable file, an unknown class or a ref that is neither `path:line` nor `c
 
 Each class seen twice or more becomes a cluster in `data.clusters`, ranked by count, with `class`, `count`, `route` (`/verification correct`, `/architecture` or `/maintenance sweep`), up to 10 `evidence` entries and a `prUnit` that requires a failing-first proof and owner approval.
 `data.units` groups the findings of those clusters into units sized by coherent scope, one directory at a time with at most 8 files each, so no file appears in two units and a file cited by several classes belongs to the unit of the highest-ranked cluster.
-Each unit has `id`, `class`, `route`, `scope`, `files`, `findings`, a `proof` contract with `before` and `after`, a `keepList` of tests that name its files and `blockers`, which flag package entry points and barrel files as compatibility blockers.
+Each unit has `id`, `class`, `route`, `scope`, `files`, `findings`, a `proof` contract with `before` and `after`, a `keepList` of tests that name its files or import them by relative path and `blockers`, which flag package entry points and barrel files as compatibility blockers.
 Findings without a file, such as reverts, are not in any unit.
 Classes seen once are listed in `data.belowThreshold`, where reverts, landed exceptions and boundary violations carry `highSeverity: true`.
 `data.status` is `no-action` when no class recurs and `action` otherwise; both exit 0.
