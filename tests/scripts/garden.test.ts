@@ -574,3 +574,17 @@ test('the sorrycc skills are attributed under the MIT licence and pinned with ha
     assert.ok(source.files.includes(file), file)
   }
 })
+
+test('a unit keeps every test that imports a file in its scope under any name', async t => {
+  const { repo } = await emptyRepo(t)
+  await commit(repo, {
+    'src/alpha.ts': godFile('alpha'),
+    'src/beta.ts': godFile('beta'),
+    'tests/public-api.test.ts': "import test from 'node:test'\nimport { alpha0 } from '../src/alpha.ts'\nimport { beta0 } from '../src/beta.ts'\ntest('api', () => { alpha0 + beta0 })\n",
+    'tests/unrelated.test.ts': "import test from 'node:test'\ntest('other', () => {})\n"
+  }, 'feat: add modules')
+  const units: Unit[] = runGarden('scan', repo).data.units
+  const unit = units.find(entry => entry.class === 'god-file')!
+  assert.deepEqual(unit.files, ['src/alpha.ts', 'src/beta.ts'])
+  assert.deepEqual(unit.keepList, ['tests/public-api.test.ts'])
+})
