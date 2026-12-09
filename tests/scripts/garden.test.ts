@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { emptyRepo, git, runGarden, snapshot } from './discovery-fixture.ts'
+import signalsSchema from '../../runtime/schemas/garden-signals.json' with { type: 'json' }
 
-type Cluster = { class: string; count: number; route: string; evidence: { ref: string }[]; prUnit: { maxChangedLines: number; requires: string[] } }
+type Cluster = { class: string; count: number; route: string; evidence: { ref: string }[]; prUnit: Record<string, unknown> & { requires: string[] } }
 
 const godFile = (name: string) => Array.from({ length: 520 }, (_, index) => `export const ${name}${index} = ${index}\n`).join('')
 
@@ -81,7 +82,7 @@ test('signals recurring twice or more cluster per class, each routed with cited 
   assert.deepEqual(clusters['god-file'].evidence.map(entry => entry.ref).sort(), ['src/big.ts:1', 'src/huge.ts:1'])
   assert.deepEqual(clusters['test-map-gap'].evidence.map(entry => entry.ref).sort(), ['src/a.ts:1', 'src/b.ts:1'])
   for (const cluster of Object.values(clusters)) {
-    assert.ok(cluster.prUnit.maxChangedLines < 300)
+    assert.equal(Object.hasOwn(cluster.prUnit, 'maxChangedLines'), false)
     assert.deepEqual(cluster.prUnit.requires, ['failing-first proof', 'owner approval'])
   }
 })
@@ -468,4 +469,122 @@ test('skipped-test ignores triple quotes inside ordinary Python strings', async 
     })
     assert.deepEqual(refs('skipped-test'), ['tests/test_fixture.py:2', 'tests/test_fixture.py:4'])
   }
+})
+
+type Unit = { id: string; class: string; route: string; files: string[]; findings: { class: string; ref: string }[]
+  proof: { before: string; after: string }; keepList: string[]; blockers: { file: string; reason: string }[] }
+
+async function unitFixture(t: import('node:test').TestContext) {
+  const { repo } = await emptyRepo(t)
+  const many = Object.fromEntries(Array.from({ length: 10 }, (_, index) => [`src/wide/m${index}.ts`, `// HACK: shim ${index}\nexport const m${index} = ${index}\n`]))
+  await commit(repo, {
+    'package.json': JSON.stringify({ name: 'fixture', main: 'src/api/entry.ts' }),
+    'src/api/entry.ts': '// HACK: keep the old shape\nexport const entry = 1\n',
+    'src/api/index.ts': '// WORKAROUND: re-export for callers\nexport * from "./entry.ts"\n',
+    'src/big.ts': godFile('big'),
+    'src/other/huge.ts': godFile('huge'),
+    'tests/big.test.ts': "import test from 'node:test'\ntest.skip('big flakes', () => {})\n",
+    'tests/huge.test.ts': "import test from 'node:test'\ntest.skip('huge flakes', () => {})\n",
+    ...many
+  }, 'feat: add modules')
+  return { repo, result: runGarden('scan', repo) }
+}
+
+test('clusters are also grouped into bounded units whose file scopes never overlap', async t => {
+  const { result } = await unitFixture(t)
+  assert.equal(result.exit, 0)
+  const units: Unit[] = result.data.units
+  assert.ok(units.length >= 4)
+  const owned = units.flatMap(unit => unit.files)
+  assert.equal(new Set(owned).size, owned.length)
+  for (const unit of units) {
+    assert.ok(unit.files.length >= 1 && unit.files.length <= 8, `${unit.id} holds ${unit.files.length} files`)
+    assert.ok(unit.findings.length >= 1)
+    for (const finding of unit.findings) assert.ok(unit.files.includes(finding.ref.replace(/:\d+$/, '')), `${finding.ref} lies outside ${unit.id}`)
+    assert.equal(typeof unit.proof.before, 'string')
+    assert.equal(typeof unit.proof.after, 'string')
+    assert.ok(unit.proof.before.length > 0 && unit.proof.after.length > 0)
+    assert.ok(Array.isArray(unit.keepList) && Array.isArray(unit.blockers))
+  }
+  const wide = units.filter(unit => unit.files.some(file => file.startsWith('src/wide/')))
+  assert.equal(wide.flatMap(unit => unit.files).filter(file => file.startsWith('src/wide/')).length, 10)
+  assert.ok(wide.length >= 2)
+})
+
+test('a unit lists the tests to keep and flags public entry points as compatibility blockers', async t => {
+  const { result } = await unitFixture(t)
+  const units: Unit[] = result.data.units
+  const api = units.find(unit => unit.files.includes('src/api/entry.ts'))!
+  assert.deepEqual(api.blockers.map(blocker => blocker.file).sort(), ['src/api/entry.ts', 'src/api/index.ts'].filter(file => api.files.includes(file)))
+  assert.ok(api.blockers.some(blocker => blocker.file === 'src/api/entry.ts' && /package\.json/.test(blocker.reason)))
+  const skipUnit = units.find(unit => unit.class === 'skipped-test')!
+  assert.deepEqual(skipUnit.blockers, [])
+  const god = units.find(unit => unit.files.includes('src/big.ts'))!
+  assert.ok(god.keepList.includes('tests/big.test.ts'))
+  assert.equal(god.keepList.includes('tests/huge.test.ts'), false)
+})
+
+test('default scan clusters stay a valid garden-signals.json feed and the setting maxChangedLines is gone', async t => {
+  const { repo, directory } = await (async () => { const fixture = await emptyRepo(t); return { ...fixture } })()
+  await commit(repo, {
+    'src/a.ts': '// HACK: one\nexport const a = 1\n',
+    'src/b.ts': '// HACK: two\nexport const b = 1\n'
+  }, 'feat: add modules')
+  const result = runGarden('scan', repo)
+  const feed = { findings: result.data.clusters.flatMap((cluster: Cluster) => cluster.evidence) }
+  assert.ok(feed.findings.length >= 2)
+  const finding = signalsSchema.properties.findings.items
+  for (const entry of feed.findings) {
+    for (const key of finding.required) assert.ok(Object.hasOwn(entry, key), `missing ${key}`)
+    assert.ok(finding.properties.class.enum.includes(entry.class))
+    assert.match(entry.ref, new RegExp(finding.properties.ref.pattern))
+  }
+  const file = join(directory, 'feed.json')
+  await writeFile(file, JSON.stringify(feed))
+  const replay = runGarden('scan', repo, process.env, ['--extra-signals', file])
+  assert.equal(replay.exit, 0)
+  assert.deepEqual(replay.data.clusters.map((cluster: Cluster) => [cluster.class, cluster.count]), result.data.clusters.map((cluster: Cluster) => [cluster.class, cluster.count]))
+  assert.equal(JSON.stringify(result.data).includes('maxChangedLines'), false)
+  for (const source of ['runtime/scripts/commands/garden-scan.ts', 'runtime/scripts/commands/garden-scan.contract.md', 'skills/garden/scripts/garden.mjs', 'skills/garden/SKILL.md']) {
+    assert.equal((await readFile(source, 'utf8')).includes('maxChangedLines'), false, source)
+  }
+})
+
+test('the three lenses load only through the garden Load when table and bstack-mode routes improvement requests to garden', async () => {
+  const skill = await readFile('skills/garden/SKILL.md', 'utf8')
+  const table = skill.slice(skill.indexOf('## Load when'), skill.indexOf('## Write rules'))
+  for (const lens of ['dead-code', 'simplify', 'polish']) {
+    assert.ok(table.includes(`\`references/${lens}.md\``), lens)
+    assert.equal(skill.replace(table, '').includes(`references/${lens}.md`), false, lens)
+    assert.match(await readFile(`skills/garden/references/${lens}.md`, 'utf8'), /sorrycc/)
+  }
+  const router = await readFile('skills/bstack-mode/SKILL.md', 'utf8')
+  assert.match(router, /prune dead code, simplify[^|]*\| `\/garden` \|/)
+})
+
+test('the sorrycc skills are attributed under the MIT licence and pinned with hashes', async () => {
+  const notice = await readFile('NOTICE', 'utf8')
+  assert.match(notice, /github\.com\/sorrycc\/skills \| [0-9a-f]{40} \|/)
+  assert.match(notice, /MIT licence, copyright \(c\) 2026 sorrycc/)
+  assert.match(await readFile('upstream/sorrycc-skills/LICENSE', 'utf8'), /^MIT License/)
+  const sources = JSON.parse(await readFile('upstream/sources.json', 'utf8')) as { name: string; files: string[]; sha256: Record<string, string> }[]
+  const source = sources.find(entry => entry.name === 'sorrycc-skills')!
+  for (const file of ['LICENSE', 'skills/prune-dead/SKILL.md', 'skills/prune-complexity/SKILL.md', 'skills/go-better/SKILL.md']) {
+    assert.match(source.sha256[file], /^[0-9a-f]{64}$/, file)
+    assert.ok(source.files.includes(file), file)
+  }
+})
+
+test('a unit keeps every test that imports a file in its scope under any name', async t => {
+  const { repo } = await emptyRepo(t)
+  await commit(repo, {
+    'src/alpha.ts': godFile('alpha'),
+    'src/beta.ts': godFile('beta'),
+    'tests/public-api.test.ts': "import test from 'node:test'\nimport { alpha0 } from '../src/alpha.ts'\nimport { beta0 } from '../src/beta.ts'\ntest('api', () => { alpha0 + beta0 })\n",
+    'tests/unrelated.test.ts': "import test from 'node:test'\ntest('other', () => {})\n"
+  }, 'feat: add modules')
+  const units: Unit[] = runGarden('scan', repo).data.units
+  const unit = units.find(entry => entry.class === 'god-file')!
+  assert.deepEqual(unit.files, ['src/alpha.ts', 'src/beta.ts'])
+  assert.deepEqual(unit.keepList, ['tests/public-api.test.ts'])
 })

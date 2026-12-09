@@ -121,7 +121,7 @@ Missing or unsupported arguments are a usage error (exit 3).`);
 
 // runtime/scripts/commands/garden-scan.ts
 import { readFile } from "node:fs/promises";
-import { basename, dirname as dirname2, join as join2, posix as posix2 } from "node:path";
+import { basename as basename2, dirname as dirname3, join as join2, posix as posix3 } from "node:path";
 
 // runtime/scripts/lib/repo.ts
 import { realpath, stat } from "node:fs/promises";
@@ -532,6 +532,79 @@ var project_schema_default = {
   }
 };
 
+// runtime/scripts/lib/garden-units.ts
+import { basename, dirname as dirname2, posix as posix2 } from "node:path";
+var unitFileLimit = 8;
+var barrel = /^index\.[^.]+$/;
+var testStem = (path) => basename(path).replace(/\.[^.]+$/, "").replace(/[._-](?:test|spec)$|^test_/, "");
+var fileOf = (ref) => /^commit:/.test(ref) ? void 0 : ref.replace(/:\d+$/, "");
+var proofs = {
+  "god-file": { before: "Record the public exports, the line count and the passing result of every test that names these files.", after: "The same exports and passing tests remain, and no file in scope is over the god-file limit when the scan is rerun." },
+  "skipped-test": { before: "Record each skipped test and the reason it was skipped.", after: "Each skip is either removed with the test passing or deleted with its reason recorded, and the scan no longer lists it." },
+  "test-map-gap": { before: "Record that no test file names each file in scope.", after: "A behaviour test names each file and fails when the behaviour changes, and the scan no longer lists the gap." },
+  todo: { before: "Record each marker and the behaviour it defers.", after: "Each marker is resolved or tracked outside the code, and the scan no longer lists it." },
+  workaround: { before: "Record the behaviour each marker works around and a failing case when one exists.", after: "The root cause is fixed or encoded as a check, the case passes, and the scan no longer lists the marker." }
+};
+var fallbackProof = { before: "Record the flagged behaviour and the passing result of the tests that cover the files in scope.", after: "The flagged finding no longer appears when the scan is rerun and the same tests still pass." };
+function manifestEntries(manifest) {
+  const entries = /* @__PURE__ */ new Set();
+  if (!manifest) return entries;
+  let parsed;
+  try {
+    parsed = JSON.parse(manifest);
+  } catch {
+    return entries;
+  }
+  const walk = (value) => {
+    if (typeof value === "string") entries.add(posix2.normalize(value));
+    else if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === "object") Object.values(value).forEach(walk);
+  };
+  for (const key of ["main", "module", "types", "bin", "exports"]) walk(parsed?.[key]);
+  return entries;
+}
+function buildUnits(groups, tracked, manifest, imports) {
+  const entries = manifestEntries(manifest);
+  const tests = tracked.filter((path) => /(?:^|\/)(?:tests?|__tests__|spec)\/|[._-](?:test|spec)\.[^/]+$|(?:^|\/)test_[^/]+\.py$/.test(path));
+  const claimed = /* @__PURE__ */ new Set();
+  const units = [];
+  for (const group of groups) {
+    const byDirectory = /* @__PURE__ */ new Map();
+    for (const finding of group.findings) {
+      const file = fileOf(finding.ref);
+      if (!file || claimed.has(file)) continue;
+      const files = byDirectory.get(dirname2(file)) ?? /* @__PURE__ */ new Map();
+      files.set(file, [...files.get(file) ?? [], finding]);
+      byDirectory.set(dirname2(file), files);
+    }
+    for (const [scope, files] of [...byDirectory].sort(([a], [b]) => a.localeCompare(b))) {
+      const names = [...files.keys()].sort();
+      for (let start = 0; start < names.length; start += unitFileLimit) {
+        const chunk = names.slice(start, start + unitFileLimit);
+        chunk.forEach((file) => claimed.add(file));
+        const stems = new Set(chunk.map(testStem));
+        units.push({
+          id: `unit-${units.length + 1}`,
+          class: group.class,
+          route: group.route,
+          scope,
+          files: chunk,
+          findings: chunk.flatMap((file) => files.get(file)),
+          proof: proofs[group.class] ?? fallbackProof,
+          keepList: tests.filter((path) => !chunk.includes(path) && (stems.has(testStem(path)) || chunk.some((file) => imports.get(path)?.has(file)))).sort(),
+          blockers: chunk.flatMap((file) => {
+            const reasons = [];
+            if (entries.has(file)) reasons.push("Named as an entry point in package.json, so its exports are a public contract.");
+            if (barrel.test(basename(file))) reasons.push("Barrel file: callers import it by directory, so its exports must stay.");
+            return reasons.map((reason) => ({ file, reason }));
+          })
+        });
+      }
+    }
+  }
+  return units;
+}
+
 // runtime/scripts/commands/garden-scan.ts
 var routes = {
   revert: "/verification correct",
@@ -574,7 +647,7 @@ var generated = /@generated|generated by .*do not edit/i;
 var importSuffixes = ["", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", "/index.ts", "/index.tsx", "/index.js", "/index.jsx", "/index.mjs", "/index.cjs", "/index.mts", "/index.cts"];
 var resolveImport = (from, specifier, files) => {
   const directoryOnly = specifier.endsWith("/");
-  const base = posix2.join(dirname2(from), specifier).replace(/\/+$/, "");
+  const base = posix3.join(dirname3(from), specifier).replace(/\/+$/, "");
   return importSuffixes.filter((suffix) => !directoryOnly || suffix.startsWith("/")).map((suffix) => base + suffix).find((candidate) => files.has(candidate));
 };
 var gardenContract = ".bstack/project.json";
@@ -595,7 +668,7 @@ async function loadGardenSettings(root) {
   validateData(project_schema_default, contract);
   return { testHelpers: (contract.garden?.testHelpers ?? []).map(pathGlob), gateTools: (contract.garden?.gateTools ?? []).map(pathGlob) };
 }
-var stem = (path) => basename(path).replace(/\.[^.]+$/, "").replace(/[._-](?:test|spec)$|^test_/, "");
+var stem = (path) => basename2(path).replace(/\.[^.]+$/, "").replace(/[._-](?:test|spec)$|^test_/, "");
 function backtickOpen(line, open) {
   for (const [fence] of line.matchAll(/`/g)) open = open === "" ? fence : open === fence ? "" : open;
   return open;
@@ -666,23 +739,28 @@ function repoFindings(root, limitations) {
   } else limitations.push("Git history is unreadable, so reverts were not mined.");
   return found;
 }
-async function treeFindings(root, found, settings) {
-  const add = (name, ref, note) => found.push({ class: name, ref, note, source: "repo" });
-  const listed = readGit(root, ["ls-files", "-z"]);
-  const paths = listed.status === 0 ? listed.stdout.split("\0").filter(Boolean) : [];
+async function testImports(root, paths) {
   const tested = new Set(paths.filter((path) => testFile.test(path)).map(stem));
   const trackedFiles = new Set(paths);
   const testedFiles = /* @__PURE__ */ new Set();
+  const byTest = /* @__PURE__ */ new Map();
   for (const path of paths.filter((path2) => testFile.test(path2) && jsLike.test(path2))) {
     const text = await readFile(join2(root, path), "utf8").catch(() => "");
     for (const [, specifier] of text.matchAll(importSpecifier)) {
       if (!specifier.startsWith(".")) continue;
       tested.add(stem(specifier));
       const resolved = resolveImport(path, specifier, trackedFiles);
-      if (resolved) testedFiles.add(resolved);
+      if (!resolved) continue;
+      testedFiles.add(resolved);
+      byTest.set(path, (byTest.get(path) ?? /* @__PURE__ */ new Set()).add(resolved));
     }
   }
-  const goTested = new Set(paths.filter((path) => path.endsWith("_test.go")).map((path) => dirname2(path)));
+  return { tested, testedFiles, byTest };
+}
+async function treeFindings(root, paths, imports, found, settings) {
+  const add = (name, ref, note) => found.push({ class: name, ref, note, source: "repo" });
+  const { tested, testedFiles } = imports;
+  const goTested = new Set(paths.filter((path) => path.endsWith("_test.go")).map((path) => dirname3(path)));
   const godFiles = [];
   for (const path of paths) {
     const bytes = await readFile(join2(root, path)).catch(() => null);
@@ -707,7 +785,7 @@ async function treeFindings(root, found, settings) {
     });
     if (!code.test(path)) continue;
     if (!isTest && !vendored.test(path) && lines.length > godFileLines) godFiles.push({ ref: `${path}:1`, count: lines.length });
-    const goPackageTested = path.endsWith(".go") && goTested.has(dirname2(path));
+    const goPackageTested = path.endsWith(".go") && goTested.has(dirname3(path));
     const helper = path.startsWith(".agents/skills/");
     const embedStub = path.endsWith(".go") && goEmbed.test(bytes.toString("utf8")) && !goFunc.test(bytes.toString("utf8"));
     const exempt = helper || embedStub || testHelperFile.test(path) || gateTool.test(path) || [...settings.testHelpers, ...settings.gateTools].some((glob) => matchesPath(glob, path));
@@ -739,7 +817,10 @@ async function run(options) {
   const target = await resolveTarget(options);
   const limitations = ["PR review comments, flaky runs and boundary violations are not mined locally; pass them through --extra-signals."];
   const local = repoFindings(target.root, limitations);
-  await treeFindings(target.root, local, await loadGardenSettings(target.root));
+  const listed = readGit(target.root, ["ls-files", "-z"]);
+  const tracked = listed.status === 0 ? listed.stdout.split("\0").filter(Boolean) : [];
+  const imports = await testImports(target.root, tracked);
+  await treeFindings(target.root, tracked, imports, local, await loadGardenSettings(target.root));
   const extra = options["extra-signals"] ? await extraFindings(options["extra-signals"]) : [];
   const seen = /* @__PURE__ */ new Set();
   const groups = /* @__PURE__ */ new Map();
@@ -753,11 +834,13 @@ async function run(options) {
   const summary = ([name, findings]) => ({ class: name, count: findings.length, route: routes[name], evidence: findings.slice(0, evidenceLimit) });
   const clusters = ranked.filter(([, findings]) => findings.length >= 2).map((group) => ({
     ...summary(group),
-    prUnit: { title: `Encode the recurring ${group[0]} pattern as a check via ${routes[group[0]]}`, maxChangedLines: 299, requires: ["failing-first proof", "owner approval"] }
+    prUnit: { title: `Encode the recurring ${group[0]} pattern as a check via ${routes[group[0]]}`, requires: ["failing-first proof", "owner approval"] }
   }));
+  const manifest = tracked.includes("package.json") ? await readFile(join2(target.root, "package.json"), "utf8").catch(() => void 0) : void 0;
+  const units = buildUnits(ranked.filter(([, findings]) => findings.length >= 2).map(([name, findings]) => ({ class: name, route: routes[name], findings: findings.map(({ class: kind, ref, note }) => ({ class: kind, ref, ...note ? { note } : {} })) })), tracked, manifest, imports.byTest);
   const belowThreshold = ranked.filter(([, findings]) => findings.length < 2).map((group) => ({ ...summary(group), highSeverity: highSeverity.has(group[0]) }));
   return {
-    data: { status: clusters.length ? "action" : "no-action", root: target.root, clusters, belowThreshold, limitations },
+    data: { status: clusters.length ? "action" : "no-action", root: target.root, clusters, units, belowThreshold, limitations },
     inputs: { repo: target.root, ...options["extra-signals"] ? { extraSignals: options["extra-signals"] } : {} }
   };
 }

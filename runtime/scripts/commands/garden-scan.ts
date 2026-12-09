@@ -7,6 +7,7 @@ import type { PathGlob } from '../lib/glob.ts'
 import { resolveFilePath } from '../lib/paths.ts'
 import { validateData } from '../lib/schema.ts'
 import schema from '../../schemas/project.schema.json' with { type: 'json' }
+import { buildUnits } from '../lib/garden-units.ts'
 import { CommandError } from '../lib/result.ts'
 import type { Options } from '../lib/args.ts'
 import type { CommandReturn } from '../lib/result.ts'
@@ -129,22 +130,28 @@ function repoFindings(root: string, limitations: string[]) {
   return found
 }
 
-async function treeFindings(root: string, found: Finding[], settings: GardenSettings) {
-  const add = (name: string, ref: string, note: string) => found.push({ class: name, ref, note, source: 'repo' })
-  const listed = readGit(root, ['ls-files', '-z'])
-  const paths = listed.status === 0 ? listed.stdout.split('\0').filter(Boolean) : []
+async function testImports(root: string, paths: string[]) {
   const tested = new Set(paths.filter(path => testFile.test(path)).map(stem))
   const trackedFiles = new Set(paths)
   const testedFiles = new Set<string>()
+  const byTest = new Map<string, Set<string>>()
   for (const path of paths.filter(path => testFile.test(path) && jsLike.test(path))) {
     const text = await readFile(join(root, path), 'utf8').catch(() => '')
     for (const [, specifier] of text.matchAll(importSpecifier)) {
       if (!specifier.startsWith('.')) continue
       tested.add(stem(specifier))
       const resolved = resolveImport(path, specifier, trackedFiles)
-      if (resolved) testedFiles.add(resolved)
+      if (!resolved) continue
+      testedFiles.add(resolved)
+      byTest.set(path, (byTest.get(path) ?? new Set()).add(resolved))
     }
   }
+  return { tested, testedFiles, byTest }
+}
+
+async function treeFindings(root: string, paths: string[], imports: Awaited<ReturnType<typeof testImports>>, found: Finding[], settings: GardenSettings) {
+  const add = (name: string, ref: string, note: string) => found.push({ class: name, ref, note, source: 'repo' })
+  const { tested, testedFiles } = imports
   const goTested = new Set(paths.filter(path => path.endsWith('_test.go')).map(path => dirname(path)))
   const godFiles: { ref: string, count: number }[] = []
   for (const path of paths) {
@@ -196,7 +203,10 @@ export async function run(options: Options<'extra-signals'>) {
   const target = await resolveTarget(options)
   const limitations = ['PR review comments, flaky runs and boundary violations are not mined locally; pass them through --extra-signals.']
   const local = repoFindings(target.root, limitations)
-  await treeFindings(target.root, local, await loadGardenSettings(target.root))
+  const listed = readGit(target.root, ['ls-files', '-z'])
+  const tracked = listed.status === 0 ? listed.stdout.split('\0').filter(Boolean) : []
+  const imports = await testImports(target.root, tracked)
+  await treeFindings(target.root, tracked, imports, local, await loadGardenSettings(target.root))
   const extra = options['extra-signals'] ? await extraFindings(options['extra-signals']) : []
   const seen = new Set<string>()
   const groups = new Map<string, Finding[]>()
@@ -209,10 +219,12 @@ export async function run(options: Options<'extra-signals'>) {
   const ranked = [...groups].sort(([a, left], [b, right]) => right.length - left.length || a.localeCompare(b))
   const summary = ([name, findings]: [string, Finding[]]) => ({ class: name, count: findings.length, route: routes[name], evidence: findings.slice(0, evidenceLimit) })
   const clusters = ranked.filter(([, findings]) => findings.length >= 2).map(group => ({ ...summary(group),
-    prUnit: { title: `Encode the recurring ${group[0]} pattern as a check via ${routes[group[0]]}`, maxChangedLines: 299, requires: ['failing-first proof', 'owner approval'] } }))
+    prUnit: { title: `Encode the recurring ${group[0]} pattern as a check via ${routes[group[0]]}`, requires: ['failing-first proof', 'owner approval'] } }))
+  const manifest = tracked.includes('package.json') ? await readFile(join(target.root, 'package.json'), 'utf8').catch(() => undefined) : undefined
+  const units = buildUnits(ranked.filter(([, findings]) => findings.length >= 2).map(([name, findings]) => ({ class: name, route: routes[name], findings: findings.map(({ class: kind, ref, note }) => ({ class: kind, ref, ...note ? { note } : {} })) })), tracked, manifest, imports.byTest)
   const belowThreshold = ranked.filter(([, findings]) => findings.length < 2).map(group => ({ ...summary(group), highSeverity: highSeverity.has(group[0]) }))
   return {
-    data: { status: clusters.length ? 'action' : 'no-action', root: target.root, clusters, belowThreshold, limitations },
+    data: { status: clusters.length ? 'action' : 'no-action', root: target.root, clusters, units, belowThreshold, limitations },
     inputs: { repo: target.root, ...options['extra-signals'] ? { extraSignals: options['extra-signals'] } : {} }
   } satisfies CommandReturn
 }
