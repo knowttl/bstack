@@ -1,27 +1,52 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { chmodSync, cpSync, mkdirSync, writeFileSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { availableParallelism, tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { availableParallelism, cpus, tmpdir } from 'node:os'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { hash } from '../../scripts/lib/test-evidence.ts'
+import { cloneSeed, sharedSeedSync } from './fixture-seed.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const bootstrapNpmBinDir = process.platform === 'win32' ? null : sharedSeedSync('bootstrap-fake-npm', directory => {
+  const realNpm = spawnSync('which', ['npm'], { encoding: 'utf8' }).stdout.trim()
+  const version = spawnSync('npm', ['--version'], { encoding: 'utf8' }).stdout.trim()
+  const bin = join(directory, 'bin')
+  mkdirSync(bin, { recursive: true })
+  const shim = join(bin, 'npm')
+  writeFileSync(shim, `#!/bin/sh
+if [ "$1" = "--version" ]; then
+  printf '%s\\n' ${JSON.stringify(version)}
+  exit 0
+fi
+exec ${JSON.stringify(realNpm)} "$@"
+`, 'utf8')
+  chmodSync(shim, 0o755)
+})
+
+function bootstrapEnv() {
+  const { NODE_TEST_CONTEXT, ...inherited } = process.env
+  return bootstrapNpmBinDir
+    ? { ...inherited, PATH: `${join(bootstrapNpmBinDir, 'bin')}${delimiter}${inherited.PATH ?? ''}` }
+    : inherited
+}
 
 async function sandbox(t: import('node:test').TestContext) {
   const directory = await mkdtemp(join(tmpdir(), 'bstack bootstrap '))
   t.after(() => rm(directory, { recursive: true, force: true }))
   await mkdir(join(directory, 'scripts'))
   await cp(join(root, 'scripts', 'test.ts'), join(directory, 'scripts', 'test.ts'))
+  await mkdir(join(directory, 'scripts', 'lib'))
+  await cp(join(root, 'scripts', 'lib', 'external-load.ts'), join(directory, 'scripts', 'lib', 'external-load.ts'))
   return directory
 }
 
 function run(directory: string, ...args: readonly string[]) {
-  const { NODE_TEST_CONTEXT, ...env } = process.env
-  return spawnSync(process.execPath, [join(directory, 'scripts', 'test.ts'), ...args], { encoding: 'utf8', env })
+  return spawnSync(process.execPath, [join(directory, 'scripts', 'test.ts'), ...args], { encoding: 'utf8', env: bootstrapEnv() })
 }
 
 test('discovery sorts explicit suites and excludes fixture, dependency and evaluation tests', async t => {
@@ -111,7 +136,9 @@ async function peakOverlap(directory: string) {
 }
 
 test('suites run on at most a third of the available cores by default', async t => {
-  const expected = Math.max(1, Math.floor(availableParallelism() / 3))
+  const expected = availableParallelism() < cpus().length
+    ? Math.max(1, Math.min(availableParallelism(), Math.floor(cpus().length / 2)))
+    : Math.max(1, Math.floor(availableParallelism() / 3))
   const directory = await overlapSandbox(t, expected + 2)
   const result = runWithConcurrency(directory, expected)
   assert.equal(result.status, 0, result.stderr + result.stdout)
@@ -133,26 +160,32 @@ for (const value of ['0', '-1', 'two', '']) {
   })
 }
 
+const evidenceSeedInputs = ['scripts', 'runtime/scripts/lib'].map(path => join(root, path))
+
 async function evidenceSandbox(t: import('node:test').TestContext, source = "import test from 'node:test'\ntest('recorded behaviour', () => {})\n") {
-  const directory = await sandbox(t)
-  await cp(join(root, 'scripts'), join(directory, 'scripts'), { recursive: true })
-  await cp(join(root, 'node_modules', 'acorn'), join(directory, 'node_modules', 'acorn'), { recursive: true })
-  await cp(join(root, 'runtime', 'scripts', 'lib'), join(directory, 'runtime', 'scripts', 'lib'), { recursive: true })
-  await mkdir(join(directory, 'tests', 'scripts'), { recursive: true })
-  await writeFile(join(directory, 'tests', 'scripts', 'selected.test.ts'), source)
-  await writeFile(join(directory, '.gitignore'), '.cache/\nnode_modules/\n')
-  for (const args of [['init', '-q'], ['add', '.'], ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'initial'],
-    ['update-ref', 'refs/remotes/origin/main', 'HEAD']]) {
-    const result = spawnSync('git', args, { cwd: directory, encoding: 'utf8' })
-    assert.equal(result.status, 0, result.stderr)
-  }
-  return directory
+  const directory = await cloneSeed(t, evidenceSeedInputs, { evidenceSandbox: source }, async seed => {
+    const target = join(seed, 'target')
+    await mkdir(target, { recursive: true })
+    await cp(join(root, 'scripts'), join(target, 'scripts'), { recursive: true })
+    await cp(join(root, 'node_modules', 'acorn'), join(target, 'node_modules', 'acorn'), { recursive: true })
+    await cp(join(root, 'runtime', 'scripts', 'lib'), join(target, 'runtime', 'scripts', 'lib'), { recursive: true })
+    await mkdir(join(target, 'tests', 'scripts'), { recursive: true })
+    await writeFile(join(target, 'tests', 'scripts', 'selected.test.ts'), source)
+    await writeFile(join(target, '.gitignore'), '.cache/\nnode_modules/\n')
+    for (const args of [['init', '-q', '--template='], ['add', '.'], ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'initial'],
+      ['update-ref', 'refs/remotes/origin/main', 'HEAD']]) {
+      const result = spawnSync('git', args, { cwd: target, encoding: 'utf8' })
+      assert.equal(result.status, 0, result.stderr)
+    }
+  }, async (seed, destination) => {
+    cpSync(join(seed, 'target'), join(destination, 'target'), { recursive: true, verbatimSymlinks: true })
+  })
+  return join(directory, 'target')
 }
 
 function attach(directory: string, runPath = '.cache/run.json') {
-  const { NODE_TEST_CONTEXT, ...env } = process.env
   return spawnSync(process.execPath, [join(directory, 'scripts', 'task-evidence.ts'), runPath, 'speed'],
-    { cwd: directory, encoding: 'utf8', env })
+    { cwd: directory, encoding: 'utf8', env: bootstrapEnv() })
 }
 
 test('ordinary full-suite invocation retains attachable evidence in a Git checkout', async t => {
@@ -421,4 +454,163 @@ test('refreshing full-suite evidence preserves task acceptance and blocked limit
   assert.equal(updated.status, 'blocked')
   assert.deepEqual(updated.cases, record.cases)
   assert.ok(updated.limitations.includes(record.limitations[0]))
+})
+
+test('full-suite runs record timing and load without failing on the budget themselves', async t => {
+  const directory = await sandbox(t)
+  await mkdir(join(directory, 'tests', 'scripts'), { recursive: true })
+  await writeFile(join(directory, 'tests', 'scripts', 'timed.test.ts'),
+    "import test from 'node:test'\ntest('waits briefly', () => new Promise(resolve => setTimeout(resolve, 60)))\n")
+  const { NODE_TEST_CONTEXT, BSTACK_TEST_BUDGET_MS, ...baseEnv } = process.env
+  const timingPath = join(directory, '.cache', 'full-suite-timing.json')
+  const run = spawnSync(process.execPath, [join(directory, 'scripts', 'test.ts')], {
+    encoding: 'utf8', env: { ...baseEnv, BSTACK_TEST_BUDGET_MS: '60000' }
+  })
+  assert.equal(run.status, 0, run.stderr + run.stdout)
+  const record = JSON.parse(await readFile(timingPath, 'utf8'))
+  assert.equal(record.schemaVersion, 3)
+  assert.equal(record.passed, true)
+  assert.equal(record.enforced, true)
+  assert.equal(record.budgetMs, 60000)
+  assert.equal(typeof record.startLoad1m, 'number')
+  assert.ok(record.externalLoad === null || record.externalLoad >= 0)
+  assert.ok(record.cpus > 0 && record.availableParallelism > 0)
+  assert.ok(record.durationMs > 0 && record.durationMs < 60000)
+
+  const slow = spawnSync(process.execPath, [join(directory, 'scripts', 'test.ts')], {
+    encoding: 'utf8', env: { ...baseEnv, BSTACK_TEST_BUDGET_MS: '1' }
+  })
+  assert.equal(slow.status, 0, slow.stderr + slow.stdout)
+  assert.equal(JSON.parse(await readFile(timingPath, 'utf8')).budgetMs, 1)
+
+  const badBudget = spawnSync(process.execPath, [join(directory, 'scripts', 'test.ts')], {
+    encoding: 'utf8', env: { ...baseEnv, BSTACK_TEST_BUDGET_MS: 'zero' }
+  })
+  assert.equal(badBudget.status, 1)
+  assert.match(badBudget.stderr, /BSTACK_TEST_BUDGET_MS must be a positive integer/)
+})
+
+test('task runs write no full-suite timing record', async t => {
+  const directory = await sandbox(t)
+  await mkdir(join(directory, 'tests', 'scripts'), { recursive: true })
+  await writeFile(join(directory, 'tests', 'tasks.json'), JSON.stringify({ T1: ['tests/scripts/one.test.ts'] }))
+  await writeFile(join(directory, 'tests', 'scripts', 'one.test.ts'),
+    "import test from 'node:test'\ntest('task work', () => new Promise(resolve => setTimeout(resolve, 40)))\n")
+  const { NODE_TEST_CONTEXT, BSTACK_TEST_BUDGET_MS, ...baseEnv } = process.env
+  const taskRun = spawnSync(process.execPath, [join(directory, 'scripts', 'test.ts'), '--task', 'T1'], {
+    encoding: 'utf8', env: { ...baseEnv, BSTACK_TEST_BUDGET_MS: '1' }
+  })
+  assert.equal(taskRun.status, 0, taskRun.stderr + taskRun.stdout)
+  await assert.rejects(readFile(join(directory, '.cache', 'full-suite-timing.json'), 'utf8'), { code: 'ENOENT' })
+})
+
+test('check-test-budget enforces the budget only when start load was under 1 per core', async t => {
+  const directory = await sandbox(t)
+  const timingPath = join(directory, 'timing.json')
+  const baseRecord = {
+    schemaVersion: 3, sourceRevision: null, durationMs: 310000, budgetMs: 300000, passed: true, enforced: true,
+    workers: 5, availableParallelism: 8, cpus: 12, startLoad1m: 3, externalLoad: 2,
+    slowestSuites: [{ suite: 'tests/scripts/evidence-validate.test.ts', durationMs: 60000 }]
+  }
+  const check = async (patch: Record<string, unknown>) => {
+    await writeFile(timingPath, JSON.stringify({ ...baseRecord, ...patch }))
+    return spawnSync(process.execPath, [join(root, 'scripts', 'check-test-budget.ts'), '--file', timingPath], { encoding: 'utf8' })
+  }
+
+  const regressed = await check({ startLoad1m: 3 })
+  assert.equal(regressed.status, 1, regressed.stderr + regressed.stdout)
+  assert.match(regressed.stderr, /310\.0s exceeded 300\.0s budget at start load 3\.00 on 8 cores/)
+  assert.match(regressed.stderr, /evidence-validate\.test\.ts/)
+
+  const loaded = await check({ startLoad1m: 8 })
+  assert.equal(loaded.status, 0, loaded.stderr + loaded.stdout)
+  assert.match(loaded.stdout, /test-budget: skipped \(load was not under 1 per core on 8 cores: start 8\.00/)
+
+  const loadedAndFast = await check({ startLoad1m: 20, durationMs: 120000 })
+  assert.equal(loadedAndFast.status, 0, loadedAndFast.stderr + loadedAndFast.stdout)
+  assert.match(loadedAndFast.stdout, /skipped \(load was not under 1 per core on 8 cores: start 20\.00/)
+
+  const loadedMidRun = await check({ startLoad1m: 0, externalLoad: 14 })
+  assert.equal(loadedMidRun.status, 0, loadedMidRun.stderr + loadedMidRun.stdout)
+  assert.match(loadedMidRun.stdout, /skipped \(load was not under 1 per core on 8 cores: start 0\.00, external 14\.00 runnable processes outside the suite/)
+
+  const externalUnmeasured = await check({ startLoad1m: 0, externalLoad: null })
+  assert.equal(externalUnmeasured.status, 1, externalUnmeasured.stderr + externalUnmeasured.stdout)
+
+  const withinBudget = await check({ startLoad1m: 3, durationMs: 120000 })
+  assert.equal(withinBudget.status, 0, withinBudget.stderr + withinBudget.stdout)
+  assert.match(withinBudget.stdout, /test-budget: passed \(120\.0s \/ 300\.0s at start load 3\.00 on 8 cores\)/)
+
+  const reduced = await check({ enforced: false })
+  assert.equal(reduced.status, 0, reduced.stderr + reduced.stdout)
+  assert.match(reduced.stdout, /skipped \(run used reduced concurrency/)
+
+  const failedRun = await check({ durationMs: 120000, passed: false, startLoad1m: 20 })
+  assert.equal(failedRun.status, 1)
+  assert.match(failedRun.stderr, /latest full-suite run did not pass/)
+
+  const oldSchema = await check({ schemaVersion: 2 })
+  assert.equal(oldSchema.status, 1)
+  assert.match(oldSchema.stderr, /Invalid full-suite timing record/)
+})
+
+function fullRun(directory: string, env: Record<string, string>) {
+  const { BSTACK_TEST_BUDGET_MS, ...baseEnv } = bootstrapEnv()
+  return spawnSync(process.execPath, [join(directory, 'scripts', 'test.ts')], { encoding: 'utf8', env: { ...baseEnv, ...env } })
+}
+
+async function delayCacheStep(directory: string, step: 'suiteKeys' | 'recordPasses') {
+  const pause = 'new Promise(resolve => setTimeout(resolve, 1500))'
+  await writeFile(join(directory, 'scripts', 'lib', 'suite-cache.ts'), `export const readPasses = async () => ({})
+export const suiteKeys = async () => { ${step === 'suiteKeys' ? `await ${pause}; ` : ''}return new Map<string, string>() }
+export const recordPasses = async () => { ${step === 'recordPasses' ? `await ${pause}` : ''} }
+`)
+  for (const args of [['add', '.'], ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'delay']]) {
+    assert.equal(spawnSync('git', args, { cwd: directory, encoding: 'utf8' }).status, 0)
+  }
+}
+
+test('the recorded wall time covers suite setup and the final cache write', async t => {
+  for (const step of ['suiteKeys', 'recordPasses'] as const) {
+    const directory = await evidenceSandbox(t)
+    await delayCacheStep(directory, step)
+    const result = fullRun(directory, { BSTACK_TEST_BUDGET_MS: '1000' })
+    assert.equal(result.status, 0, result.stderr + result.stdout)
+    const record = JSON.parse(await readFile(join(directory, '.cache', 'full-suite-timing.json'), 'utf8'))
+    assert.ok(record.durationMs >= 1400, `${step} delay of 1500ms missing from recorded ${record.durationMs}ms`)
+  }
+})
+
+test('full-suite timing is recorded and bound to HEAD when release evidence capture falls back', async t => {
+  const directory = await evidenceSandbox(t)
+  assert.equal(spawnSync('git', ['update-ref', '-d', 'refs/remotes/origin/main'], { cwd: directory }).status, 0)
+  const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: directory, encoding: 'utf8' }).stdout.trim()
+  const result = fullRun(directory, {})
+  assert.equal(result.status, 0, result.stderr + result.stdout)
+  assert.match(result.stderr, /Evidence capture unavailable/)
+  const record = JSON.parse(await readFile(join(directory, '.cache', 'full-suite-timing.json'), 'utf8'))
+  assert.equal(record.sourceRevision, head)
+  assert.equal(record.passed, true)
+  assert.equal(record.enforced, true)
+})
+
+test('external load that begins after the suite starts makes the budget check skip with the measured load', async t => {
+  const busyProcesses = Math.min(availableParallelism(), cpus().length) * 3
+  const busy = JSON.stringify('const end = Date.now() + 4500; while (Date.now() < end);')
+  const launcher = `for i in $(seq ${busyProcesses}); do ${JSON.stringify(process.execPath)} -e ${busy} & done`
+  const directory = await evidenceSandbox(t,
+    "import test from 'node:test'\nimport { spawn } from 'node:child_process'\n" +
+    `test('external load arrives mid-run', () => { spawn('sh', ['-c', ${JSON.stringify(launcher)}], { detached: true, stdio: 'ignore' }).unref(); return new Promise(resolve => setTimeout(resolve, 3200)) })\n`)
+  const preload = join(directory, 'mock-load.cjs')
+  await writeFile(preload, `const os = require('node:os')
+const { syncBuiltinESMExports } = require('node:module')
+os.loadavg = () => [0, 0, 0]
+syncBuiltinESMExports()
+`)
+  const result = fullRun(directory, { BSTACK_TEST_BUDGET_MS: '10', NODE_OPTIONS: `--require ${JSON.stringify(preload)}` })
+  assert.equal(result.status, 0, result.stderr + result.stdout)
+  const check = spawnSync(process.execPath, [join(root, 'scripts', 'check-test-budget.ts'), '--file', join(directory, '.cache', 'full-suite-timing.json')],
+    { encoding: 'utf8' })
+  assert.equal(check.status, 0, check.stderr + check.stdout)
+  assert.match(check.stdout, /test-budget: skipped \(load was not under 1 per core.*external/)
 })

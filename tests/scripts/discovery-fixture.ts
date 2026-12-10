@@ -35,7 +35,20 @@ function ensureBridge() {
     const sab = new SharedArrayBuffer(4 * 1024 * 1024)
     const worker = new Worker(bridgePath, { workerData: { sab, workerPath } })
     worker.unref()
-    bridge = { worker, control: new Int32Array(sab, 0, 2), data: new Uint8Array(sab, 8) }
+    const control = new Int32Array(sab, 0, 2)
+    const data = new Uint8Array(sab, 8)
+    const failBridge = (message: string) => {
+      if (Atomics.load(control, 0) !== 0) return
+      const bytes = Buffer.from(message, 'utf8')
+      const count = Math.min(bytes.length, data.byteLength)
+      data.set(bytes.subarray(0, count))
+      Atomics.store(control, 1, count)
+      Atomics.store(control, 0, 3)
+      Atomics.notify(control, 0)
+    }
+    worker.on('error', error => failBridge(error.message))
+    worker.on('exit', code => failBridge(`CLI worker bridge exited with code ${code}`))
+    bridge = { worker, control, data }
   }
   return bridge
 }

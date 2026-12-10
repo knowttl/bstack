@@ -15,6 +15,7 @@ const child = spawn(process.execPath, [workerPath], {
   stdio: ['pipe', 'ignore', 'ignore', 'pipe']
 })
 const stdin = child.stdin!
+stdin.on('error', () => {})
 const responses = createInterface({ input: child.stdio[3] as Readable, crlfDelay: Infinity })
 const iterator = responses[Symbol.asyncIterator]()
 
@@ -39,7 +40,10 @@ parentPort!.on('message', async message => {
   if (message === 'shutdown') {
     stdin.end()
     child.kill('SIGTERM')
-    process.exit(0)
+    const timer = setTimeout(() => process.exit(0), 200)
+    timer.unref()
+    child.once('exit', () => process.exit(0))
+    return
   }
   try {
     await new Promise<void>((resolve, reject) => {

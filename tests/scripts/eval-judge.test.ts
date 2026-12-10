@@ -1,5 +1,5 @@
 import test from 'node:test'
-import { transform } from 'esbuild'
+import { transformSync } from 'esbuild'
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, writeFile, mkdir, rm, readdir, symlink, copyFile, chmod } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -23,10 +23,14 @@ function command(script: string, args: readonly string[], env = process.env) {
   return { ...result, body: JSON.parse(result.stdout) }
 }
 
+const hasPython3 = process.platform !== 'win32' && spawnSync('python3', ['--version'], { stdio: 'ignore' }).status === 0
+
 async function judgeConfig(directory: string, mode = 'pass', capture?: string) {
   const path = join(directory, 'judge.json')
-  await writeFile(path, JSON.stringify({ schemaVersion: 1, model: 'fixture-judge', host: 'process', executable: process.execPath,
-    args: [join(root, 'tests/inputs/fake-judge.ts'), '{model}', mode, ...(capture ? [capture] : [])], versionArgs: ['--version'],
+  const executable = hasPython3 ? 'python3' : process.execPath
+  const script = join(root, hasPython3 ? 'tests/inputs/fake-judge.py' : 'tests/inputs/fake-judge.ts')
+  await writeFile(path, JSON.stringify({ schemaVersion: 1, model: 'fixture-judge', host: 'process', executable,
+    args: [...(hasPython3 ? ['-S'] : []), script, '{model}', mode, ...(capture ? [capture] : [])], versionArgs: ['--version'],
     timeoutMs: 5000, outputLimitBytes: 65536 }))
   return path
 }
@@ -279,7 +283,7 @@ for (const mode of ['success', 'container-extra-mount']) {
     await mkdir(loginSource)
     await writeFile(join(loginSource, '.credentials.json'), 'fixture-login-only')
     await symlink(join(root, 'tests/inputs/docker.ts'), join(bin, 'docker'))
-    await writeFile(join(bin, 'claude'), (await transform(await readFile(join(root, 'tests/inputs/fake-judge.ts'), 'utf8'), {loader: 'ts', format: 'esm', target: 'node24'})).code)
+    await writeFile(join(bin, 'claude'), transformSync(await readFile(join(root, 'tests/inputs/fake-judge.ts'), 'utf8'), { loader: 'ts', format: 'esm', target: 'node24' }).code)
     await chmod(join(bin, 'claude'), 0o755)
     await writeFile(join(directory, 'adapter.json'), JSON.stringify({ args: [mode] }))
     const env = { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`,

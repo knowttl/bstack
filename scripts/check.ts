@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { availableParallelism } from 'node:os'
+import { availableParallelism, cpus } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -29,7 +29,8 @@ const checks: { name: string; args: string[] }[] = [
   { name: 'generate-checker', args: ['scripts/generate-checker.ts', '--repo', '.', '--check'] },
   { name: 'eval-routing', args: ['scripts/eval-routing.ts', 'check'] },
   { name: 'oxlint', args: ['node_modules/oxlint/bin/oxlint', '-f', 'agent'] },
-  { name: 'check-comments', args: ['scripts/check-comments.mjs', '--baseline', 'scripts/check-comments.baseline.json', ...commentTargets] }
+  { name: 'check-comments', args: ['scripts/check-comments.mjs', '--baseline', 'scripts/check-comments.baseline.json', ...commentTargets] },
+  { name: 'test-budget', args: ['scripts/check-test-budget.ts'] }
 ]
 
 type CheckResult = { status: number; stdout: string; stderr: string }
@@ -52,7 +53,7 @@ function runCheck(args: string[]) {
 
 const results = new Array<CheckResult>(checks.length)
 let cursor = 0
-const workers = Math.min(checks.length, Math.max(1, Math.floor(availableParallelism() / 3)))
+const workers = Math.min(checks.length, Math.max(1, Math.min(availableParallelism(), Math.floor(cpus().length / 3))))
 await Promise.all(Array.from({ length: workers }, async () => {
   while (cursor < checks.length) {
     const index = cursor++

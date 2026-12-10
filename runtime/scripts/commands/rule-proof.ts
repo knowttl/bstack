@@ -1,4 +1,5 @@
-import { cp, lstat, readFile, rm, symlink, writeFile, realpath, stat } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { copyFile, mkdir, readdir, readFile, rm, symlink, writeFile, realpath, stat } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { isInside } from '../lib/paths.ts'
 import { resolveTarget } from '../lib/repo.ts'
@@ -9,6 +10,27 @@ import { runCommand } from '../lib/run.ts'
 import { CommandError } from '../lib/result.ts'
 import type { Options } from '../lib/args.ts'
 import type { CommandReturn, Status } from '../lib/result.ts'
+
+async function copyFixtureTree(sourceRoot: string, sourceDir: string, destRoot: string, destDir: string) {
+  await mkdir(destDir, { recursive: true })
+  const entries = await readdir(sourceDir, { withFileTypes: true })
+  await Promise.all(entries.map(async entry => {
+    const source = join(sourceDir, entry.name)
+    const destination = join(destDir, entry.name)
+    if (entry.isDirectory()) return copyFixtureTree(sourceRoot, source, destRoot, destination)
+    if (entry.isFile()) return copyFile(source, destination, constants.COPYFILE_FICLONE)
+    if (entry.isSymbolicLink()) {
+      const resolved = await realpath(source)
+      if (isInside(sourceRoot, resolved)) {
+        const copiedTarget = join(destRoot, relative(sourceRoot, resolved))
+        return symlink(relative(dirname(destination), copiedTarget), destination, (await stat(resolved)).isDirectory() ? 'dir' : 'file')
+      }
+      const info = await stat(resolved)
+      if (info.isDirectory()) return copyFixtureTree(sourceRoot, resolved, destRoot, destination)
+      return copyFile(resolved, destination, constants.COPYFILE_FICLONE)
+    }
+  }))
+}
 
 export async function run(options: Options<'check-plan' | 'check-id' | 'valid' | 'violation' | 'expect' | 'replacement' | 'no-replacement'>) {
   if (!(['check-plan', 'check-id', 'valid', 'violation', 'expect'] as const).every(key => options[key]?.trim()) || Boolean(options.replacement?.trim()) === Boolean(options['no-replacement']?.trim())) {
@@ -40,14 +62,7 @@ export async function run(options: Options<'check-plan' | 'check-id' | 'valid' |
       let reason = null
       let status: Status = 'blocked'
       try {
-        await cp(sources[index], root, { recursive: true, dereference: true, filter: async (source, destination) => {
-          if (!(await lstat(source)).isSymbolicLink()) return true
-          const resolved = await realpath(source)
-          if (!isInside(sources[index], resolved)) return true
-          const copiedTarget = join(root, relative(sources[index], resolved))
-          await symlink(relative(dirname(destination), copiedTarget), destination, (await stat(resolved)).isDirectory() ? 'dir' : 'file')
-          return false
-        } })
+        await copyFixtureTree(sources[index], sources[index], root, root)
         execution = await runCommand({ root }, check.command, { signal: controller.signal })
         const normal = execution.toolVersion.status === 'passed' && execution.exitCode !== null && !execution.error &&
           !execution.signal && !execution.timedOut && !execution.cancelled

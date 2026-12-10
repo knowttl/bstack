@@ -9,12 +9,12 @@ import { git, runMaintenance as run } from './discovery-fixture.ts'
 import { cloneSeed } from './fixture-seed.ts'
 import { hashBytes } from '../../runtime/scripts/lib/fingerprint.ts'
 import { baseText } from '../../runtime/scripts/lib/evidence-policy.ts'
-import { transform } from 'esbuild'
+import { transformSync } from 'esbuild'
 
 const designPath = fileURLToPath(new URL('../fixtures/maintenance/DESIGN.md', import.meta.url))
 const pricePath = fileURLToPath(new URL('../fixtures/maintenance/price.ts', import.meta.url))
 const designContent = await readFile(designPath)
-const priceCode = (await transform(await readFile(pricePath, 'utf8'), { loader: 'ts', format: 'esm', target: 'node24' })).code
+const priceCode = transformSync(await readFile(pricePath, 'utf8'), { loader: 'ts', format: 'esm', target: 'node24' }).code
 
 type Fixture = Awaited<ReturnType<typeof maintenanceRepo>> & {
   base: string
@@ -78,24 +78,35 @@ async function fixture(t: import('node:test').TestContext, { initial = false, co
     await mkdir(repo, { recursive: true })
     git(repo, 'init', '-q', '--template=')
     const { base, contract } = await prepareRepo(repo, options)
-    await writeFile(join(seed, 'meta.json'), JSON.stringify({ base, contract }))
+    const seedEnv = { ...process.env, XDG_CACHE_HOME: join(seed, 'cache'), LOCALAPPDATA: join(seed, 'cache') }
+    const collected = run('evidence collect', repo, seedEnv, ['--base', base, '--contract', '.bstack/project.json'])
+    assert.equal(collected.exit, 0, JSON.stringify(collected))
+    const assessment = JSON.parse(await readFile(collected.data.path, 'utf8'))
+    await rm(join(seed, 'cache'), { recursive: true, force: true })
+    await writeFile(join(seed, 'meta.json'), JSON.stringify({ base, contract, assessment }))
   }, async (seed, directory) => {
     cpSync(join(seed, 'target'), join(directory, 'target'), { recursive: true })
     cpSync(join(seed, 'meta.json'), join(directory, 'meta.json'))
   })
   const repo = join(directory, 'target')
-  const meta = JSON.parse(await readFile(join(directory, 'meta.json'), 'utf8')) as { base: string; contract: Fixture['contract'] }
+  const meta = JSON.parse(await readFile(join(directory, 'meta.json'), 'utf8')) as { base: string; contract: Fixture['contract']; assessment: ReturnType<typeof JSON.parse> }
+  const assessmentPath = join(directory, 'assessment.json')
+  meta.assessment.repo = repo
+  await writeFile(assessmentPath, JSON.stringify(meta.assessment))
+  const env = { ...process.env, XDG_CACHE_HOME: join(directory, 'cache'), LOCALAPPDATA: join(directory, 'cache') }
   const f = {
     directory,
     repo,
     base: meta.base,
     contract: meta.contract,
+    assessmentPath,
+    assessment: meta.assessment,
     save: () => writeFile(join(repo, '.bstack/project.json'), JSON.stringify(f.contract))
   } as Fixture
   f.priorOptions = () => f.previousContract ? ['--previous-contract', f.previousContract] : []
-  f.validate = () => run('evidence validate', f.repo, process.env, ['--base', f.base, '--assessment', f.assessmentPath, '--contract', f.contractPath ?? '.bstack/project.json', ...f.priorOptions()])
+  f.validate = () => run('evidence validate', f.repo, env, ['--base', f.base, '--assessment', f.assessmentPath, '--contract', f.contractPath ?? '.bstack/project.json', ...f.priorOptions()])
   f.collect = async () => {
-    const result = run('evidence collect', f.repo, process.env, ['--base', f.base, '--contract', f.contractPath ?? '.bstack/project.json', ...f.priorOptions()])
+    const result = run('evidence collect', f.repo, env, ['--base', f.base, '--contract', f.contractPath ?? '.bstack/project.json', ...f.priorOptions()])
     assert.equal(result.exit, 0, JSON.stringify(result))
     t.after(() => rm(join(result.data.path, '..'), { recursive: true, force: true }))
     f.assessmentPath = result.data.path
@@ -132,15 +143,18 @@ async function fixture(t: import('node:test').TestContext, { initial = false, co
       checks: checks.map(check => ({ ...check, inputScopes: [...new Set([...check.inputScopes, '.bstack/project.json', f.contractPath ?? '.bstack/project.json', 'README.md', 'ACCEPTANCE.md'])],
         required: true, acceptanceCases: ['price'], role: 'outcome' })) }
     await writeFile(planPath, JSON.stringify(plan))
-    const result = run('run-checks', f.repo, process.env, ['--plan', planPath])
+    const result = run('run-checks', f.repo, env, ['--plan', planPath])
     assert.equal(result.exit, 0, JSON.stringify(result))
     t.after(() => rm(join(result.data.path, '..'), { recursive: true, force: true }))
     f.assessment.execution.push({ runId: result.data.runId, plan: planPath })
     await f.write()
     return result
   }
-  await f.collect()
   return f
+}
+
+function passed(result: ReturnType<typeof run>) {
+  assert.equal(result.exit, 0, JSON.stringify(result))
 }
 
 function blocked(result: ReturnType<typeof JSON.parse>, code: string | "inventory-mismatch" | "coverage-mismatch") {
@@ -256,7 +270,7 @@ test('committed assessment execution changes avoid a self-referential review has
   const fingerprint = f.assessment.fingerprint
   await f.capture()
   assert.equal(f.validate().data.fingerprint, fingerprint)
-  assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+  passed(f.validate())
 })
 
 test('linked assessment aliases exclude derived fields from the review hash', async t => {
@@ -275,7 +289,7 @@ test('linked assessment aliases exclude derived fields from the review hash', as
   assert.equal(f.validate().data.fingerprint, fingerprint)
   await f.capture()
   assert.equal(f.validate().data.fingerprint, fingerprint)
-  assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+  passed(f.validate())
 })
 
 for (const change of ['substantive reason', 'link state']) {
@@ -289,7 +303,7 @@ for (const change of ['substantive reason', 'link state']) {
     await f.complete()
     await f.capture()
     await f.bind()
-    assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+    passed(f.validate())
     if (change === 'substantive reason') {
       f.assessment.documents[0].assessment.reason = 'A revised substantive explanation preserves the pricing contract.'
       await f.write()
@@ -539,7 +553,7 @@ for (const [name, before, after, oldExcerpt, newExcerpt] of [
     await f.write()
     await f.capture()
     await f.bind()
-    assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+    passed(f.validate())
   })
 }
 
@@ -600,7 +614,7 @@ for (const replacement of ['directory', 'ancestor file']) {
       await f.write()
       await f.capture()
       await f.bind()
-      assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+      passed(f.validate())
       if (result !== 'acceptance') {
         f.assessment.documents[0].assessment.citations[0].version = 'current'
         await f.write()
@@ -627,7 +641,7 @@ test('changed initialized submodule inputs bind and become stale after content e
   await f.complete()
   await f.capture()
   await f.bind()
-  assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+  passed(f.validate())
   await writeFile(join(f.repo, 'vendor/rule.txt'), 'another rule\n')
   const result = f.validate()
   blocked(result, 'stale-review')
@@ -804,7 +818,7 @@ test(`initial contract in ${name} requires an explicit selected foundation findi
   await f.write()
   await f.capture()
   await f.bind()
-  assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+  passed(f.validate())
   f.assessment.foundation.record.selectedFindingIds = []
   f.assessment.foundation.record.findings[0].status = 'proposed'
   await f.write()
@@ -864,7 +878,7 @@ test('moving the config preserves previous coverage and required checks', async 
   assert.equal(result.data.previousContract, '.bstack/project.json')
   blocked(f.validate(), 'required-check-missing')
   await f.capture()
-  assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+  passed(f.validate())
 })
 
 test('unchanged fixture policies do not conflict with the authoritative prior', async t => {
@@ -1112,7 +1126,7 @@ for (const [name, command, path, before, after] of [
     await f.complete()
     await f.capture()
     await f.bind()
-    assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+    passed(f.validate())
     await writeFile(join(f.repo, path), after)
     const stale = f.validate()
     blocked(stale, 'stale-review')
@@ -1144,7 +1158,7 @@ for (const [name, scripts] of [
     await f.complete()
     await f.capture()
     await f.bind()
-    assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+    passed(f.validate())
     await writeFile(join(f.repo, 'check.mjs'), 'process.exit(1)\n')
     blocked(f.validate(), 'stale-review')
     await f.bind()
@@ -1180,7 +1194,7 @@ test('changed check commands require both old and new successful captures', asyn
   await f.bind()
   blocked(f.validate(), 'required-check-missing')
   await f.capture(old)
-  assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+  passed(f.validate())
 })
 
 test('deleted scope inputs remain covered and invalidate old execution', async t => {
@@ -1195,7 +1209,7 @@ test('deleted scope inputs remain covered and invalidate old execution', async t
   await f.bind()
   blocked(f.validate(), 'required-check-missing')
   await f.capture(f.contract.checks.map(check => ({ ...check, inputScopes: [...check.inputScopes, 'src/delete.mjs'] })))
-  assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+  passed(f.validate())
 })
 
 test('an agent replacement cannot redefine the acceptance source without approval', async t => {
@@ -1211,7 +1225,7 @@ test('an agent replacement cannot redefine the acceptance source without approva
     approval: { path: 'APPROVAL.md', pointer: 'Owner approved changing the quote multiplier from 12 to 13 for pricing work.', version: 'base' } }]
   await f.write()
   await f.bind()
-  assert.equal(f.validate().exit, 0, JSON.stringify(f.validate()))
+  passed(f.validate())
 })
 
 for (const mutation of ['oldCase', 'newCase', 'approval', 'status']) {

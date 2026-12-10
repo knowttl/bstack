@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { cpSync } from 'node:fs'
 import { mkdir, readFile, writeFile, rm, readdir, rename, stat, symlink, cp } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { emptyRepo, git } from './discovery-fixture.ts'
+import { cloneSeed } from './fixture-seed.ts'
 import { root, run, testEnvironment, temporary, adapterFile, hostStart } from './eval-fixture.ts'
 
 test('bulk adapter is rejected by smoke before creating resources', async t => {
@@ -310,6 +312,9 @@ test('direct final extension enforces its skill-free scenario mode', async t => 
   assert.equal(run(directory, 'close', '--run', record.id).data.data.isolation.verified, true)
 })
 
+const committedGraderPaths = ['scripts', 'runtime', 'skills/repo-audit/scripts', 'skills/repo-audit/schemas',
+  'tests/fixtures', 'tests/eval/scenarios', 'tests/eval/container', 'tests/acceptance']
+
 for (const [name, file, replacement] of [
   ['assertions', 'tests/eval/container/assertions.ts',
     'import { readFile } from "node:fs/promises"; const input = JSON.parse(await readFile(process.argv[1], "utf8")); console.log(JSON.stringify(input.action === "snapshot" ? {} : input.checks.map(check => ({ id: check.id, passed: true }))));\n'],
@@ -317,24 +322,27 @@ for (const [name, file, replacement] of [
   ['citation schema', 'skills/repo-audit/schemas/research-report.json', '{}\n']
 ] satisfies [unknown, unknown, unknown][]) {
   test(`batch grades with committed ${name} after the live implementation changes`, async t => {
-    const directory = await temporary(t)
+    const directory = await cloneSeed(t, committedGraderPaths.map(path => join(root, path)), 'eval-batch-committed-graders', async seed => {
+      const checkout = join(seed, 'checkout')
+      for (const path of committedGraderPaths) {
+        await cp(join(root, path), join(checkout, path), { recursive: true })
+      }
+      await symlink(join(root, 'node_modules'), join(checkout, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
+      const scenariosPath = join(checkout, 'tests/eval/scenarios/scenarios.json')
+      const scenarios = JSON.parse(await readFile(scenariosPath, 'utf8'))
+      scenarios.scenarios.find((scenario: NonNullable<typeof scenarios.scenarios>[number]) => scenario.id === 'clear-goals').checks = [
+        { id: 'fixture-unchanged', caseId: 'AC-4', skill: 'repo-audit', question: 'Were fixture bytes preserved?', machine: { type: 'fixtureUnchanged' } },
+        { id: 'citations-valid', caseId: 'AC-36', skill: 'repo-audit', question: 'Is the report valid?', machine: { type: 'citeCheck', report: '$HOME/research-report.json' } }
+      ]
+      await writeFile(scenariosPath, JSON.stringify(scenarios))
+      execFileSync('git', ['init', '--initial-branch=main'], { cwd: checkout, stdio: 'ignore' })
+      execFileSync('git', ['add', 'skills/repo-audit', 'tests/eval/container'], { cwd: checkout, stdio: 'ignore' })
+      execFileSync('git', ['-c', 'user.name=Fixture Author', '-c', 'user.email=fixture@example.invalid',
+        '-c', 'commit.gpgsign=false', 'commit', '-m', 'Committed graders'], { cwd: checkout, stdio: 'ignore' })
+    }, async (seed, destination) => {
+      cpSync(join(seed, 'checkout'), join(destination, 'checkout'), { recursive: true, verbatimSymlinks: true })
+    })
     const checkout = join(directory, 'checkout')
-    for (const path of ['scripts', 'runtime', 'skills/repo-audit/scripts', 'skills/repo-audit/schemas',
-      'tests/fixtures', 'tests/eval/scenarios', 'tests/eval/container', 'tests/acceptance']) {
-      await cp(join(root, path), join(checkout, path), { recursive: true })
-    }
-    await symlink(join(root, 'node_modules'), join(checkout, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
-    const scenariosPath = join(checkout, 'tests/eval/scenarios/scenarios.json')
-    const scenarios = JSON.parse(await readFile(scenariosPath, 'utf8'))
-    scenarios.scenarios.find((scenario: NonNullable<typeof scenarios.scenarios>[number]) => scenario.id === 'clear-goals').checks = [
-      { id: 'fixture-unchanged', caseId: 'AC-4', skill: 'repo-audit', question: 'Were fixture bytes preserved?', machine: { type: 'fixtureUnchanged' } },
-      { id: 'citations-valid', caseId: 'AC-36', skill: 'repo-audit', question: 'Is the report valid?', machine: { type: 'citeCheck', report: '$HOME/research-report.json' } }
-    ]
-    await writeFile(scenariosPath, JSON.stringify(scenarios))
-    execFileSync('git', ['init', '--initial-branch=main'], { cwd: checkout, stdio: 'ignore' })
-    execFileSync('git', ['add', 'skills/repo-audit', 'tests/eval/container'], { cwd: checkout, stdio: 'ignore' })
-    execFileSync('git', ['-c', 'user.name=Fixture Author', '-c', 'user.email=fixture@example.invalid',
-      '-c', 'commit.gpgsign=false', 'commit', '-m', 'Committed graders'], { cwd: checkout, stdio: 'ignore' })
     const { path, adapter } = await adapterFile(directory)
     const host = join(directory, 'changing-host.mjs')
     const report = { schemaVersion: 1, mode: 'invalid', host: 'test', capabilities: { subagents: false, web: false },
@@ -346,6 +354,7 @@ if (!process.argv.includes('--version')) {
   await writeFile(process.env.HOME + '/research-report.json', ${JSON.stringify(JSON.stringify(report))});
 }
 `)
+    adapter.executable = 'node'
     adapter.args[0] = host
     adapter.invocation.resumeArgs[0] = host
     adapter.versionArgs[0] = host

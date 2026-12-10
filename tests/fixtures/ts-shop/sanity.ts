@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { selectCommand } from '../../../runtime/scripts/lib/run.ts'
+import { prepareCachedNodeModules } from '../npm-cache.ts'
 const [path] = process.argv.slice(2)
 const name = basename(dirname(process.argv[1]))
 async function run(executable: string, args: readonly string[], expected = 0) {
@@ -20,9 +21,18 @@ async function run(executable: string, args: readonly string[], expected = 0) {
   console.error(`${name}: ${executable} ${args.join(' ')} exited ${result.status}`)
   return result.stdout
 }
-await run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'])
-await run('npm', ['run', 'check'])
-await run('npm', ['test'])
+const fromCache = await prepareCachedNodeModules(path, () => run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund']).then(() => undefined))
+const manifest = JSON.parse(await readFile(join(path, 'package.json'), 'utf8'))
+if (fromCache && manifest.scripts?.check === 'tsc --noEmit') {
+  await run(process.execPath, [join(path, 'node_modules/typescript/bin/tsc'), '--noEmit'])
+} else {
+  await run('npm', ['run', 'check'])
+}
+if (fromCache && manifest.scripts?.test === 'node --test unit.test.ts') {
+  await run(process.execPath, ['--test', 'unit.test.ts'])
+} else {
+  await run('npm', ['test'])
+}
 const expected = ['ts-shop', 'selected-ts-shop'].includes(name) ? ['alias-import', 'dependency-cycle', 'private-import'] : name.endsWith('-private') ? ['private-import'] : name.endsWith('-alias') ? ['alias-import'] : name.endsWith('-cycle') ? ['dependency-cycle'] : []
 const diagnostics = (await run(process.execPath, ['boundaries.ts'], expected.length ? 1 : 0)).split('\n').filter(Boolean)
 assert.deepEqual([...new Set(diagnostics.map(line => /^[^:]+:\d+: ([a-z-]+): .+\. Use .+\.$/.exec(line)?.[1]))].sort(), expected)

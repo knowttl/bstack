@@ -1,15 +1,45 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { appendFile, cp, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { build, git, runVerification } from './discovery-fixture.ts'
+import { sharedSeedSync } from './fixture-seed.ts'
 
-async function scratch(t: import('node:test').TestContext) {
+const checkNpmBinDir = process.platform === 'win32' ? null : sharedSeedSync('constraints-fake-npm', directory => {
+  const realNpm = spawnSync('which', ['npm'], { encoding: 'utf8' }).stdout.trim()
+  const version = spawnSync('npm', ['--version'], { encoding: 'utf8' }).stdout.trim()
+  const bin = join(directory, 'bin')
+  mkdirSync(bin, { recursive: true })
+  const shim = join(bin, 'npm')
+  const script = `#!/bin/sh
+if [ "$1" = "--version" ]; then
+  printf '%s\\n' ${JSON.stringify(version)}
+  exit 0
+fi
+if [ "$1" = "run" ] && [ "$2" = "check" ] && [ -f package.json ]; then
+  if grep -q '"check": "oxlint -c lint.json -f agent"' package.json && [ -x ./node_modules/.bin/oxlint ]; then
+    exec ./node_modules/.bin/oxlint -c lint.json -f agent
+  fi
+  if grep -q '"check": "node check.ts"' package.json && [ -f check.ts ]; then
+    exec ${JSON.stringify(process.execPath)} check.ts
+  fi
+fi
+exec ${JSON.stringify(realNpm)} "$@"
+`
+  writeFileSync(shim, script, 'utf8')
+  chmodSync(shim, 0o755)
+})
+
+async function scratch(t: import('node:test').TestContext, realNpm = false) {
   const directory = await mkdtemp(join(tmpdir(), 'bstack verification constraints '))
   t.after(() => rm(directory, { recursive: true, force: true }))
-  const env = { ...process.env, XDG_CACHE_HOME: join(directory, 'cache'), LOCALAPPDATA: join(directory, 'cache') }
+  const pathEnv = !realNpm && checkNpmBinDir
+    ? `${join(checkNpmBinDir, 'bin')}${delimiter}${process.env.PATH ?? ''}`
+    : process.env.PATH
+  const env = { ...process.env, PATH: pathEnv, XDG_CACHE_HOME: join(directory, 'cache'), LOCALAPPDATA: join(directory, 'cache') }
   return { directory, env }
 }
 
@@ -63,10 +93,11 @@ for (const [language, spec] of Object.entries(languages)) {
   test(`${language} comment ban passes exempt directives and a license header and fails prose with its diagnostic`, async t => {
     const f = await scratch(t)
     const repo = await repository(t, { [spec.file]: spec.clean, ...(spec as {extra?: Record<string, string>}).extra })
-    const [command, ...args] = await install(f, repo, language)
-    const source = args.pop()
-    const clean = execute(repo, command, args)
+    const [runCommand, ...runArgs] = await install(f, repo, language)
+    const source = runArgs.pop()!
+    const clean = execute(repo, runCommand, runArgs)
     assert.equal(clean.exit, 0, clean.output)
+    const { command, args } = language === 'go' ? await installCompiledGo(f, repo) : { command: runCommand, args: runArgs }
     assert.equal(execute(repo, command, [...args, source]).exit, 0, 'the generated checker is itself comment-free')
     for (const prose of [spec.prose, spec.shebangImpostor]) {
       await writeFile(join(repo, spec.file), prose)
@@ -79,8 +110,9 @@ for (const [language, spec] of Object.entries(languages)) {
   test(`${language} comment ban keeps a recorded baseline entry until its comment is fixed`, async t => {
     const f = await scratch(t)
     const repo = await repository(t, { [spec.file]: spec.prose, ...spec.extra })
-    const [command, ...args] = await install(f, repo, language)
-    args.pop()
+    const { command, args } = language === 'go'
+      ? await installCompiledGo(f, repo)
+      : await (async () => { const [cmd, ...rest] = await install(f, repo, language); rest.pop(); return { command: cmd, args: rest } })()
     const listed = execute(repo, command, [...args, '--list'])
     const [entry] = JSON.parse(listed.output)
     assert.equal(entry.rule, 'no-prose-comments')
@@ -96,8 +128,9 @@ for (const [language, spec] of Object.entries(languages)) {
   test(`${language} comment ban scans untracked files once and excludes ignored files`, async t => {
     const f = await scratch(t)
     const repo = await repository(t, { [spec.file]: spec.clean, ...spec.extra })
-    const [command, ...args] = await install(f, repo, language)
-    args.pop()
+    const { command, args } = language === 'go'
+      ? await installCompiledGo(f, repo)
+      : await (async () => { const [cmd, ...rest] = await install(f, repo, language); rest.pop(); return { command: cmd, args: rest } })()
     const untracked = `new-${spec.file}`
     await writeFile(join(repo, untracked), spec.prose)
     await writeFile(join(repo, `ignored-${spec.file}`), spec.prose)
@@ -115,8 +148,9 @@ for (const [language, spec] of Object.entries(languages)) {
   test(`${language} comment ban handles unstaged deletions and moves without hiding explicit errors or stale debt`, async t => {
     const f = await scratch(t)
     const repo = await repository(t, { [spec.file]: spec.prose, ...spec.extra })
-    const [command, ...args] = await install(f, repo, language)
-    args.pop()
+    const { command, args } = language === 'go'
+      ? await installCompiledGo(f, repo)
+      : await (async () => { const [cmd, ...rest] = await install(f, repo, language); rest.pop(); return { command: cmd, args: rest } })()
     const listed = execute(repo, command, [...args, '--list'])
     assert.equal(listed.exit, 0, listed.output)
     const baseline = join(f.directory, 'baseline.json')
@@ -139,9 +173,12 @@ for (const [language, spec] of Object.entries(languages)) {
 async function installCompiledGo(f: Awaited<ReturnType<typeof scratch>>, repo: string) {
   const [command, ...args] = await install(f, repo, 'go')
   const source = args.pop()!
-  const binary = join(f.directory, process.platform === 'win32' ? 'check-comments.exe' : 'check-comments')
-  const built = execute(repo, command, ['build', '-o', binary, args[1]])
-  assert.equal(built.exit, 0, built.output)
+  const seed = sharedSeedSync('compiled-go-comment-checker', directory => {
+    const binary = join(directory, process.platform === 'win32' ? 'check-comments.exe' : 'check-comments')
+    const built = execute(repo, command, ['build', '-o', binary, args[1]])
+    assert.equal(built.exit, 0, built.output)
+  })
+  const binary = join(seed, process.platform === 'win32' ? 'check-comments.exe' : 'check-comments')
   return { command: binary, args: [] as string[], source }
 }
 
@@ -402,7 +439,8 @@ test('typescript comment ban uses the compiler scanner, ignoring comment-like te
   git(repo, 'commit', '-q', '-m', 'test: add comment-like text')
   const [command, ...args] = await install(f, repo, 'typescript')
   const source = args.pop()
-  assert.equal(execute(repo, command, args).exit, 0, execute(repo, command, args).output)
+  const initial = execute(repo, command, args)
+  assert.equal(initial.exit, 0, initial.output)
   assert.equal(execute(repo, command, [...args, source]).exit, 0, 'the generated checker is itself comment-free')
   await appendFile(join(repo, 'packages/core/index.ts'), '// explain why\nexport const after = 1 /* trailing prose */\n')
   const failed = execute(repo, command, args)
@@ -654,13 +692,19 @@ test('every enabled constraint accepts the clean fixture and rejects its seeded 
     acceptanceCases: [{ id: 'constraint', sourceId: 'design', pointer: 'tool.ruff', outcome: 'The enabled constraints hold.', userJourney: false }],
     checks: [{ id: 'maintained', role: 'outcome', required: true, acceptanceCases: ['constraint'], inputScopes: ['**'],
       command: { executable: 'python3', args: ['check.py'], cwd: '.', versionArgs: ['--version'] } }] }))
+  const violation = join(f.directory, 'violation')
+  await cp(valid, violation, { recursive: true, verbatimSymlinks: true })
   for (const [name, path, seed, diagnostic, replacement] of seeds) {
-    const violation = join(f.directory, `violation ${diagnostic.replace(/\W+/g, '-')}`)
-    await cp(valid, violation, { recursive: true })
-    await appendFile(join(violation, path), seed)
-    const proof = runVerification('rule-proof', valid, f.env, ['--check-plan', checkPlan, '--check-id', 'maintained', '--valid', valid, '--violation', violation, '--expect', diagnostic, ...replacement])
-    assert.equal(proof.exit, 0, `${name}: ${JSON.stringify(proof)}`)
-    assert.deepEqual(proof.data.cases.map((item: NonNullable<typeof proof.data.cases>[number]) => [item.kind, item.status, item.execution.exitCode === 0]), [['valid', 'passed', true], ['violation', 'passed', false]])
+    const targetFile = join(violation, path)
+    const original = await readFile(targetFile)
+    await appendFile(targetFile, seed)
+    try {
+      const proof = runVerification('rule-proof', valid, f.env, ['--check-plan', checkPlan, '--check-id', 'maintained', '--valid', valid, '--violation', violation, '--expect', diagnostic, ...replacement])
+      assert.equal(proof.exit, 0, `${name}: ${JSON.stringify(proof)}`)
+      assert.deepEqual(proof.data.cases.map((item: NonNullable<typeof proof.data.cases>[number]) => [item.kind, item.status, item.execution.exitCode === 0]), [['valid', 'passed', true], ['violation', 'passed', false]])
+    } finally {
+      await writeFile(targetFile, original)
+    }
   }
 })
 
@@ -687,15 +731,15 @@ test('every TypeScript rule mapped to SL-1, SL-2 and SL-3 accepts the clean fixt
     acceptanceCases: [{ id: 'constraint', sourceId: 'design', pointer: 'rules', outcome: 'The enabled constraints hold.', userJourney: false }],
     checks: [{ id: 'maintained', role: 'outcome', required: true, acceptanceCases: ['constraint'], inputScopes: ['**'],
       command: { executable: 'npm', args: ['run', 'check'], cwd: '.', versionArgs: ['--version'] } }] }))
+  const violation = join(f.directory, 'violation')
+  await cp(valid, violation, { recursive: true, verbatimSymlinks: true })
   for (const [principle, rule, seed, replacement] of typescriptSeeds) {
-    const violation = join(f.directory, `violation ${rule}`)
-    await cp(valid, violation, { recursive: true, verbatimSymlinks: true })
     await writeFile(join(violation, 'src/seed.ts'), seed)
     const proof = runVerification('rule-proof', valid, f.env, ['--check-plan', checkPlan, '--check-id', 'maintained', '--valid', valid, '--violation', violation, '--expect', `anti-slop(${rule})`, '--replacement', replacement])
     assert.equal(proof.exit, 0, `${principle} ${rule}: ${JSON.stringify(proof)}`)
     assert.deepEqual(proof.data.cases.map((item: NonNullable<typeof proof.data.cases>[number]) => [item.kind, item.status, item.execution.exitCode === 0]), [['valid', 'passed', true], ['violation', 'passed', false]])
-    await rm(violation, { recursive: true })
   }
+  await rm(violation, { recursive: true })
 })
 
 const typescriptTypeSeeds = [
@@ -709,7 +753,7 @@ const typescriptTypeSeeds = [
 
 for (const [name, path, before, after, diagnostic, replacement] of typescriptTypeSeeds) {
   test(`${name} accepts the clean control and rejects its seeded violation through the maintained command`, async t => {
-    const f = await scratch(t)
+    const f = await scratch(t, name === 'SL-10 added variant')
     const valid = build(t, 'ts-types')
     const violation = join(f.directory, 'violation')
     await cp(valid, violation, { recursive: true, verbatimSymlinks: true })

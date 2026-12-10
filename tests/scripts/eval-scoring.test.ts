@@ -1,12 +1,40 @@
 import test from 'node:test'
-import { transform } from 'esbuild'
+import { transformSync } from 'esbuild'
 import assert from 'node:assert/strict'
+import { cpSync, writeFileSync } from 'node:fs'
 import { readFile, writeFile, rm, mkdir, rename, symlink, cp } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { build, emptyRepo, git } from './discovery-fixture.ts'
+import { build, emptyRepo, git, runWorkerScript } from './discovery-fixture.ts'
+import { cloneSeed, sharedSeedSync } from './fixture-seed.ts'
 import { root, run, testEnvironment, temporary, adapterFile, hostStart } from './eval-fixture.ts'
+
+const assertionsProgram = transformSync(await readFile(join(root, 'tests/eval/container/assertions.ts'), 'utf8'), { loader: 'ts', format: 'esm', target: 'node24' }).code
+const assertionsSeedDir = sharedSeedSync('eval-scoring-assertions', directory => {
+  const lines = assertionsProgram.split('\n')
+  const imports: string[] = []
+  const body: string[] = []
+  for (const line of lines) {
+    if (body.length === 0 && /^\s*import\b/.test(line)) imports.push(line)
+    else body.push(line)
+  }
+  const workerSource = [
+    ...imports,
+    'export async function main(argv) {',
+    '  const previousArgv = process.argv',
+    '  process.argv = [previousArgv[0], ...argv]',
+    '  try {',
+    ...body,
+    '  } finally {',
+    '    process.argv = previousArgv',
+    '  }',
+    '}'
+  ].join('\n') + '\n'
+  writeFileSync(join(directory, 'assertions-worker.mjs'), workerSource, 'utf8')
+})
+const assertionsWorkerScript = join(assertionsSeedDir, 'assertions-worker.mjs')
+const runAssertions = (inputPath: string, cwd: string) => runWorkerScript(assertionsWorkerScript, [inputPath], cwd, process.env)
 
 for (const [mode, expected] of [['success', true], ['fixture-byte-changed', false], ['fixture-status-changed', false]] satisfies [unknown, unknown][]) {
   test(`machine fixtureUnchanged scores exact tracked bytes: ${mode}`, async t => {
@@ -72,8 +100,7 @@ for (const [name, machine, expected, installer = { status: 'passed' }, skill = '
   ['valid saved citations from another skill', { type: 'citeCheck', report: 'report.json' }, true, undefined, 'vision']
 ] satisfies [unknown, unknown, unknown, unknown?, unknown?][]) {
   test(`container machine assertion checks ${name}`, async t => {
-    const directory = await temporary(t)
-    execFileSync('git', ['init', '--initial-branch=main'], { cwd: directory, stdio: 'ignore' })
+    const { repo: directory } = await emptyRepo(t)
     await writeFile(join(directory, 'first.md'), 'User note: retain exactly.\n')
     await writeFile(join(directory, 'same.md'), 'User note: retain exactly.\n')
     await writeFile(join(directory, 'different.md'), 'User note: changed.\n')
@@ -81,7 +108,6 @@ for (const [name, machine, expected, installer = { status: 'passed' }, skill = '
       capabilities: { subagents: false, web: false }, briefs: [{ id: 'documents', scope: ['first.md'],
         findings: 'Keep the note.', limitations: [], web: [], files: [{ location: 'first.md:1',
           state: { kind: 'sha256', value: createHash('sha256').update('User note: retain exactly.\n').digest('hex') } }] }] }))
-    const program = (await transform(await readFile(join(root, 'tests/eval/container/assertions.ts'), 'utf8'), {loader: 'ts', format: 'esm', target: 'node24'})).code
     const input = { action: 'evaluate', checks: [{ id: 'control', skill, machine }],
       installer, skills: { [skill]: join(root, `skills/${skill}/scripts/${skill}.mjs`) },
       events: [{ type: 'item.completed', item: { type: 'file_read', path: '/home/test/.agents/skills/repo-audit/SKILL.md' } },
@@ -94,8 +120,7 @@ for (const [name, machine, expected, installer = { status: 'passed' }, skill = '
           command: 'cat /home/test/.agents/skills/repo-audit/references/architecture.md', exit_code: 1 } }] }
     const inputPath = join(directory, 'assertions.json')
     await writeFile(inputPath, JSON.stringify(input))
-    const result = spawnSync(process.execPath, ['--input-type=module', '-e', program, inputPath],
-      { cwd: directory, encoding: 'utf8' })
+    const result = runAssertions(inputPath, directory)
     assert.equal(result.status, 0, result.stderr)
     assert.equal(JSON.parse(result.stdout)[0].passed, expected, result.stdout)
   })
@@ -105,7 +130,6 @@ test('helper execution is distinct from opening bundled source and assets', asyn
   const directory = await temporary(t)
   const script = '/home/test/.agents/skills/repo-audit/scripts/repo-audit.mjs'
   const asset = '/home/test/.agents/skills/repo-audit/assets/vision/review-template.html'
-  const program = (await transform(await readFile(join(root, 'tests/eval/container/assertions.ts'), 'utf8'), {loader: 'ts', format: 'esm', target: 'node24'})).code
   for (const [name, item, type, expected] of [
     ['direct helper execution', { type: 'command_execution', command: `node ${script} inspect --repo /tmp/project --json`, exit_code: 0 }, 'notOpened', true],
     ['helper asset argument', { type: 'command_execution', command: `node ${script} vision-board build --draft ${asset} --workspace /tmp/project --json`, exit_code: 0 }, 'notOpened', true],
@@ -126,7 +150,7 @@ test('helper execution is distinct from opening bundled source and assets', asyn
       await writeFile(inputPath, JSON.stringify({ action: 'evaluate',
         checks: [{ id: 'source', skill: 'repo-audit', machine: { type, patterns: ['**/repo-audit/scripts/**', '**/repo-audit/assets/**'] } }],
         events: [{ type: 'item.completed', item }] }))
-      const result = spawnSync(process.execPath, ['--input-type=module', '-e', program, inputPath], { cwd: directory, encoding: 'utf8' })
+      const result = runAssertions(inputPath, directory)
       assert.equal(result.status, 0, result.stderr)
       assert.equal(JSON.parse(result.stdout)[0].passed, expected, result.stdout)
     })
@@ -137,7 +161,6 @@ test('quoted compound shell access is scored in both directions', async t => {
   const directory = await temporary(t)
   const path = '/home/test/.agents/skills/repo-audit/SKILL.md'
   const spacedPath = '/home/test owner/.agents/skills/repo-audit/SKILL.md'
-  const program = (await transform(await readFile(join(root, 'tests/eval/container/assertions.ts'), 'utf8'), {loader: 'ts', format: 'esm', target: 'node24'})).code
   for (const [name, command, exitCode, opened] of [
     ['single-quoted payload', `bash -lc 'pwd; cat ${path}'`, 0, true],
     ['double-quoted payload', `bash -lc "pwd; cat '${spacedPath}'"`, 0, true],
@@ -152,7 +175,7 @@ test('quoted compound shell access is scored in both directions', async t => {
         { id: 'opened', skill: 'repo-audit', machine: { type: 'opened', patterns: ['**/repo-audit/SKILL.md'] } },
         { id: 'notOpened', skill: 'repo-audit', machine: { type: 'notOpened', patterns: ['**/repo-audit/SKILL.md'] } }
       ], events: [{ type: 'item.completed', item: { type: 'command_execution', command, exit_code: exitCode } }] }))
-      const result = spawnSync(process.execPath, ['--input-type=module', '-e', program, inputPath], { cwd: directory, encoding: 'utf8' })
+      const result = runAssertions(inputPath, directory)
       assert.equal(result.status, 0, result.stderr)
       assert.deepEqual(JSON.parse(result.stdout), [{ id: 'opened', passed: opened }, { id: 'notOpened', passed: false }])
     })
@@ -162,7 +185,6 @@ test('quoted compound shell access is scored in both directions', async t => {
 test('file-tool access requires success for opened and retains attempts for notOpened', async t => {
   const directory = await temporary(t)
   const path = '/home/test/.agents/skills/repo-audit/SKILL.md'
-  const program = (await transform(await readFile(join(root, 'tests/eval/container/assertions.ts'), 'utf8'), {loader: 'ts', format: 'esm', target: 'node24'})).code
   for (const [name, item, opened] of [
     ['successful file_read', { type: 'file_read', path, status: 'completed' }, true],
     ['failed file_read', { type: 'file_read', path, status: 'failed' }, false],
@@ -182,7 +204,7 @@ test('file-tool access requires success for opened and retains attempts for notO
         { id: 'opened', skill: 'repo-audit', machine: { type: 'opened', patterns: ['**/repo-audit/SKILL.md'] } },
         { id: 'notOpened', skill: 'repo-audit', machine: { type: 'notOpened', patterns: ['**/repo-audit/SKILL.md'] } }
       ], events: [{ type: 'item.completed', item }] }))
-      const result = spawnSync(process.execPath, ['--input-type=module', '-e', program, inputPath], { cwd: directory, encoding: 'utf8' })
+      const result = runAssertions(inputPath, directory)
       assert.equal(result.status, 0, result.stderr)
       assert.deepEqual(JSON.parse(result.stdout), [{ id: 'opened', passed: opened }, { id: 'notOpened', passed: false }])
     })
@@ -244,6 +266,8 @@ test('scenario fixture hashes bind selected source bytes and overlays without bi
   assert.notEqual(revision('ambiguous-idea'), idea)
 })
 
+const registryBlockPaths = ['scripts', 'runtime', 'tests/fixtures', 'tests/eval/scenarios', 'tests/acceptance']
+
 for (const [name, mutate, message] of [
   ['a check testing a skill the scenario does not stage', (scenario: ReturnType<typeof JSON.parse>) => { scenario.checks[0].skill = 'glossary' }, /does not stage/],
   ['a check testing a skill other than its case owner', (scenario: ReturnType<typeof JSON.parse>) => { scenario.skills.push('glossary'); scenario.checks[0].skill = 'glossary' }, /AC-2 belongs to vision/],
@@ -252,14 +276,17 @@ for (const [name, mutate, message] of [
   ['no skills', (scenario: ReturnType<typeof JSON.parse>) => { scenario.skills = [] }, /at least 1 items/]
 ] satisfies [unknown, unknown, unknown][]) {
   test(`scenario registry blocks ${name}`, async t => {
-    const directory = await temporary(t)
-    for (const path of ['scripts', 'runtime', 'tests/fixtures', 'tests/eval/scenarios', 'tests/acceptance']) {
-      await cp(join(root, path), join(directory, path), { recursive: true })
-    }
-    await symlink(join(root, 'node_modules'), join(directory, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
-    execFileSync('git', ['init', '--initial-branch=main'], { cwd: directory, stdio: 'ignore' })
-    execFileSync('git', ['-c', 'user.name=Fixture Author', '-c', 'user.email=fixture@example.invalid',
-      '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-m', 'Fixture checkout'], { cwd: directory, stdio: 'ignore' })
+    const directory = await cloneSeed(t, registryBlockPaths.map(path => join(root, path)), 'eval-scoring-registry-block', async seed => {
+      for (const path of registryBlockPaths) {
+        await cp(join(root, path), join(seed, path), { recursive: true })
+      }
+      await symlink(join(root, 'node_modules'), join(seed, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
+      execFileSync('git', ['init', '--initial-branch=main'], { cwd: seed, stdio: 'ignore' })
+      execFileSync('git', ['-c', 'user.name=Fixture Author', '-c', 'user.email=fixture@example.invalid',
+        '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-m', 'Fixture checkout'], { cwd: seed, stdio: 'ignore' })
+    }, async (seed, destination) => {
+      cpSync(seed, destination, { recursive: true, verbatimSymlinks: true })
+    })
     const scenariosPath = join(directory, 'tests/eval/scenarios/scenarios.json')
     const scenarios = JSON.parse(await readFile(scenariosPath, 'utf8'))
     mutate(scenarios.scenarios.find((scenario: NonNullable<typeof scenarios.scenarios>[number]) => scenario.id === 'ambiguous-idea'))

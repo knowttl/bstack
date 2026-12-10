@@ -39,6 +39,9 @@ async function compatibleEvidence(ledger: LedgerRow[], definitions: Scenario[], 
   const recipeHash = hashBytes(await readFile(join(root, 'tests/eval/container/Dockerfile')))
   const definitionMap = new Map(definitions.map((item) => [item.id, item]))
   const criteriaHashes = new Map(definitions.map((item) => [item.id, hashBytes(canonicalJSON(item.checks))]))
+  const baseRedacted = new Map<string, Scenario>()
+  const canonicalDefinition = new Map<string, Map<string, string>>()
+  const runCheckCache = new Map<string, { binding: string; baseMatches: boolean }>()
   const fixtureNames = new Set<string>()
   for (const row of ledger) {
     const definition = definitionMap.get(row.scenario)
@@ -49,6 +52,25 @@ async function compatibleEvidence(ledger: LedgerRow[], definitions: Scenario[], 
   await Promise.all([...fixtureNames].map(async name => {
     fixtures.set(name, await fixtureHash(name))
   }))
+  const scenarioInputs = ['fixture', 'skills', 'request', 'answers', 'checkpoints', 'invocation', 'mode', 'checks'] as const
+  function redactedDefinition(definition: Scenario, run: EvaluationRecord) {
+    const hasCustomRedaction = Boolean(
+      run.sessionId ||
+      run.caseResults?.some((check) => !check.reviewer.startsWith('judge:')) ||
+      (run.fixture?.path && !/^[\[<]/.test(run.fixture.path)) ||
+      (run.isolation?.home && !/^[\[<]/.test(run.isolation.home))
+    )
+    if (hasCustomRedaction) return JSON.parse(redactEvidence(JSON.stringify(definition), run)) as Scenario
+    let cached = baseRedacted.get(definition.id)
+    if (!cached) {
+      cached = JSON.parse(redactEvidence(JSON.stringify(definition))) as Scenario
+      baseRedacted.set(definition.id, cached)
+      const fields = new Map<string, string>()
+      for (const name of scenarioInputs) fields.set(name, canonicalJSON(cached[name] ?? null))
+      canonicalDefinition.set(definition.id, fields)
+    }
+    return cached
+  }
   for (const row of ledger) {
     const definition = definitionMap.get(row.scenario)
     if (!definition || !definition.checks.some((check) => check.id === row.check && check.caseId === row.caseId)) continue
@@ -78,25 +100,36 @@ async function compatibleEvidence(ledger: LedgerRow[], definitions: Scenario[], 
     const bindings = []
     let matches = true
     const expectedCriteriaHash = criteriaHashes.get(definition.id)!
+    const expectedFixtureHash = fixtures.get(definition.fixture)
+    const rowHashMatches = row.fixtureHash === expectedFixtureHash && row.criteriaHash === expectedCriteriaHash
     for (const id of row.runIds) {
       const run = records.get(id)!
       if (run.id !== id || run.sourceRevision !== row.candidate || run.scenario?.id !== row.scenario ||
           run.mode !== row.mode || run.model !== row.model || run.adapterHash !== row.adapterHash ||
           run.fixture?.revision !== row.fixtureHash || run.criteriaHash !== row.criteriaHash ||
           !Number.isFinite(Date.parse(run.createdAt)) || !run.transcript || run.hostFailure ||
-          !run.isolation?.verified || !run.isolation.cleanedAt || !verifiedExecution(run) ||
+          !run.isolation?.verified || !run.isolation.cleanedAt ||
           run.agent !== run.adapter?.invocation?.agent || run.model !== run.adapter?.invocation?.model) fail(`Invalid contributing run: ${id}`)
-      const current = JSON.parse(redactEvidence(JSON.stringify(definition), run))
-      const stage = definition.checkpoints.at(-1)!
-      const request = (row.mode === 'with' && definition.invocation === 'explicit' ? `${explicitInvocation(run.adapter!, definition)}\n` : '') +
-        (['foundation', 'final'].includes(stage) ? `Active checkpoint: ${stage}.\n` : '') + current.request
-      const inputs = ['fixture', 'skills', 'request', 'answers', 'checkpoints', 'invocation', 'mode', 'checks'] as const
-      if (run.fixture.name !== definition.fixture || row.fixtureHash !== fixtures.get(definition.fixture) || run.execution!.recipeHash !== recipeHash ||
-          row.criteriaHash !== expectedCriteriaHash || run.stage !== stage || run.request !== request ||
-          inputs.some(name => canonicalJSON(run.scenario[name] ?? null) !== canonicalJSON(current[name] ?? null)) ||
-          canonicalJSON(run.turns!.map((turn) => turn.message)) !== canonicalJSON([request, ...current.answers])) matches = false
-      bindings.push(canonicalJSON([run.stage, run.scenario.request, run.scenario.answers, run.scenario.invocation,
-        run.agent, run.adapter, run.os, run.tools, run.execution!.imageId, run.execution!.recipeHash, run.execution!.toolchain]))
+      const cacheKey = `${id}\0${row.mode}`
+      let checked = runCheckCache.get(cacheKey)
+      if (!checked) {
+        if (!verifiedExecution(run)) fail(`Invalid contributing run: ${id}`)
+        const current = redactedDefinition(definition, run)
+        const stage = definition.checkpoints.at(-1)!
+        const request = (row.mode === 'with' && definition.invocation === 'explicit' ? `${explicitInvocation(run.adapter!, definition)}\n` : '') +
+          (['foundation', 'final'].includes(stage) ? `Active checkpoint: ${stage}.\n` : '') + current.request
+        const cachedFields = baseRedacted.get(definition.id) === current ? canonicalDefinition.get(definition.id) : undefined
+        const baseMatches = run.fixture.name === definition.fixture && run.execution!.recipeHash === recipeHash &&
+          run.stage === stage && run.request === request &&
+          !scenarioInputs.some(name => canonicalJSON(run.scenario[name] ?? null) !== (cachedFields?.get(name) ?? canonicalJSON(current[name] ?? null))) &&
+          canonicalJSON(run.turns!.map((turn) => turn.message)) === canonicalJSON([request, ...current.answers])
+        const binding = canonicalJSON([run.stage, run.scenario.request, run.scenario.answers, run.scenario.invocation,
+          run.agent, run.adapter, run.os, run.tools, run.execution!.imageId, run.execution!.recipeHash, run.execution!.toolchain])
+        checked = { binding, baseMatches }
+        runCheckCache.set(cacheKey, checked)
+      }
+      if (!rowHashMatches || !checked.baseMatches) matches = false
+      bindings.push(checked.binding)
     }
     if (new Set(bindings).size !== 1) fail(`Incompatible contributing runs: ${key(row)}`)
     if (matches) compatible.push({ ...row, binding: bindings[0] })

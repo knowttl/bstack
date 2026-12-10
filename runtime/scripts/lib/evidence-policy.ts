@@ -25,8 +25,14 @@ export type CoveragePolicy = {
   acceptanceSources: { id: string; path: string; pointer: string }[]
 }
 
-export function baseText(root: string, base: ComparisonBase, path: string) {
+export type BaseCache = {
+  texts: Map<string, string>
+  entries?: Map<string, { mode: string; kind: string }>
+}
+
+export function baseText(root: string, base: ComparisonBase, path: string, cache?: BaseCache) {
   if (base.kind === 'empty-tree') return ''
+  if (cache?.texts.has(path)) return cache.texts.get(path)!
   function unavailable(message: string): never {
     throw new CommandError('blocked', [{ code: 'previous-source-unavailable', path,
       message, fix: 'Restore an internal, acyclic source and its blobs in the comparison tree before validating evidence.' }])
@@ -45,15 +51,32 @@ export function baseText(root: string, base: ComparisonBase, path: string) {
     }
     parts.push(part)
     const current = parts.join('/')
-    const tree = readGit(root, ['--literal-pathspecs', 'ls-tree', '-z', base.objectId, '--', current])
-    if (tree.status !== 0) unavailable('The comparison tree cannot be read.')
-    if (!tree.stdout) {
-      if (links.size) unavailable('The comparison link target is missing.')
+    let mode: string
+    let kind: string
+    if (cache?.entries) {
+      const entry = cache.entries.get(current)
+      if (!entry) {
+        if (links.size) unavailable('The comparison link target is missing.')
+        cache.texts.set(path, '')
+        return ''
+      }
+      mode = entry.mode
+      kind = entry.kind
+    } else {
+      const tree = readGit(root, ['--literal-pathspecs', 'ls-tree', '-z', base.objectId, '--', current])
+      if (tree.status !== 0) unavailable('The comparison tree cannot be read.')
+      if (!tree.stdout) {
+        if (links.size) unavailable('The comparison link target is missing.')
+        cache?.texts.set(path, '')
+        return ''
+      }
+      ;[mode, kind] = tree.stdout.split(' ')
+    }
+    if (kind === 'tree') continue
+    if (kind !== 'blob') {
+      cache?.texts.set(path, '')
       return ''
     }
-    const [mode, kind] = tree.stdout.split(' ')
-    if (kind === 'tree') continue
-    if (kind !== 'blob') return ''
     const result = readGit(root, ['show', `${base.objectId}:${current}`])
     if (result.status !== 0) unavailable('The comparison source cannot be read.')
     if (mode === '120000') {
@@ -62,18 +85,34 @@ export function baseText(root: string, base: ComparisonBase, path: string) {
       if (posix.isAbsolute(result.stdout) || win32.isAbsolute(result.stdout)) unavailable('The comparison link escapes the repository.')
       parts.pop()
       pending.unshift(...result.stdout.split('/'))
-    } else return pending.length ? '' : result.stdout
+    } else {
+      const value = pending.length ? '' : result.stdout
+      cache?.texts.set(path, value)
+      return value
+    }
   }
+  cache?.texts.set(path, '')
   return ''
 }
 
-export async function previousPolicy(root: string, base: ComparisonBase, contractPath: string, inventory: Inventory, priorPath?: string) {
+export async function previousPolicy(root: string, base: ComparisonBase, contractPath: string, inventory: Inventory, priorPath?: string, cache?: BaseCache) {
   if (base.kind === 'empty-tree') return null
-  const tree = readGit(root, ['ls-tree', '-r', '--name-only', '-z', base.objectId])
+  const tree = readGit(root, ['ls-tree', '-r', '-t', '-z', base.objectId])
   if (tree.status !== 0) throw new CommandError('blocked', [{ code: 'previous-contract-unavailable',
     message: 'Previous policy tree is unavailable.', fix: 'Restore the comparison tree and previous contract objects.' }])
   const candidates = []
-  const paths = tree.stdout.split('\0').filter(Boolean)
+  const paths: string[] = []
+  const entries = cache ? new Map<string, { mode: string; kind: string }>() : undefined
+  for (const raw of tree.stdout.split('\0')) {
+    if (!raw) continue
+    const tab = raw.indexOf('\t')
+    if (tab < 0) continue
+    const [mode, kind] = raw.slice(0, tab).split(' ')
+    const name = raw.slice(tab + 1)
+    entries?.set(name, { mode, kind })
+    if (kind !== 'tree') paths.push(name)
+  }
+  if (cache && entries) cache.entries = entries
   const removed = new Set(inventory.changes.filter(change => change.status === 'D' || change.status.startsWith('R')).map(change => change.oldPath ?? change.path))
   const relocated = new Set(inventory.changes.filter(change => change.status.startsWith('R') && change.path === contractPath).map(change => change.oldPath))
   if (priorPath) await resolvePath(root, priorPath, undefined, true)
@@ -87,7 +126,7 @@ export async function previousPolicy(root: string, base: ComparisonBase, contrac
   for (const path of selected) {
     if (!paths.includes(path)) throw new CommandError('blocked', [{ code: 'previous-contract-unavailable', path,
       message: 'The selected previous contract is absent from the comparison base.', fix: 'Select the authoritative contract path at the comparison base.' }])
-    const text = baseText(root, base, path)
+    const text = baseText(root, base, path, cache)
     let value: CoveragePolicy
     try { value = inspectJSON(text).value } catch (error) {
       throw new CommandError('blocked', [{ code: 'previous-contract-unavailable', path,

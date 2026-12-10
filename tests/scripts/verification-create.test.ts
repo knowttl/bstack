@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { connect } from 'node:net'
-import { cpSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { appendFile, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -73,6 +73,14 @@ type PlanInput = Omit<BasePlan, 'launch' | 'features'> & {
   features: (Omit<Feature, 'steps'> & { steps: (Omit<Feature['steps'][number], 'artifacts'> & { artifacts?: string[]; cwd?: string; env?: Record<string, string> })[] })[]
 }
 
+function headCommit(repo: string) {
+  try {
+    return readFileSync(join(repo, '.git', 'refs', 'heads', 'main'), 'utf8').trim()
+  } catch {
+    return git(repo, 'rev-parse', 'HEAD')
+  }
+}
+
 async function setup(t: import('node:test').TestContext, adjust?: (value: PlanInput) => void) {
   const repo = build(t, 'py-greeter')
   const cache = await mkdtemp(join(tmpdir(), 'bstack verification cache '))
@@ -84,12 +92,12 @@ async function setup(t: import('node:test').TestContext, adjust?: (value: PlanIn
   await writeFile(file, JSON.stringify(value))
   const env = { ...process.env, XDG_CACHE_HOME: cache, LOCALAPPDATA: cache }
   const call = (command: string, extra: readonly string[] = []) => runVerification(command, repo, env, extra)
-  const initialHead = isDefault ? git(repo, 'rev-parse', 'HEAD') : ''
+  const initialHead = isDefault ? headCommit(repo) : ''
   return { repo, file, call, env, cache, isDefault, initialHead }
 }
 
 async function createKit(f: Awaited<ReturnType<typeof setup>>) {
-  if (f.isDefault && git(f.repo, 'rev-parse', 'HEAD') === f.initialHead && git(f.repo, 'status', '--porcelain') === '') {
+  if (f.isDefault && headCommit(f.repo) === f.initialHead && git(f.repo, 'status', '--porcelain') === '') {
     const seed = sharedSeedSync('verification-create-default-kit', directory => {
       const seededRepo = join(directory, 'repo')
       const seededCache = join(directory, 'cache')
@@ -761,12 +769,46 @@ function coverage(f: Awaited<ReturnType<typeof gatedBranch>> | Awaited<ReturnTyp
   return { exit: result.status, stdout: result.stdout, stderr: result.stderr }
 }
 
+async function seededSetup(t: import('node:test').TestContext, seedName: string, adjust: (value: PlanInput) => void, prepare: (repo: string, env: NodeJS.ProcessEnv, file: string) => void) {
+  const seed = sharedSeedSync(seedName, directory => {
+    const holder = { after: () => {} } as unknown as import('node:test').TestContext
+    const baseRepo = build(holder, 'py-greeter')
+    try {
+      const seededRepo = join(directory, 'repo')
+      const seededCache = join(directory, 'cache')
+      const value: PlanInput = plan()
+      adjust(value)
+      const planFile = join(directory, 'kit-plan.json')
+      writeFileSync(planFile, JSON.stringify(value))
+      cpSync(baseRepo, seededRepo, { recursive: true, verbatimSymlinks: true })
+      const seededEnv = { ...process.env, XDG_CACHE_HOME: seededCache, LOCALAPPDATA: seededCache }
+      const scaffold = runVerification('kit scaffold', seededRepo, seededEnv, ['--plan', planFile])
+      assert.equal(scaffold.exit, 0, JSON.stringify(scaffold))
+      const applied = runVerification('apply', seededRepo, seededEnv, ['--plan', scaffold.data.path])
+      assert.equal(applied.exit, 0, JSON.stringify(applied))
+      prepare(seededRepo, seededEnv, planFile)
+    } finally {
+      rmSync(baseRepo, { recursive: true, force: true })
+    }
+  })
+  const repo = await mkdtemp(join(tmpdir(), 'bstack-py-greeter-'))
+  t.after(() => rm(repo, { recursive: true, force: true }))
+  cpSync(join(seed, 'repo'), repo, { recursive: true, verbatimSymlinks: true })
+  const cache = await mkdtemp(join(tmpdir(), 'bstack verification cache '))
+  t.after(() => rm(cache, { recursive: true, force: true }))
+  const file = join(cache, 'kit-plan.json')
+  cpSync(join(seed, 'kit-plan.json'), file)
+  const env = { ...process.env, XDG_CACHE_HOME: cache, LOCALAPPDATA: cache }
+  const call = (command: string, extra: readonly string[] = []) => runVerification(command, repo, env, extra)
+  return { repo, file, call, env, cache, isDefault: false, initialHead: '' }
+}
+
 async function gatedBranch(t: import('node:test').TestContext) {
-  const f = await setup(t, (value: PlanInput) => { value.coverageGate = true })
-  await createKit(f)
-  commit(f, 'add kit')
-  git(f.repo, 'checkout', '-q', '-b', 'change')
-  return f
+  return seededSetup(t, 'verification-create-gated-branch', value => { value.coverageGate = true }, repo => {
+    git(repo, 'add', '-A')
+    git(repo, ...author, 'commit', '-q', '-m', 'add kit')
+    git(repo, 'checkout', '-q', '-b', 'change')
+  })
 }
 
 const changeSource = (f: Awaited<ReturnType<typeof setup>> | Awaited<ReturnType<typeof gatedBranch>>) => appendFile(join(f.repo, 'greeter/greeting.py'), '\n')
@@ -930,9 +972,17 @@ function selective(value: PlanInput, greeting = greetingTest) {
 }
 
 async function selectiveKit(t: import('node:test').TestContext, adjust: (value: PlanInput) => void = selective) {
-  const f = await setup(t, adjust)
-  await createKit(f)
-  commit(f, 'add selective kit')
+  const f = adjust === selective
+    ? await seededSetup(t, 'verification-create-selective-kit', selective, repo => {
+        git(repo, 'add', '-A')
+        git(repo, ...author, 'commit', '-q', '-m', 'add selective kit')
+      })
+    : await (async () => {
+        const created = await setup(t, adjust)
+        await createKit(created)
+        commit(created, 'add selective kit')
+        return created
+      })()
   return { ...f, select: () => f.call('kit select', ['--app', 'greeter', '--base', 'HEAD']) }
 }
 

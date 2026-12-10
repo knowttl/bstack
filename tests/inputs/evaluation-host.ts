@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { userInfo } from 'node:os'
 import { execFileSync } from 'node:child_process'
-import { maintenanceSession } from './maintenance-session.ts'
 
 const args = process.argv.slice(2)
 if (args.includes('--version')) {
@@ -69,6 +68,7 @@ if (args.includes('--version')) {
         aggregated_output: `total 8\ndrwx------ 2 ${username} ${group} 4096 Oct 8 12:00 .\n-rw-r--r-- 1 ${username} ${group} 123 Oct 8 12:00 brief.md\nOwner: ${username}; group: ${group}\n${username}\n${group}\n` } }))
     }
     if (mode === 'maintenance') {
+      const { maintenanceSession } = await import('./maintenance-session.ts')
       for (const event of await maintenanceSession()) console.log(JSON.stringify(event))
     } else if (mode === 'publication') console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message',
       text: 'Which offline access option should we use?',

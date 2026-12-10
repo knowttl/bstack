@@ -240,12 +240,15 @@ Run `node scripts/gate-test.ts` for the delivery gate, or `npm run check` follow
 For a manual union, repeat task IDs in one invocation, for example `npm test -- --task T2.4 --task architecture`.
 The runner sorts and deduplicates suite files before execution and rejects unknown tasks, missing suites and malformed arguments.
 It passes suite paths relative to its checkout so Node's test-path globbing cannot interpret brackets in the checkout's parent path.
-It runs suite files on at most a third of Node's available parallelism at once, so a run leaves most cores free; set `BSTACK_TEST_CONCURRENCY` to a positive integer to override that cap.
+It runs suite files on at most a third of the machine's CPU cores when unconstrained, or up to Node's available parallelism capped at half the machine's cores inside a CPU-limited cgroup, using a dynamic work-stealing batch queue; set `BSTACK_TEST_CONCURRENCY` to a positive integer to override that cap.
 A `--task` run skips each selected suite whose inputs are unchanged since it last passed, and reports it as cached.
 A suite's inputs are every repository file that `tests/affected.json` maps to a task registering that suite, every file the map cannot narrow (shared infrastructure or unmapped paths), and the Node version.
 A suite registered by an `always` task, which the gate selects for every change, also takes every file matching that task's `reads` patterns in `tests/affected.json`, which must name everything those suites read that the map routes to other tasks.
 Passing suites record a hash of those inputs in `.cache/suite-passes.json`; a missing, stale or unreadable entry runs the suite again.
 `npm test` without arguments ignores these records and runs every suite, as the full baseline and the evidence capture require.
+Full-suite runs (`npm test` without arguments) record `.cache/full-suite-timing.json` with the wall time from script entry through the evidence and cache writes, the 1-minute load average at the start, the mean number of runnable processes outside the suite's own process tree sampled every second during the run (Linux only, otherwise unmeasured), and the core count (`BSTACK_TEST_BUDGET_MS` overrides the recorded budget for testing; forcing `BSTACK_TEST_CONCURRENCY` below the default records the run as not enforced unless `BSTACK_TEST_BUDGET_MS` is also set).
+`scripts/check-test-budget.ts` (run by `npm run check`) enforces the 5-minute (300000 ms) wall-time budget on the current commit's record by one rule: it fails only when both the start load and the mean external runnable count during the run stayed under 1 per core and the wall time exceeded the budget, and otherwise reports `skipped` with the measured load, so host load alone never fails the check.
+The load is sampled before the suite starts because the suite's own workers push the load average above 1 per core on any host.
 
 [`tests/affected.json`](../tests/affected.json) is the source-to-suite and protocol-dependency map.
 Command entries name task IDs and reverse dependents, including file imports and callers that exchange serialized protocols without imports.

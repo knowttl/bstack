@@ -112,9 +112,11 @@ async function durableFile(path: string, bytes: Buffer, mode?: number) {
 }
 
 async function durableDirectory(directory: string, limitations: string[]) {
-  await mkdir(directory, { recursive: true })
-  for (let path = directory; path !== dirname(path); path = dirname(path)) {
+  const created = await mkdir(directory, { recursive: true })
+  if (!created) return
+  for (let path = directory; ; path = dirname(path)) {
     await syncDirectory(dirname(path), limitations)
+    if (path === created || path === dirname(path)) break
   }
 }
 

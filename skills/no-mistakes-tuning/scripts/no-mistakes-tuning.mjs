@@ -2415,9 +2415,11 @@ async function durableFile(path, bytes, mode) {
   }
 }
 async function durableDirectory(directory, limitations) {
-  await mkdir(directory, { recursive: true });
-  for (let path = directory; path !== dirname3(path); path = dirname3(path)) {
+  const created = await mkdir(directory, { recursive: true });
+  if (!created) return;
+  for (let path = directory; ; path = dirname3(path)) {
     await syncDirectory(dirname3(path), limitations);
+    if (path === created || path === dirname3(path)) break;
   }
 }
 async function replaceFile(path, bytes, mode, limitations, beforeReplace, prepareTemporary, prefix = ".bstack") {

@@ -1,15 +1,27 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { access, constants, mkdir, mkdtemp, readdir, readFile, rm, stat, statfs, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { createWriteStream, existsSync } from 'node:fs'
-import { availableParallelism, tmpdir } from 'node:os'
+import { availableParallelism, cpus, loadavg, tmpdir } from 'node:os'
 import { performance } from 'node:perf_hooks'
 import { finished } from 'node:stream/promises'
+import { externalRunnable } from './lib/external-load.ts'
 import type { CaptureBinding } from './lib/test-evidence.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const suiteRoots = ['scripts', 'package-check'].map(name => join(root, 'tests', name))
+const defaultBudgetMs = 300_000
+const runEnteredAt = performance.now()
+const loadSampleIntervalMs = 1000
+
+function headRevision() {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  } catch {
+    return null
+  }
+}
 
 type TapCounts = {
   tests: number
@@ -197,13 +209,34 @@ try {
     files = files.filter(path => selected.includes(path))
   }
   if (!files.length) throw new Error('No test suites selected')
+  let binding!: CaptureBinding
+  let evidence!: typeof import('./lib/test-evidence.ts')
+  let redactEvidence!: typeof import('./lib/evaluation-host.ts').redactEvidence
+  let precomputedInputs: Awaited<ReturnType<typeof import('./lib/test-evidence.ts').inputs>> | undefined
+  if (capture) {
+    try {
+      evidence = await import('./lib/test-evidence.ts')
+      const host = await import('./lib/evaluation-host.ts')
+      redactEvidence = host.redactEvidence
+      await mkdir(dirname(capture), { recursive: true })
+      const committed = evidence.inputsCommitted(root)
+      if (!committed && args[0] === '--capture') throw new Error('Commit source inputs before capturing evidence')
+      precomputedInputs = await evidence.inputs(root)
+      binding = { sourceRevision: evidence.git(root, 'rev-parse', 'HEAD'), baseRevision: evidence.git(root, 'rev-parse', 'origin/main'),
+        committed, environment: await evidence.environment(), inputs: precomputedInputs }
+    } catch (error) {
+      if (args[0] === '--capture') throw error
+      console.error(`Evidence capture unavailable: ${(error as Error).message}`)
+      capture = null
+    }
+  }
   const suiteName = (path: string) => relative(root, path).replaceAll('\\', '/')
   const passesPath = join(root, '.cache', 'suite-passes.json')
   let cache: typeof import('./lib/suite-cache.ts') | null = null
   let keys: Map<string, string> | null = null
   try {
     cache = await import('./lib/suite-cache.ts')
-    keys = await cache.suiteKeys(root, files.map(suiteName))
+    keys = await cache.suiteKeys(root, files.map(suiteName), precomputedInputs)
   } catch (error) {
     console.error(`Suite cache unavailable: ${(error as Error).message}`)
   }
@@ -215,31 +248,22 @@ try {
     if (cached.length) console.log(`Cached ${cached.length} passing suite(s) with unchanged inputs: ${cached.map(suiteName).join(', ')}`)
     if (!files.length) process.exit(0)
   }
-  const concurrency = process.env.BSTACK_TEST_CONCURRENCY ?? String(Math.max(1, Math.floor(availableParallelism() / 3)))
+  const defaultConcurrency = availableParallelism() < cpus().length
+    ? Math.max(1, Math.min(availableParallelism(), Math.floor(cpus().length / 2)))
+    : Math.max(1, Math.floor(availableParallelism() / 3))
+  const concurrency = process.env.BSTACK_TEST_CONCURRENCY ?? String(defaultConcurrency)
   if (!/^[1-9]\d*$/.test(concurrency)) throw new Error('BSTACK_TEST_CONCURRENCY must be a positive integer')
+  const explicitBudget = process.env.BSTACK_TEST_BUDGET_MS
+  if (explicitBudget !== undefined && !/^[1-9]\d*$/.test(explicitBudget)) throw new Error('BSTACK_TEST_BUDGET_MS must be a positive integer')
+  const budgetMs = explicitBudget !== undefined ? Number(explicitBudget) : defaultBudgetMs
   console.log(`Selected ${files.length} suite(s): ${files.map(path => relative(root, path)).join(', ')}`)
-  let binding!: CaptureBinding
-  let evidence!: typeof import('./lib/test-evidence.ts')
-  let redactEvidence!: typeof import('./lib/evaluation-host.ts').redactEvidence
-  if (capture) {
-    try {
-      evidence = await import('./lib/test-evidence.ts')
-      const host = await import('./lib/evaluation-host.ts')
-      redactEvidence = host.redactEvidence
-      await mkdir(dirname(capture), { recursive: true })
-      const committed = evidence.inputsCommitted(root)
-      if (!committed && args[0] === '--capture') throw new Error('Commit source inputs before capturing evidence')
-      binding = { sourceRevision: evidence.git(root, 'rev-parse', 'HEAD'), baseRevision: evidence.git(root, 'rev-parse', 'origin/main'),
-        committed, environment: await evidence.environment(), inputs: await evidence.inputs(root) }
-    } catch (error) {
-      if (args[0] === '--capture') throw error
-      console.error(`Evidence capture unavailable: ${(error as Error).message}`)
-      capture = null
-    }
-  }
   const timingsPath = join(root, '.cache', 'suite-timings.json')
-  let timings: Record<string, number> = {}
-  try { timings = JSON.parse(await readFile(timingsPath, 'utf8')) } catch {}
+  const defaultWeightsPath = join(root, 'scripts', 'suite-weights.json')
+  let defaultWeights: Record<string, number> = {}
+  try { defaultWeights = JSON.parse(await readFile(defaultWeightsPath, 'utf8')) } catch {}
+  let cachedTimings: Record<string, number> = {}
+  try { cachedTimings = JSON.parse(await readFile(timingsPath, 'utf8')) } catch {}
+  const timings: Record<string, number> = { ...defaultWeights, ...cachedTimings }
   const weights = new Map(await Promise.all(files.map(async path => {
     const name = suiteName(path)
     if (typeof timings[name] === 'number' && timings[name] > 0) return [path, timings[name]] as const
@@ -248,14 +272,49 @@ try {
   })))
   const scheduled = [...files].sort((a, b) => (weights.get(b) ?? 0) - (weights.get(a) ?? 0) || a.localeCompare(b))
   const workerCount = Math.min(scheduled.length, Number(concurrency))
-  const seedDir = await mkdtemp(join(tmpdir(), 'bstack-seeds-'))
+  let baseTmp = tmpdir()
+  if (process.platform === 'linux' && !process.env.TMPDIR) {
+    try {
+      await access('/dev/shm', constants.W_OK | constants.R_OK)
+      const shm = await statfs('/dev/shm')
+      if (shm.bavail * shm.bsize >= 2 * 1024 ** 3) baseTmp = '/dev/shm'
+    } catch {}
+  }
+  const runTmpDir = await mkdtemp(join(baseTmp, 'bstack-test-'))
+  const seedDir = join(runTmpDir, 'seeds')
+  const xdgCache = join(runTmpDir, 'xdg-cache')
+  const compileCache = join(runTmpDir, 'node-compile-cache')
+  await mkdir(seedDir, { recursive: true })
+  await mkdir(xdgCache, { recursive: true })
+  await mkdir(compileCache, { recursive: true })
+  const goCache = join(root, '.cache', 'go-build')
+  const workerEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    BSTACK_SEED_DIR: seedDir,
+    TMPDIR: runTmpDir,
+    ...(process.env.GOMAXPROCS ? {} : { GOMAXPROCS: String(Math.max(1, Math.min(2, workerCount))) }),
+    ...(process.env.GOCACHE ? {} : { GOCACHE: goCache }),
+    ...(process.env.NODE_COMPILE_CACHE ? {} : { NODE_COMPILE_CACHE: compileCache }),
+    ...(process.env.XDG_CACHE_HOME ? {} : { XDG_CACHE_HOME: xdgCache }),
+    ...(process.env.LOCALAPPDATA ? {} : { LOCALAPPDATA: xdgCache })
+  }
   const startedAt = performance.now()
+  const startLoad1m = Number(loadavg()[0].toFixed(2))
+  let externalSum = 0
+  let externalSamples = 0
+  const loadSampler = setInterval(() => {
+    const runnable = externalRunnable(process.pid)
+    if (runnable === null) return
+    externalSum += runnable
+    externalSamples++
+  }, loadSampleIntervalMs)
+  loadSampler.unref()
   let mergedEventsText = ''
   try {
     if (workerCount === 1) {
       const runnerArgs = ['--test', '--test-isolation=none', '--test-reporter=tap', ...(capture ? ['--test-reporter-destination=stdout',
         `--test-reporter=${join(root, 'scripts', 'test-reporter.ts')}`, `--test-reporter-destination=${capture}.events`] : []), ...scheduled.map(path => relative(root, path))]
-      const child = spawn(process.execPath, runnerArgs, { cwd: root, stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit', env: { ...process.env, BSTACK_SEED_DIR: seedDir } })
+      const child = spawn(process.execPath, runnerArgs, { cwd: root, stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit', env: workerEnv })
       const transcript = capture ? createWriteStream(`${capture}.tap`) : null
       if (transcript) {
         child.stdout!.pipe(process.stdout, { end: false })
@@ -274,15 +333,26 @@ try {
         mergedEventsText = buildMergedEvents([rawEvents], files.map(suiteName), performance.now() - startedAt, process.exitCode === 0)
       }
     } else {
-      const buckets: string[][] = Array.from({ length: workerCount }, () => [])
-      const loads = new Array<number>(workerCount).fill(0)
-      for (const path of scheduled) {
-        let lightest = 0
-        for (let i = 1; i < workerCount; i++) {
-          if (loads[i] < loads[lightest]) lightest = i
+      const batches: string[][] = []
+      const soloCount = Math.min(scheduled.length, workerCount * 2)
+      if (scheduled.length <= soloCount) {
+        for (const path of scheduled) batches.push([path])
+      } else {
+        for (let i = 0; i < soloCount; i++) batches.push([scheduled[i]])
+        const rest = scheduled.slice(soloCount)
+        const packCount = Math.min(rest.length, workerCount * 2)
+        const packed: string[][] = Array.from({ length: packCount }, () => [])
+        const loads = new Array<number>(packCount).fill(0)
+        for (const path of rest) {
+          let lightest = 0
+          for (let i = 1; i < packCount; i++) {
+            if (loads[i] < loads[lightest]) lightest = i
+          }
+          packed[lightest].push(path)
+          loads[lightest] += weights.get(path) ?? 0
         }
-        buckets[lightest].push(path)
-        loads[lightest] += weights.get(path) ?? 0
+        const order = packed.map((batch, index) => ({ batch, load: loads[index] })).sort((a, b) => b.load - a.load)
+        batches.push(...order.map(item => item.batch))
       }
       const transcript = capture ? createWriteStream(`${capture}.tap`) : null
       const emit = (text: string) => {
@@ -293,12 +363,14 @@ try {
       let rootIndex = 0
       const totalCounts: TapCounts = { tests: 0, suites: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0 }
       const workerEventPaths: string[] = []
-      const codes = await Promise.all(buckets.map((bucket, index) => new Promise<number>((resolveCode, reject) => {
+      const codes: number[] = []
+      let nextBatch = 0
+      const runBatch = (batch: string[], index: number) => new Promise<number>((resolveCode, reject) => {
         const eventPath = capture ? `${capture}.worker-${index}.events` : null
         if (eventPath) workerEventPaths.push(eventPath)
         const runnerArgs = ['--test', '--test-isolation=none', '--test-reporter=tap', ...(eventPath ? ['--test-reporter-destination=stdout',
-          `--test-reporter=${join(root, 'scripts', 'test-reporter.ts')}`, `--test-reporter-destination=${eventPath}`] : []), ...bucket.map(path => relative(root, path))]
-        const child = spawn(process.execPath, runnerArgs, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, BSTACK_SEED_DIR: seedDir } })
+          `--test-reporter=${join(root, 'scripts', 'test-reporter.ts')}`, `--test-reporter-destination=${eventPath}`] : []), ...batch.map(path => relative(root, path))]
+        const child = spawn(process.execPath, runnerArgs, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: workerEnv })
         const outChunks: Buffer[] = []
         child.stdout!.on('data', chunk => outChunks.push(chunk))
         child.stderr!.on('data', chunk => {
@@ -319,7 +391,13 @@ try {
           totalCounts.todo += parsed.counts.todo
           resolveCode(code ?? 1)
         })
-      })))
+      })
+      await Promise.all(Array.from({ length: Math.min(workerCount, batches.length) }, async () => {
+        while (nextBatch < batches.length) {
+          const index = nextBatch++
+          codes.push(await runBatch(batches[index], index))
+        }
+      }))
       const elapsedMs = performance.now() - startedAt
       emit(`1..${rootIndex}\n# tests ${totalCounts.tests}\n# suites ${totalCounts.suites}\n# pass ${totalCounts.pass}\n# fail ${totalCounts.fail}\n# cancelled ${totalCounts.cancelled}\n# skipped ${totalCounts.skipped}\n# todo ${totalCounts.todo}\n# duration_ms ${elapsedMs}\n`)
       transcript?.end()
@@ -332,8 +410,10 @@ try {
       }
     }
   } finally {
-    await rm(seedDir, { recursive: true, force: true })
+    clearInterval(loadSampler)
+    await rm(runTmpDir, { recursive: true, force: true })
   }
+  const measuredTotals = new Map<string, number>()
   if (capture) {
     const output = redactEvidence(await readFile(`${capture}.tap`, 'utf8'))
     const events = redactEvidence(mergedEventsText)
@@ -344,21 +424,45 @@ try {
       command: { executable: 'node', args: ['scripts/test.ts', ...args], cwd: '.', exitCode: process.exitCode },
       suites: files.map(path => relative(root, path).replaceAll('\\', '/')),
       outputSha256: evidence.hash(output), eventsSha256: evidence.hash(events) }, null, 2) + '\n')
-    const measured: Record<string, number> = { ...timings }
-    const totals = new Map<string, number>()
+    const measured: Record<string, number> = { ...cachedTimings }
     for (const line of events.split('\n')) {
       if (!line) continue
       try {
         const event = JSON.parse(line) as { type?: string; nesting?: number; file?: string; duration_ms?: number }
         if (event.type === 'test:pass' && event.nesting === 0 && event.file && typeof event.duration_ms === 'number') {
-          totals.set(event.file, (totals.get(event.file) ?? 0) + event.duration_ms)
+          measuredTotals.set(event.file, (measuredTotals.get(event.file) ?? 0) + event.duration_ms)
         }
       } catch {}
     }
-    for (const [name, duration] of totals) measured[name] = Math.round(duration)
+    for (const [name, duration] of measuredTotals) measured[name] = Math.round(duration)
     await writeFile(timingsPath, JSON.stringify(measured, null, 2) + '\n').catch(() => {})
   }
   if (process.exitCode === 0 && cache && keys) await cache.recordPasses(passesPath, keys)
+  if (!args.length) {
+    const budgetPath = join(root, '.cache', 'full-suite-timing.json')
+    const budgetEnforced = explicitBudget !== undefined || Number(concurrency) >= defaultConcurrency
+    const cpuCount = cpus().length
+    const slowestSuites = [...measuredTotals.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([suite, duration]) => ({ suite, durationMs: Math.round(duration) }))
+    await mkdir(dirname(budgetPath), { recursive: true })
+    await writeFile(budgetPath, JSON.stringify({
+      schemaVersion: 3,
+      recordedAt: new Date().toISOString(),
+      sourceRevision: headRevision(),
+      durationMs: Math.round(performance.now() - runEnteredAt),
+      budgetMs,
+      passed: process.exitCode === 0,
+      enforced: budgetEnforced,
+      workers: workerCount,
+      availableParallelism: availableParallelism(),
+      cpus: cpuCount,
+      startLoad1m,
+      externalLoad: externalSamples ? Number((externalSum / externalSamples).toFixed(2)) : null,
+      slowestSuites
+    }, null, 2) + '\n')
+  }
 } catch (error) {
   console.error((error as Error).message)
   process.exitCode = 1

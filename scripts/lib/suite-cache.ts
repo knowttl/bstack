@@ -5,9 +5,9 @@ import { hash, inputs } from './test-evidence.ts'
 
 type Passes = Record<string, string>
 
-export async function suiteKeys(root: string, suites: readonly string[]) {
+export async function suiteKeys(root: string, suites: readonly string[], precomputedInputs?: Awaited<ReturnType<typeof inputs>>) {
   const affected = await loadAffected(root)
-  const all = (await inputs(root)).files
+  const all = (precomputedInputs ?? await inputs(root)).files
   const shared = []
   const byTask = new Map<string, { path: string }[]>()
   for (const file of all) {

@@ -1,18 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { cpSync, readFileSync } from 'node:fs'
 import { cp, mkdir, readFile, writeFile, rm, readdir, chmod, symlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { maintenanceRepo } from './maintenance-fixture.ts'
 import { git, runMaintenance as run, runWorkerScript } from './discovery-fixture.ts'
+import { cloneSeed } from './fixture-seed.ts'
 import { selectCommand } from '../../runtime/scripts/lib/run.ts'
 import { fingerprint } from '../../runtime/scripts/lib/fingerprint.ts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const rootChecker = join(root, 'skills/maintenance/scripts/bstack-check.mjs')
 const rootCheckerBytes = readFileSync(rootChecker, 'utf8')
+const checkerSeedInputs = [rootChecker, join(root, 'tests/fixtures/maintenance/DESIGN.md'), join(root, 'tests/fixtures/maintenance/price.ts')]
 const assessmentPath = '.bstack/assessment.json'
 const checkerPath = '.bstack/bin/bstack-check.mjs'
 
@@ -42,8 +44,7 @@ function check(f: Fixture, extra: readonly string[] = [], checker = join(f.repo,
   return { exit: result.status, ...JSON.parse(result.stdout) }
 }
 
-async function fixture(t: import('node:test').TestContext, { initial = false, submodule = false, diagnostic = false, portableModes = false, executionError = false, formatAssessment = false, policyChange = false } = {}) {
-  const f = await maintenanceRepo(t) as Fixture
+async function prepareFixture(f: Fixture, { initial = false, submodule = false, diagnostic = false, portableModes = false, executionError = false, formatAssessment = false, policyChange = false } = {}) {
   f.env = { ...process.env, HOME: join(f.directory, 'home'), USERPROFILE: join(f.directory, 'home'),
     CODEX_HOME: join(f.directory, 'home/.codex'), XDG_CONFIG_HOME: join(f.directory, 'home/config'),
     XDG_CACHE_HOME: join(f.directory, 'cache'), LOCALAPPDATA: join(f.directory, 'cache'),
@@ -117,6 +118,54 @@ async function fixture(t: import('node:test').TestContext, { initial = false, su
   f.assessment.fingerprint = bound.data.fingerprint
   await f.write()
   commit(f.repo)
+  return f
+}
+
+async function fixture(t: import('node:test').TestContext, options: { initial?: boolean; submodule?: boolean; diagnostic?: boolean; portableModes?: boolean; executionError?: boolean; formatAssessment?: boolean; policyChange?: boolean } = {}) {
+  const { initial = false, submodule = false, diagnostic = false, portableModes = false, executionError = false, formatAssessment = false, policyChange = false } = options
+  if (submodule || initial) {
+    const f = await maintenanceRepo(t) as Fixture
+    return prepareFixture(f, options)
+  }
+  const normalized = { diagnostic, portableModes, executionError, formatAssessment, policyChange }
+  const directory = await cloneSeed(t, checkerSeedInputs, { checkerExecution: normalized }, async seed => {
+    const cleanups: (() => Promise<void>)[] = []
+    const holder = { after: (fn: () => Promise<void>) => cleanups.push(fn) } as unknown as import('node:test').TestContext
+    const seeded = await maintenanceRepo(holder) as Fixture
+    try {
+      await prepareFixture(seeded, normalized)
+      cpSync(seeded.repo, join(seed, 'target'), { recursive: true, verbatimSymlinks: true })
+      await writeFile(join(seed, 'meta.json'), JSON.stringify({ base: seeded.base, contract: seeded.contract, assessment: seeded.assessment }))
+    } finally {
+      await Promise.all(cleanups.map(fn => fn()))
+    }
+  }, async (seed, destination) => {
+    cpSync(join(seed, 'target'), join(destination, 'target'), { recursive: true, verbatimSymlinks: true })
+    cpSync(join(seed, 'meta.json'), join(destination, 'meta.json'))
+  })
+  const repo = join(directory, 'target')
+  const meta = JSON.parse(await readFile(join(directory, 'meta.json'), 'utf8')) as { base: string; contract: Fixture['contract']; assessment: Fixture['assessment'] }
+  const env = { ...process.env, HOME: join(directory, 'home'), USERPROFILE: join(directory, 'home'),
+    CODEX_HOME: join(directory, 'home/.codex'), XDG_CONFIG_HOME: join(directory, 'home/config'),
+    XDG_CACHE_HOME: join(directory, 'cache'), LOCALAPPDATA: join(directory, 'cache'),
+    BSTACK_LEAF_LOG: join(directory, 'leaf.log') }
+  await mkdir(env.HOME)
+  const f = {
+    directory,
+    repo,
+    env,
+    base: meta.base,
+    contract: meta.contract,
+    assessment: meta.assessment,
+    save: () => writeFile(join(repo, '.bstack/project.json'), JSON.stringify(f.contract)),
+    write: () => writeFile(join(repo, assessmentPath), JSON.stringify(f.assessment, null, 2) + '\n'),
+    complete: () => {
+      for (const entry of [...f.assessment.documents, ...f.assessment.unmappedAssessments]) entry.assessment = {
+        result: 'no-impact', changedBehavior: 'The source update preserves price 12 and the documented public contract.',
+        changedPaths: f.assessment.paths, reason: 'The source value and public pricing behavior are unchanged.',
+        citations: [{ path: 'README.md', pointer: '# Source', version: 'base' }], dependentWork: [] }
+    }
+  } as Fixture
   return f
 }
 
@@ -259,7 +308,7 @@ for (const policy of ['proposed', 'previous']) for (const [change, mutation, cod
     } else {
       await writeFile(join(f.repo, 'build/input.txt'), 'old\n')
       await writeFile(join(f.repo, 'build/FACTS.md'), '<!-- bstack:generated facts -->old\n<!-- bstack:end -->\n')
-      await writeFile(join(f.repo, 'build/generate.mjs'), "import { readFileSync } from 'node:fs'; process.stdout.write(readFileSync('build/input.txt', 'utf8'))\n")
+      await writeFile(join(f.repo, 'build/generate.mjs'), "import { cpSync, readFileSync } from 'node:fs'; process.stdout.write(readFileSync('build/input.txt', 'utf8'))\n")
       f.contract.generators.push({ id: 'facts', command: { executable: 'node', args: ['build/generate.mjs'], cwd: '.', versionArgs: ['--version'] }, inputScopes: ['build/input.txt'], outputPaths: ['build/FACTS.md'] })
     }
     await writeFile(join(f.repo, 'leaf.mjs'), `import { appendFileSync, writeFileSync } from 'node:fs'; ${mutation}; appendFileSync(process.env.BSTACK_LEAF_LOG, 'run\\n'); console.log('leaf completed');\n`)
@@ -332,7 +381,7 @@ for (const policy of ['document', 'generator']) test(`removed ${policy} registra
     f.contract.documents.push({ id: 'guide', path: 'GUIDE.md' })
   } else {
     await writeFile(join(f.repo, 'facts.txt'), 'old\n')
-    await writeFile(join(f.repo, 'generate.mjs'), "import { readFileSync } from 'node:fs'; process.stdout.write(readFileSync('facts.txt', 'utf8'))\n")
+    await writeFile(join(f.repo, 'generate.mjs'), "import { cpSync, readFileSync } from 'node:fs'; process.stdout.write(readFileSync('facts.txt', 'utf8'))\n")
     await writeFile(join(f.repo, 'GUIDE.md'), '# Source\n<!-- bstack:generated facts -->old\n<!-- bstack:end -->\n')
     f.contract.generators.push({ id: 'facts', command: { executable: 'node', args: ['generate.mjs'], cwd: '.', versionArgs: ['--version'] }, inputScopes: ['facts.txt'], outputPaths: ['GUIDE.md'] })
   }

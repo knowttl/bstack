@@ -6063,7 +6063,13 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
   const portable = inputs.repo === ".";
   const root = await realpath4(target.root);
   const evidenceFile = evidencePath ? await resolveLinks(resolve3(root, evidencePath), true) : null;
-  const gitlinks = new Map(readGit(root, ["ls-files", "--stage", "-z"]).stdout.split("\0").filter((entry) => entry.startsWith("160000 ")).map((entry) => [entry.slice(entry.indexOf("	") + 1), entry.split(" ")[1]]));
+  let gitlinks = null;
+  const getGitlinks = () => {
+    if (!gitlinks) {
+      gitlinks = new Map(readGit(root, ["ls-files", "--stage", "-z"]).stdout.split("\0").filter((entry) => entry.startsWith("160000 ")).map((entry) => [entry.slice(entry.indexOf("	") + 1), entry.split(" ")[1]]));
+    }
+    return gitlinks;
+  };
   const files = [];
   for (const path of [...new Set(paths)].sort()) {
     const resolved = await resolvePath(root, path, void 0, true);
@@ -6077,7 +6083,7 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
       const info = await stat4(resolved);
       let contentHash = null;
       if (info.isFile() && resolved !== evidenceFile) contentHash = hashBytes(await readFile(resolved));
-      else if (info.isDirectory() && gitlinks.has(path)) {
+      else if (info.isDirectory() && getGitlinks().has(path)) {
         const head = readGit(resolved, ["rev-parse", "--show-toplevel"]);
         const initialized = head.status === 0 && await realpath4(head.stdout.trim()) === resolved;
         const contents = initialized ? await fingerprint({ root: resolved }, {
@@ -6086,7 +6092,7 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
           inputs: portable ? { repo: "." } : {},
           evidencePath: evidenceFile
         }) : null;
-        contentHash = hashBytes(canonicalJSON({ gitlink: gitlinks.get(path), contents: contents?.fingerprint ?? null }));
+        contentHash = hashBytes(canonicalJSON({ gitlink: getGitlinks().get(path), contents: contents?.fingerprint ?? null }));
       }
       files.push({
         path,
@@ -7619,36 +7625,50 @@ function pathGlob(pattern) {
 function accepts(symbol, character) {
   return symbol === "any" || (symbol === "segment" ? character !== "/" : symbol === character);
 }
-var ordinaryCharacter = "a";
-var separator = "/";
-function sharedPath(left, right) {
-  const queue = [{ a: 0, b: 0, segment: "", path: "" }];
-  const visited = /* @__PURE__ */ new Set();
-  for (let index = 0; index < queue.length; index++) {
-    const item = queue[index];
-    const key = JSON.stringify([item.a, item.b, item.segment]);
-    if (visited.has(key)) continue;
-    visited.add(key);
-    if (item.a === left.end && item.b === right.end && item.segment === "valid") return item.path;
-    for (const edge of left.states[item.a]) if (edge.symbol === null) queue.push({ ...item, a: edge.to });
-    for (const edge of right.states[item.b]) if (edge.symbol === null) queue.push({ ...item, b: edge.to });
-    for (const a of left.states[item.a].filter((edge) => edge.symbol !== null)) {
-      for (const b of right.states[item.b].filter((edge) => edge.symbol !== null)) {
-        for (const character of new Set([a.symbol, b.symbol, ordinaryCharacter, separator].filter((value) => value !== "any" && value !== "segment"))) {
-          if (!accepts(a.symbol, character) || !accepts(b.symbol, character)) continue;
-          if (character === "/" && item.segment !== "valid") continue;
-          const segment = character === "/" ? "" : item.segment === "" && character === "." ? "." : item.segment === "." && character === "." ? ".." : "valid";
-          queue.push({ a: a.to, b: b.to, segment, path: item.path + character });
+function validPath(path) {
+  if (!path) return false;
+  const segments = path.split("/");
+  for (const segment of segments) {
+    if (!segment || segment === "." || segment === "..") return false;
+  }
+  return true;
+}
+function addClosure(states, state, target, seen, stamp) {
+  if (seen[state] === stamp) return;
+  seen[state] = stamp;
+  target.push(state);
+  const edges = states[state];
+  for (let index = 0; index < edges.length; index++) {
+    if (edges[index].symbol === null) addClosure(states, edges[index].to, target, seen, stamp);
+  }
+}
+function matchesPath(glob, path) {
+  if (!validPath(path)) return false;
+  const { states, end } = glob;
+  const seen = new Uint8Array(states.length);
+  let stamp = 1;
+  let active = [];
+  let next = [];
+  addClosure(states, 0, active, seen, stamp);
+  for (const character of path) {
+    stamp = stamp === 255 ? 1 : stamp + 1;
+    if (stamp === 1) seen.fill(0);
+    next.length = 0;
+    for (let i = 0; i < active.length; i++) {
+      const edges = states[active[i]];
+      for (let j2 = 0; j2 < edges.length; j2++) {
+        const edge = edges[j2];
+        if (edge.symbol !== null && accepts(edge.symbol, character)) {
+          addClosure(states, edge.to, next, seen, stamp);
         }
       }
     }
+    if (!next.length) return false;
+    const swap = active;
+    active = next;
+    next = swap;
   }
-  return null;
-}
-function matchesPath(glob, path) {
-  const states = Array.from(path, (character, index) => [{ to: index + 1, symbol: character }]);
-  states.push([]);
-  return sharedPath(glob, { states, end: states.length - 1 }) !== null;
+  return active.includes(end);
 }
 
 // runtime/scripts/lib/schema.ts
@@ -8632,8 +8652,9 @@ import { join as join9, relative as relative6, resolve as resolve7 } from "node:
 
 // runtime/scripts/lib/evidence-policy.ts
 import { posix as posix3, win32 as win323 } from "node:path";
-function baseText(root, base, path) {
+function baseText(root, base, path, cache) {
   if (base.kind === "empty-tree") return "";
+  if (cache?.texts.has(path)) return cache.texts.get(path);
   function unavailable(message) {
     throw new CommandError("blocked", [{
       code: "previous-source-unavailable",
@@ -8656,15 +8677,33 @@ function baseText(root, base, path) {
     }
     parts.push(part);
     const current = parts.join("/");
-    const tree = readGit(root, ["--literal-pathspecs", "ls-tree", "-z", base.objectId, "--", current]);
-    if (tree.status !== 0) unavailable("The comparison tree cannot be read.");
-    if (!tree.stdout) {
-      if (links.size) unavailable("The comparison link target is missing.");
+    let mode;
+    let kind;
+    if (cache?.entries) {
+      const entry = cache.entries.get(current);
+      if (!entry) {
+        if (links.size) unavailable("The comparison link target is missing.");
+        cache.texts.set(path, "");
+        return "";
+      }
+      mode = entry.mode;
+      kind = entry.kind;
+    } else {
+      const tree = readGit(root, ["--literal-pathspecs", "ls-tree", "-z", base.objectId, "--", current]);
+      if (tree.status !== 0) unavailable("The comparison tree cannot be read.");
+      if (!tree.stdout) {
+        if (links.size) unavailable("The comparison link target is missing.");
+        cache?.texts.set(path, "");
+        return "";
+      }
+      ;
+      [mode, kind] = tree.stdout.split(" ");
+    }
+    if (kind === "tree") continue;
+    if (kind !== "blob") {
+      cache?.texts.set(path, "");
       return "";
     }
-    const [mode, kind] = tree.stdout.split(" ");
-    if (kind === "tree") continue;
-    if (kind !== "blob") return "";
     const result = readGit(root, ["show", `${base.objectId}:${current}`]);
     if (result.status !== 0) unavailable("The comparison source cannot be read.");
     if (mode === "120000") {
@@ -8673,20 +8712,36 @@ function baseText(root, base, path) {
       if (posix3.isAbsolute(result.stdout) || win323.isAbsolute(result.stdout)) unavailable("The comparison link escapes the repository.");
       parts.pop();
       pending.unshift(...result.stdout.split("/"));
-    } else return pending.length ? "" : result.stdout;
+    } else {
+      const value = pending.length ? "" : result.stdout;
+      cache?.texts.set(path, value);
+      return value;
+    }
   }
+  cache?.texts.set(path, "");
   return "";
 }
-async function previousPolicy(root, base, contractPath2, inventory, priorPath) {
+async function previousPolicy(root, base, contractPath2, inventory, priorPath, cache) {
   if (base.kind === "empty-tree") return null;
-  const tree = readGit(root, ["ls-tree", "-r", "--name-only", "-z", base.objectId]);
+  const tree = readGit(root, ["ls-tree", "-r", "-t", "-z", base.objectId]);
   if (tree.status !== 0) throw new CommandError("blocked", [{
     code: "previous-contract-unavailable",
     message: "Previous policy tree is unavailable.",
     fix: "Restore the comparison tree and previous contract objects."
   }]);
   const candidates = [];
-  const paths = tree.stdout.split("\0").filter(Boolean);
+  const paths = [];
+  const entries = cache ? /* @__PURE__ */ new Map() : void 0;
+  for (const raw of tree.stdout.split("\0")) {
+    if (!raw) continue;
+    const tab = raw.indexOf("	");
+    if (tab < 0) continue;
+    const [mode, kind] = raw.slice(0, tab).split(" ");
+    const name = raw.slice(tab + 1);
+    entries?.set(name, { mode, kind });
+    if (kind !== "tree") paths.push(name);
+  }
+  if (cache && entries) cache.entries = entries;
   const removed = new Set(inventory.changes.filter((change) => change.status === "D" || change.status.startsWith("R")).map((change) => change.oldPath ?? change.path));
   const relocated = new Set(inventory.changes.filter((change) => change.status.startsWith("R") && change.path === contractPath2).map((change) => change.oldPath));
   if (priorPath) await resolvePath(root, priorPath, void 0, true);
@@ -8707,7 +8762,7 @@ async function previousPolicy(root, base, contractPath2, inventory, priorPath) {
       message: "The selected previous contract is absent from the comparison base.",
       fix: "Select the authoritative contract path at the comparison base."
     }]);
-    const text = baseText(root, base, path);
+    const text = baseText(root, base, path, cache);
     let value;
     try {
       value = inspectJSON(text).value;
@@ -8786,29 +8841,42 @@ function collectInventory(root, base) {
     }]);
     return result.stdout.replace(/\n$/, "");
   }
-  const headResult = invoke(["rev-parse", "--verify", "HEAD^{commit}"]);
-  const head = headResult.status === 0 ? headResult.stdout.trim() : null;
-  if (!head) {
-    const branch = invoke(["symbolic-ref", "-q", "HEAD"]);
-    const ref = branch.status === 0 ? invoke(["show-ref", "--verify", "--quiet", branch.stdout.trim()]) : null;
-    if (branch.error || branch.status !== 0 || ref.error || ref.status !== 1) {
-      throw new CommandError("blocked", [{ code: "head-unavailable", message: "HEAD cannot resolve to a commit or an unborn branch.", fix: "Restore the current branch before comparing." }]);
+  let head = null;
+  let resolvedBase = null;
+  if (base !== "empty") {
+    const pair = invoke(["rev-parse", "--verify", "--end-of-options", "HEAD^{commit}", `${base}^{commit}`]);
+    if (!pair.error && pair.status === 0) {
+      const lines = pair.stdout.trim().split(/\r?\n/);
+      if (lines.length === 2) {
+        head = lines[0];
+        resolvedBase = { ref: base, kind: "commit", objectId: lines[1] };
+      }
     }
   }
-  let resolvedBase;
-  if (base === "empty" && !head) resolvedBase = { ref: "empty", kind: "empty-tree", objectId: git(["hash-object", "-t", "tree", "--stdin"], "") };
-  else {
-    const result = invoke(["rev-parse", "--verify", "--end-of-options", `${base}^{commit}`]);
-    if (result.error || result.status !== 0) {
-      const shallow = git(["rev-parse", "--is-shallow-repository"]) === "true";
-      throw new CommandError("blocked", [{
-        code: "base-unavailable",
-        path: base,
-        message: shallow ? "The required comparison base is unavailable in this shallow clone." : "The comparison base does not resolve to a commit.",
-        fix: shallow ? `Fetch the full origin history with git fetch --unshallow origin, then fetch the required base with git fetch origin ${base}.` : "Fetch or select the required commit. Use --base empty only before the first commit."
-      }]);
+  if (!resolvedBase) {
+    const headResult = invoke(["rev-parse", "--verify", "HEAD^{commit}"]);
+    head = headResult.status === 0 ? headResult.stdout.trim() : null;
+    if (!head) {
+      const branch = invoke(["symbolic-ref", "-q", "HEAD"]);
+      const ref = branch.status === 0 ? invoke(["show-ref", "--verify", "--quiet", branch.stdout.trim()]) : null;
+      if (branch.error || branch.status !== 0 || ref.error || ref.status !== 1) {
+        throw new CommandError("blocked", [{ code: "head-unavailable", message: "HEAD cannot resolve to a commit or an unborn branch.", fix: "Restore the current branch before comparing." }]);
+      }
     }
-    resolvedBase = { ref: base, kind: "commit", objectId: result.stdout.trim() };
+    if (base === "empty" && !head) resolvedBase = { ref: "empty", kind: "empty-tree", objectId: git(["hash-object", "-t", "tree", "--stdin"], "") };
+    else {
+      const result = invoke(["rev-parse", "--verify", "--end-of-options", `${base}^{commit}`]);
+      if (result.error || result.status !== 0) {
+        const shallow = git(["rev-parse", "--is-shallow-repository"]) === "true";
+        throw new CommandError("blocked", [{
+          code: "base-unavailable",
+          path: base,
+          message: shallow ? "The required comparison base is unavailable in this shallow clone." : "The comparison base does not resolve to a commit.",
+          fix: shallow ? `Fetch the full origin history with git fetch --unshallow origin, then fetch the required base with git fetch origin ${base}.` : "Fetch or select the required commit. Use --base empty only before the first commit."
+        }]);
+      }
+      resolvedBase = { ref: base, kind: "commit", objectId: result.stdout.trim() };
+    }
   }
   const changes = [];
   function diff(source, args) {
@@ -8820,7 +8888,7 @@ function collectInventory(root, base) {
       else changes.push({ source, status, path });
     }
   }
-  if (head) diff("committed", [resolvedBase.objectId, head]);
+  if (head && head !== resolvedBase.objectId) diff("committed", [resolvedBase.objectId, head]);
   diff("staged", ["--cached", head ?? resolvedBase.objectId]);
   diff("unstaged", []);
   for (const path of git(["ls-files", "--others", "--exclude-standard", "-z"]).split("\0").filter(Boolean)) changes.push({ source: "new", status: "A", path });
@@ -8831,13 +8899,16 @@ function collectInventory(root, base) {
 // runtime/scripts/commands/run-checks.ts
 import { readFile as readFile7, stat as stat7, writeFile } from "node:fs/promises";
 import { basename, join as join8, relative as relative5, resolve as resolve6 } from "node:path";
-async function checkCommandPaths(target, checks, paths = []) {
-  const known = new Set([
-    ...paths,
-    ...await repoFiles(target.root),
-    ...readGit(target.root, ["ls-files", "-z"]).stdout.split("\0"),
-    ...readGit(target.root, ["ls-tree", "-r", "--name-only", "-z", "HEAD"]).stdout.split("\0")
-  ].filter(Boolean));
+async function checkCommandPaths(target, checks, paths = [], cache) {
+  const files = cache?.files ?? await repoFiles(target.root);
+  const lsFiles = cache?.lsFiles ?? readGit(target.root, ["ls-files", "-z"]).stdout.split("\0");
+  const headTree = cache?.headTree ?? readGit(target.root, ["ls-tree", "-r", "--name-only", "-z", "HEAD"]).stdout.split("\0");
+  if (cache) {
+    cache.files = files;
+    cache.lsFiles = lsFiles;
+    cache.headTree = headTree;
+  }
+  const known = new Set([...paths, ...files, ...lsFiles, ...headTree].filter(Boolean));
   return new Map(await Promise.all(checks.map(async (check) => {
     const name = check.command.executable.split(/[\\/]/).at(-1).toLowerCase().replace(/\.(exe|cmd|bat)$/, "");
     const resolved = { commands: [check.command], configPaths: [] };
@@ -8861,14 +8932,19 @@ async function checkCommandPaths(target, checks, paths = []) {
     return [check, [...new Set([...internal, ...actual].filter((path) => isInside(target.root, path)).map((path) => relative5(target.root, path).split("\\").join("/")).flatMap((path) => [...known].filter((file) => file === path || file.startsWith(path ? `${path}/` : ""))))]];
   })));
 }
-async function checkInputState(target, plan, planPath) {
+async function checkInputState(target, plan, planPath, cache) {
   const scopes = plan.checks.flatMap((check) => check.inputScopes);
   const globs = scopes.map(pathGlob);
-  const files = await repoFiles(target.root);
+  const stateCache = cache ?? {};
+  const files = stateCache.files ?? (stateCache.files = await repoFiles(target.root));
   const declaredPaths = [...scopes.filter((scope) => !/[*?]/.test(scope)), ...plan.acceptanceSources.map((source) => source.path)];
-  const commandPaths = await checkCommandPaths(target, plan.checks);
+  const commandPaths = await checkCommandPaths(target, plan.checks, [], stateCache);
   const paths = [...declaredPaths, ...[...commandPaths.values()].flat(), ...files.filter((path) => globs.some((glob) => matchesPath(glob, path)))];
-  const head = readGit(target.root, ["rev-parse", "--verify", "HEAD"]);
+  const baseCommit = stateCache.head !== void 0 ? stateCache.head : (() => {
+    const head = readGit(target.root, ["rev-parse", "--verify", "HEAD"]);
+    stateCache.head = head.status === 0 ? head.stdout.trim() : null;
+    return stateCache.head;
+  })();
   let planContentHash = null;
   try {
     planContentHash = hashBytes(await readFile7(planPath));
@@ -8876,7 +8952,7 @@ async function checkInputState(target, plan, planPath) {
     if (error.code !== "ENOENT") throw error;
   }
   return fingerprint(target, {
-    baseCommit: head.status === 0 ? head.stdout.trim() : null,
+    baseCommit,
     paths,
     inputs: { planDigest: hashBytes(canonicalJSON(plan)), planContentHash }
   });
@@ -9621,12 +9697,13 @@ async function run3(options) {
     inventory.changes = inventory.changes.filter((change) => change.path !== path && change.oldPath !== path);
     inventory.paths = inventory.paths.filter((item) => item !== path);
   }
-  if (inventory.head && readGit(target.root, ["merge-base", "--is-ancestor", inventory.base.objectId, inventory.head]).status !== 0) {
+  if (inventory.head && inventory.base.objectId !== inventory.head && readGit(target.root, ["merge-base", "--is-ancestor", inventory.base.objectId, inventory.head]).status !== 0) {
     throw new CommandError("blocked", [{ code: "unsupported-comparison-base", message: "The base must be an ancestor of HEAD.", fix: "Select the agreed ancestor commit, or empty only before the first commit." }]);
   }
   const removed = new Set(inventory.changes.filter((change) => change.status === "D" || change.oldPath).map((change) => change.oldPath ?? change.path));
   const proposed = await loadContract(target, options.contract, removed);
-  const previous = await previousPolicy(target.root, inventory.base, proposed.path, inventory, options["previous-contract"]);
+  const baseCache = { texts: /* @__PURE__ */ new Map() };
+  const previous = await previousPolicy(target.root, inventory.base, proposed.path, inventory, options["previous-contract"], baseCache);
   const contracts = [proposed.contract, ...previous ? [previous.contract] : []];
   const mapping = mapInventory(inventory, contracts);
   validateIds(assessment.decisions, "decisions");
@@ -9652,7 +9729,7 @@ async function run3(options) {
     validateData(impact_assessment_default.properties.citations.items, cite);
     const path = await resolvePath(target.root, cite.path);
     citedPaths.push(cite.path);
-    const text = cite.version === "base" ? baseText(target.root, inventory.base, cite.path) : await readFile8(path, "utf8").catch(() => "");
+    const text = cite.version === "base" ? baseText(target.root, inventory.base, cite.path, baseCache) : await readFile8(path, "utf8").catch(() => "");
     if (!text.includes(cite.pointer)) problem("citation-unavailable", `Citation ${cite.path} does not contain the ${cite.version} source pointer.`);
   }
   async function impact(entry, document) {
@@ -9672,7 +9749,7 @@ async function run3(options) {
       problem("decision-needed", `Decision for ${entry.path} blocks ${value.dependentWork.join(", ") || "dependent work"}.`);
     }
     if (value.result === "updated") {
-      const before = baseText(target.root, inventory.base, entry.path);
+      const before = baseText(target.root, inventory.base, entry.path, baseCache);
       const after = await readFile8(await resolvePath(target.root, entry.path), "utf8").catch(() => "");
       const delta = value.delta;
       const oldDocument = meaningful(before, void 0, entry.path);
@@ -9688,7 +9765,7 @@ async function run3(options) {
   for (const entry of assessment.unmappedAssessments) await impact(entry, false);
   const sources = contracts.flatMap((contract) => contract.acceptanceSources);
   for (const source of sources) {
-    const before = baseText(target.root, inventory.base, source.path);
+    const before = baseText(target.root, inventory.base, source.path, baseCache);
     const after = await readFile8(await resolvePath(target.root, source.path), "utf8").catch(() => "");
     if (before === after) continue;
     const decision = assessment.decisions.find((item) => item.source === source.path && item.status === "approved");
@@ -9697,7 +9774,11 @@ async function run3(options) {
   }
   for (const decision of assessment.decisions) if (decision.status !== "approved") problem("unresolved-decision", `Decision ${decision.id} blocks ${decision.affectedWork.join(", ")}.`);
   const affectedRules = contracts.flatMap((contract) => contract.rules.filter((rule) => mapping.mappings.some((item) => item.ruleIds.includes(rule.id) || item.path === rule.path)));
-  const commandPaths = await checkCommandPaths(target, contracts.flatMap((contract) => contract.checks), inventory.paths);
+  const checkCache = {
+    head: assessment.repo === "." ? void 0 : inventory.head,
+    headTree: assessment.repo !== "." && inventory.head === inventory.base.objectId && baseCache.entries ? [...baseCache.entries.entries()].filter(([, entry]) => entry.kind !== "tree").map(([name]) => name) : void 0
+  };
+  const commandPaths = await checkCommandPaths(target, contracts.flatMap((contract) => contract.checks), inventory.paths, checkCache);
   const requiredChecks = contracts.flatMap((contract) => contract.checks.filter((check) => affectedRules.some((rule) => rule.checkIds.includes(check.id)) || commandPaths.get(check).some((path) => inventory.paths.includes(path)) || inventory.paths.some((path) => check.inputScopes.some((scope) => matchesPath(pathGlob(scope), path))) || inventory.paths.includes(proposed.path) || inventory.paths.includes(previous?.path))).filter((check, i, all) => all.findIndex((item) => equal(item, check)) === i);
   for (const rule of affectedRules) if (!assessment.coverage.includes(rule.id)) problem("missing-rule-coverage", `Rule ${rule.id} from previous/proposed policy has no assessment coverage.`);
   const captures = [];
@@ -9706,7 +9787,7 @@ async function run3(options) {
       const plan = inspectJSON(await readFile8(record.plan, "utf8")).value;
       validateData(check_plan_default, plan);
       const capture2 = JSON.parse(await readFile8(join9(await scratchDirectory(target, record.runId), "checks.json"), "utf8"));
-      const current = await checkInputState(target, plan, record.plan);
+      const current = await checkInputState(target, plan, record.plan, checkCache);
       if (capture2.schemaVersion !== 1 || capture2.runId !== record.runId || capture2.phase !== "after" || capture2.status !== "passed" || capture2.planDigest !== hashBytes(canonicalJSON(plan)) || capture2.originalState?.fingerprint !== current.fingerprint || capture2.finalState?.fingerprint !== current.fingerprint) problem("stale-execution", `Capture ${record.runId} does not match current check inputs.`);
       else captures.push({ plan, capture: capture2, current });
     } catch {
@@ -9730,7 +9811,7 @@ async function run3(options) {
       return declared && successful(result) && successful(result.toolVersion) && relevant.every((path) => current.state.files.some((file) => file.path === path));
     })) problem("required-check-missing", `Required previous/proposed check ${check.id} has no successful matching capture.`);
   }
-  const files = await repoFiles(target.root);
+  const files = checkCache.files ?? await repoFiles(target.root);
   const scopes = contracts.flatMap((contract) => contract.checks.flatMap((check) => check.inputScopes)).map(pathGlob);
   const paths = [
     ...inventory.paths,
@@ -10110,4 +10191,4 @@ export {
 };
 
 // Build identity binds validator sources, schemas and generation inputs.
-export const buildVersion = {"version":"0.0.0","bundler":"0.28.2","inputs":"5b61973eb74e8310b5de562a6a7a605cde8eaff0b8e229fb16c0b35810628da3"}
+export const buildVersion = {"version":"0.0.0","bundler":"0.28.2","inputs":"6106525f53fb0a61ede8e0ea3e6b3ea162ec10d6c83354c2357d47e794abd7db"}

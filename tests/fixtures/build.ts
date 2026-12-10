@@ -1,6 +1,6 @@
 import { appendFile, cp, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { availableParallelism, devNull, tmpdir } from 'node:os'
+import { availableParallelism, cpus, devNull, tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execFile as execFileCallback } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -26,10 +26,8 @@ async function buildOne(name: string, fixtures: Record<string, Partial<FixtureFi
       GIT_COMMITTER_NAME: 'Fixture Author', GIT_COMMITTER_EMAIL: 'fixture@example.invalid' }
     const git = (...args: readonly string[]) => execFile('git', args, { cwd: path, env, encoding: 'utf8' })
     await git('init', '--initial-branch=main', '--object-format=sha1', '--template=')
-    await git('config', '--local', 'user.name', 'Fixture Author')
-    await git('config', '--local', 'user.email', 'fixture@example.invalid')
-    await git('config', '--local', 'commit.gpgsign', 'false')
-    await git('config', '--local', 'core.autocrlf', 'false')
+    const localConfig = '[user]\n\tname = Fixture Author\n\temail = fixture@example.invalid\n[commit]\n\tgpgsign = false\n[core]\n\tautocrlf = false\n'
+    await appendFile(join(path, '.git', 'config'), localConfig)
     if (fixture.kitPlan) {
       const cache = await mkdtemp(join(tmpdir(), 'bstack-kit-seed-'))
       const entry = join(sources, '../../skills/verification/scripts/verification.mjs')
@@ -56,10 +54,7 @@ async function buildOne(name: string, fixtures: Record<string, Partial<FixtureFi
     if (fixture.shallow) {
       const shallow = await mkdtemp(join(tmpdir(), `bstack-${name}-shallow-`))
       await git('clone', '--depth=1', '--no-local', pathToFileURL(path).href, shallow)
-      await git('-C', shallow, 'config', '--local', 'user.name', 'Fixture Author')
-      await git('-C', shallow, 'config', '--local', 'user.email', 'fixture@example.invalid')
-      await git('-C', shallow, 'config', '--local', 'commit.gpgsign', 'false')
-      await git('-C', shallow, 'config', '--local', 'core.autocrlf', 'false')
+      await appendFile(join(shallow, '.git', 'config'), localConfig)
       await rm(path, { recursive: true, force: true })
       const sanity = await execFile(process.execPath, [join(sources, name, 'sanity.ts'), shallow], { encoding: 'utf8' })
       if (sanity.stderr) process.stderr.write(sanity.stderr)
@@ -81,7 +76,7 @@ try {
     const names = args[0] === '--all' ? Object.keys(fixtures) : args
     const results = new Array<string>(names.length)
     let cursor = 0
-    const workers = Math.min(names.length, Math.max(1, Math.floor(availableParallelism() / 3)))
+    const workers = Math.min(names.length, Math.max(1, Math.min(availableParallelism(), Math.floor(cpus().length / 3))))
     await Promise.all(Array.from({ length: workers }, async () => {
       while (cursor < names.length) {
         const index = cursor++

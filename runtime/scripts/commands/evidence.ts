@@ -25,26 +25,39 @@ export function collectInventory(root: string, base: string) {
       message: result.error?.message ?? result.stderr.trim(), fix: 'Restore Git access and the required objects before collecting evidence.' }])
     return result.stdout.replace(/\n$/, '')
   }
-  const headResult = invoke(['rev-parse', '--verify', 'HEAD^{commit}'])
-  const head = headResult.status === 0 ? headResult.stdout.trim() : null
-  if (!head) {
-    const branch = invoke(['symbolic-ref', '-q', 'HEAD'])
-    const ref = branch.status === 0 ? invoke(['show-ref', '--verify', '--quiet', branch.stdout.trim()]) : null
-    if (branch.error || branch.status !== 0 || ref!.error || ref!.status !== 1) {
-      throw new CommandError('blocked', [{ code: 'head-unavailable', message: 'HEAD cannot resolve to a commit or an unborn branch.', fix: 'Restore the current branch before comparing.' }])
+  let head: string | null = null
+  let resolvedBase: ComparisonBase & { ref: string } | null = null
+  if (base !== 'empty') {
+    const pair = invoke(['rev-parse', '--verify', '--end-of-options', 'HEAD^{commit}', `${base}^{commit}`])
+    if (!pair.error && pair.status === 0) {
+      const lines = pair.stdout.trim().split(/\r?\n/)
+      if (lines.length === 2) {
+        head = lines[0]
+        resolvedBase = { ref: base, kind: 'commit', objectId: lines[1] }
+      }
     }
   }
-  let resolvedBase: ComparisonBase & { ref: string }
-  if (base === 'empty' && !head) resolvedBase = { ref: 'empty', kind: 'empty-tree', objectId: git(['hash-object', '-t', 'tree', '--stdin'], '') }
-  else {
-    const result = invoke(['rev-parse', '--verify', '--end-of-options', `${base}^{commit}`])
-    if (result.error || result.status !== 0) {
-      const shallow = git(['rev-parse', '--is-shallow-repository']) === 'true'
-      throw new CommandError('blocked', [{ code: 'base-unavailable', path: base,
-        message: shallow ? 'The required comparison base is unavailable in this shallow clone.' : 'The comparison base does not resolve to a commit.',
-        fix: shallow ? `Fetch the full origin history with git fetch --unshallow origin, then fetch the required base with git fetch origin ${base}.` : 'Fetch or select the required commit. Use --base empty only before the first commit.' }])
+  if (!resolvedBase) {
+    const headResult = invoke(['rev-parse', '--verify', 'HEAD^{commit}'])
+    head = headResult.status === 0 ? headResult.stdout.trim() : null
+    if (!head) {
+      const branch = invoke(['symbolic-ref', '-q', 'HEAD'])
+      const ref = branch.status === 0 ? invoke(['show-ref', '--verify', '--quiet', branch.stdout.trim()]) : null
+      if (branch.error || branch.status !== 0 || ref!.error || ref!.status !== 1) {
+        throw new CommandError('blocked', [{ code: 'head-unavailable', message: 'HEAD cannot resolve to a commit or an unborn branch.', fix: 'Restore the current branch before comparing.' }])
+      }
     }
-    resolvedBase = { ref: base, kind: 'commit', objectId: result.stdout.trim() }
+    if (base === 'empty' && !head) resolvedBase = { ref: 'empty', kind: 'empty-tree', objectId: git(['hash-object', '-t', 'tree', '--stdin'], '') }
+    else {
+      const result = invoke(['rev-parse', '--verify', '--end-of-options', `${base}^{commit}`])
+      if (result.error || result.status !== 0) {
+        const shallow = git(['rev-parse', '--is-shallow-repository']) === 'true'
+        throw new CommandError('blocked', [{ code: 'base-unavailable', path: base,
+          message: shallow ? 'The required comparison base is unavailable in this shallow clone.' : 'The comparison base does not resolve to a commit.',
+          fix: shallow ? `Fetch the full origin history with git fetch --unshallow origin, then fetch the required base with git fetch origin ${base}.` : 'Fetch or select the required commit. Use --base empty only before the first commit.' }])
+      }
+      resolvedBase = { ref: base, kind: 'commit', objectId: result.stdout.trim() }
+    }
   }
   const changes: (Inventory['changes'][number] & { source: string })[] = []
   function diff(source: string, args: string[]) {
@@ -56,7 +69,7 @@ export function collectInventory(root: string, base: string) {
       else changes.push({ source, status, path })
     }
   }
-  if (head) diff('committed', [resolvedBase.objectId, head])
+  if (head && head !== resolvedBase.objectId) diff('committed', [resolvedBase.objectId, head])
   diff('staged', ['--cached', head ?? resolvedBase.objectId])
   diff('unstaged', [])
   for (const path of git(['ls-files', '--others', '--exclude-standard', '-z']).split('\0').filter(Boolean)) changes.push({ source: 'new', status: 'A', path })

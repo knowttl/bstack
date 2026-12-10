@@ -39,7 +39,7 @@ test('seeded installer fixtures keep source edits, Git indexes and installed tre
 
 for (const scope of ['user', 'project']) {
   test(`copy install validates the complete package and exact ownership in isolated ${scope} scope`, async t => {
-    const f = await fixture(t)
+    const f = await fixture(t, false, scope === 'user')
     const selected = scope === 'user' ? f.home : f.project
     const args = ['--scope', scope, ...(scope === 'project' ? ['--project', f.project] : []), '--host', 'all']
     const sourceBefore = await inventory(f.source)
@@ -261,7 +261,7 @@ for (const broken of ['missing-resource', 'outside-resource', 'unpinned-runtime'
 }
 
 test('nested npm failure retains a recoverable stage and journal without activating or claiming ownership', async t => {
-  const f = await fixture(t, true)
+  const f = await fixture(t, true, true)
   const before = await inventory(f.source)
   const result = f.run('--scope', 'project', '--project', f.project, '--host', 'agents')
   assert.equal(result.status, 1, result.stdout)

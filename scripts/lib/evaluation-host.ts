@@ -205,9 +205,14 @@ export async function isolate(record: AdapterRecord, expectedSkillHash?: string 
   await verifyIsolation(isolation, 'without')
   if (mode === 'with') {
     if (record.stage === 'final') {
+      const installEnv: NodeJS.ProcessEnv = {
+        ...isolatedEnvironment(isolation),
+        ...(process.env.BSTACK_SEED_DIR ? { BSTACK_SEED_DIR: process.env.BSTACK_SEED_DIR } : {}),
+        ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {})
+      }
       const result = await runCommand({ root }, { executable: process.execPath,
         args: ['install/install.mjs', '--scope', 'user', '--host', 'agents', '--json'], cwd: '.',
-        versionArgs: ['--version'], timeoutMs: 120000 }, { env: isolatedEnvironment(isolation), outputLimitBytes: 16777216 })
+        versionArgs: ['--version'], timeoutMs: 120000 }, { env: installEnv, outputLimitBytes: 16777216 })
       record.installer = result
       if (result.status !== 'passed' || result.outputTruncated) fail('Final evaluation requires a completed release installer run.')
     } else for (const skill of isolation.skills) await cp(join(root, 'skills', skill), join(skillsPath, skill), { recursive: true, dereference: true })

@@ -120,7 +120,8 @@ Missing or unsupported arguments are a usage error (exit 3).`);
 }
 
 // runtime/scripts/commands/rule-proof.ts
-import { cp, lstat as lstat3, readFile as readFile2, rm, symlink, writeFile, realpath as realpath5, stat as stat5 } from "node:fs/promises";
+import { constants } from "node:fs";
+import { copyFile, mkdir as mkdir2, readdir as readdir2, readFile as readFile2, rm, symlink, writeFile, realpath as realpath5, stat as stat5 } from "node:fs/promises";
 import { dirname as dirname3, join as join5, relative as relative3 } from "node:path";
 
 // runtime/scripts/lib/paths.ts
@@ -318,7 +319,13 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
   const portable = inputs.repo === ".";
   const root = await realpath4(target.root);
   const evidenceFile = evidencePath ? await resolveLinks(resolve3(root, evidencePath), true) : null;
-  const gitlinks = new Map(readGit(root, ["ls-files", "--stage", "-z"]).stdout.split("\0").filter((entry) => entry.startsWith("160000 ")).map((entry) => [entry.slice(entry.indexOf("	") + 1), entry.split(" ")[1]]));
+  let gitlinks = null;
+  const getGitlinks = () => {
+    if (!gitlinks) {
+      gitlinks = new Map(readGit(root, ["ls-files", "--stage", "-z"]).stdout.split("\0").filter((entry) => entry.startsWith("160000 ")).map((entry) => [entry.slice(entry.indexOf("	") + 1), entry.split(" ")[1]]));
+    }
+    return gitlinks;
+  };
   const files = [];
   for (const path of [...new Set(paths)].sort()) {
     const resolved = await resolvePath(root, path, void 0, true);
@@ -332,7 +339,7 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
       const info = await stat3(resolved);
       let contentHash = null;
       if (info.isFile() && resolved !== evidenceFile) contentHash = hashBytes(await readFile(resolved));
-      else if (info.isDirectory() && gitlinks.has(path)) {
+      else if (info.isDirectory() && getGitlinks().has(path)) {
         const head = readGit(resolved, ["rev-parse", "--show-toplevel"]);
         const initialized = head.status === 0 && await realpath4(head.stdout.trim()) === resolved;
         const contents = initialized ? await fingerprint({ root: resolved }, {
@@ -341,7 +348,7 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
           inputs: portable ? { repo: "." } : {},
           evidencePath: evidenceFile
         }) : null;
-        contentHash = hashBytes(canonicalJSON({ gitlink: gitlinks.get(path), contents: contents?.fingerprint ?? null }));
+        contentHash = hashBytes(canonicalJSON({ gitlink: getGitlinks().get(path), contents: contents?.fingerprint ?? null }));
       }
       files.push({
         path,
@@ -606,6 +613,26 @@ async function capture(command, { cwd, timeoutMs, signal, env, outputLimitBytes,
 }
 
 // runtime/scripts/commands/rule-proof.ts
+async function copyFixtureTree(sourceRoot, sourceDir, destRoot, destDir) {
+  await mkdir2(destDir, { recursive: true });
+  const entries = await readdir2(sourceDir, { withFileTypes: true });
+  await Promise.all(entries.map(async (entry) => {
+    const source = join5(sourceDir, entry.name);
+    const destination = join5(destDir, entry.name);
+    if (entry.isDirectory()) return copyFixtureTree(sourceRoot, source, destRoot, destination);
+    if (entry.isFile()) return copyFile(source, destination, constants.COPYFILE_FICLONE);
+    if (entry.isSymbolicLink()) {
+      const resolved = await realpath5(source);
+      if (isInside(sourceRoot, resolved)) {
+        const copiedTarget = join5(destRoot, relative3(sourceRoot, resolved));
+        return symlink(relative3(dirname3(destination), copiedTarget), destination, (await stat5(resolved)).isDirectory() ? "dir" : "file");
+      }
+      const info = await stat5(resolved);
+      if (info.isDirectory()) return copyFixtureTree(sourceRoot, resolved, destRoot, destination);
+      return copyFile(resolved, destination, constants.COPYFILE_FICLONE);
+    }
+  }));
+}
 async function run(options) {
   if (!["check-plan", "check-id", "valid", "violation", "expect"].every((key) => options[key]?.trim()) || Boolean(options.replacement?.trim()) === Boolean(options["no-replacement"]?.trim())) {
     throw new CommandError("usage-error", [{ code: "missing-proof-options", message: "A proof needs a check plan, check ID, valid directory, violation directory, specific diagnostic and exactly one of the replacement that diagnostic names or the reason no replacement exists.", fix: "Supply --check-plan <file> --check-id <id> --valid <dir> --violation <dir> --expect <text> and either --replacement <file, type or function to use instead> or --no-replacement <reason>." }]);
@@ -636,14 +663,7 @@ async function run(options) {
       let reason = null;
       let status2 = "blocked";
       try {
-        await cp(sources[index], root, { recursive: true, dereference: true, filter: async (source, destination) => {
-          if (!(await lstat3(source)).isSymbolicLink()) return true;
-          const resolved = await realpath5(source);
-          if (!isInside(sources[index], resolved)) return true;
-          const copiedTarget = join5(root, relative3(sources[index], resolved));
-          await symlink(relative3(dirname3(destination), copiedTarget), destination, (await stat5(resolved)).isDirectory() ? "dir" : "file");
-          return false;
-        } });
+        await copyFixtureTree(sources[index], sources[index], root, root);
         execution = await runCommand({ root }, check.command, { signal: controller.signal });
         const normal = execution.toolVersion.status === "passed" && execution.exitCode !== null && !execution.error && !execution.signal && !execution.timedOut && !execution.cancelled;
         const output = `${execution.stdout}
@@ -1122,7 +1142,7 @@ import { spawnSync as spawnSync4 } from "node:child_process";
 import { extname as extname2 } from "node:path";
 
 // runtime/scripts/lib/document-references.ts
-import { readFile as readFile5, readdir as readdir2, stat as stat7 } from "node:fs/promises";
+import { readFile as readFile5, readdir as readdir3, stat as stat7 } from "node:fs/promises";
 import { dirname as dirname4, extname, join as join6, relative as relative4, resolve as resolve5 } from "node:path";
 
 // node_modules/marked/lib/marked.esm.js
@@ -2540,7 +2560,7 @@ async function checkLocalLink(root, source, href, documents = /* @__PURE__ */ ne
     if (documents.has(resolved) && documents.get(resolved) === null) return problem("Missing destination in proposed documents");
     let parent = root;
     for (const segment of local.split("/").filter(Boolean)) {
-      if (!(await readdir2(parent)).includes(segment)) {
+      if (!(await readdir3(parent)).includes(segment)) {
         if (documents.has(resolved)) {
           try {
             await stat7(join6(parent, segment));
@@ -2732,7 +2752,7 @@ function exactDiff(path, original, proposed) {
 }
 
 // runtime/scripts/lib/protected-write.ts
-import { readFile as readFile6, open, mkdir as mkdir2, rename as rename2, unlink, stat as stat8 } from "node:fs/promises";
+import { readFile as readFile6, open, mkdir as mkdir3, rename as rename2, unlink, stat as stat8 } from "node:fs/promises";
 import { basename, dirname as dirname5, join as join7 } from "node:path";
 import { randomUUID as randomUUID3 } from "node:crypto";
 async function fileBytes(path) {
@@ -2813,9 +2833,11 @@ async function durableFile(path, bytes, mode) {
   }
 }
 async function durableDirectory(directory, limitations) {
-  await mkdir2(directory, { recursive: true });
-  for (let path = directory; path !== dirname5(path); path = dirname5(path)) {
+  const created = await mkdir3(directory, { recursive: true });
+  if (!created) return;
+  for (let path = directory; ; path = dirname5(path)) {
     await syncDirectory(dirname5(path), limitations);
+    if (path === created || path === dirname5(path)) break;
   }
 }
 async function replaceFile(path, bytes, mode, limitations, beforeReplace, prepareTemporary, prefix = ".bstack") {
@@ -3340,10 +3362,50 @@ function sharedPath(left, right) {
   }
   return null;
 }
+function validPath(path) {
+  if (!path) return false;
+  const segments = path.split("/");
+  for (const segment of segments) {
+    if (!segment || segment === "." || segment === "..") return false;
+  }
+  return true;
+}
+function addClosure(states, state, target, seen, stamp) {
+  if (seen[state] === stamp) return;
+  seen[state] = stamp;
+  target.push(state);
+  const edges = states[state];
+  for (let index = 0; index < edges.length; index++) {
+    if (edges[index].symbol === null) addClosure(states, edges[index].to, target, seen, stamp);
+  }
+}
 function matchesPath(glob, path) {
-  const states = Array.from(path, (character, index) => [{ to: index + 1, symbol: character }]);
-  states.push([]);
-  return sharedPath(glob, { states, end: states.length - 1 }) !== null;
+  if (!validPath(path)) return false;
+  const { states, end } = glob;
+  const seen = new Uint8Array(states.length);
+  let stamp = 1;
+  let active = [];
+  let next = [];
+  addClosure(states, 0, active, seen, stamp);
+  for (const character of path) {
+    stamp = stamp === 255 ? 1 : stamp + 1;
+    if (stamp === 1) seen.fill(0);
+    next.length = 0;
+    for (let i = 0; i < active.length; i++) {
+      const edges = states[active[i]];
+      for (let j2 = 0; j2 < edges.length; j2++) {
+        const edge = edges[j2];
+        if (edge.symbol !== null && accepts(edge.symbol, character)) {
+          addClosure(states, edge.to, next, seen, stamp);
+        }
+      }
+    }
+    if (!next.length) return false;
+    const swap = active;
+    active = next;
+    next = swap;
+  }
+  return active.includes(end);
 }
 
 // runtime/scripts/commands/measure.ts

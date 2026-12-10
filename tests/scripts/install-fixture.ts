@@ -1,22 +1,56 @@
 import assert from 'node:assert/strict'
-import { cpSync, readFileSync, readlinkSync } from 'node:fs'
+import { chmodSync, cpSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { copyFile, cp, lstat, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { devNull } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { selectCommand } from '../../runtime/scripts/lib/run.ts'
-import { cloneSeed } from './fixture-seed.ts'
+import { cloneSeed, sharedSeedSync } from './fixture-seed.ts'
 import { runWorkerScript } from './discovery-fixture.ts'
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const rootInstallerEntry = join(root, 'install/install.mjs')
 const rootInstallerBytes = readFileSync(rootInstallerEntry, 'utf8')
 const rootModulesPath = join(root, 'node_modules')
+const installInterruptHook = join(root, 'tests/inputs/install-interrupt.mjs')
 
 const npmCommand = await selectCommand('npm', [])
+const fakeNpmBinDir = process.platform === 'win32' ? null : sharedSeedSync('install-fake-npm', directory => {
+  const realNpm = spawnSync('which', ['npm'], { encoding: 'utf8' }).stdout.trim()
+  const version = spawnSync(npmCommand.executable, [...npmCommand.args, '--version'], { encoding: 'utf8' }).stdout.trim()
+  const bin = join(directory, 'bin')
+  mkdirSync(bin, { recursive: true })
+  const shimPath = join(bin, 'npm')
+  const script = `#!/bin/sh
+if [ "$1" = "--version" ]; then
+  printf '%s\\n' ${JSON.stringify(version)}
+  exit 0
+fi
+if [ "$1" = "ci" ] && [ -f package.json ] && [ -f package-lock.json ]; then
+  tarball=$(sed -n 's/^[[:space:]]*"resolved":[[:space:]]*"file:\\([^"]*\\)".*/\\1/p' package-lock.json | head -n 1)
+  if [ -n "$tarball" ] && [ -f "$tarball" ]; then
+    rm -rf node_modules
+    mkdir -p node_modules/lavish-axi
+    tar -xzf "$tarball" --strip-components=1 -C node_modules/lavish-axi || exit $?
+    if [ -f node_modules/lavish-axi/install.mjs ]; then
+      if [ "\${BSTACK_FIXTURE_RUNTIME_FAIL:-}" = "0" ]; then
+        exit 0
+      fi
+      rm -rf node_modules
+      echo 'npm error Missing script: "missing-nested-command"' >&2
+      exit 1
+    fi
+    exit 0
+  fi
+fi
+exec ${JSON.stringify(realNpm)} "$@"
+`
+  writeFileSync(shimPath, script, 'utf8')
+  chmodSync(shimPath, 0o755)
+})
 async function publishTarball(from: string, to: string) {
   if (from === to) return
   const temp = `${to}.${randomUUID()}.tmp`
@@ -41,25 +75,28 @@ export function command(executable: string, args: readonly string[], cwd: string
   return result
 }
 
-export async function fixture(t: import('node:test').TestContext, failRuntime = false) {
+export async function fixture(t: import('node:test').TestContext, failRuntime = false, realNpm = false) {
   const directory = await cloneSeed(t, installerInputs.map(path => join(root, path)), ['installer', failRuntime], async seed => {
     await prepareFixture(seed, failRuntime)
     for (const name of ['home', 'project']) await rm(join(seed, name), { recursive: true, force: true })
   }, async (seed, directory) => {
     cpSync(join(seed, 'source'), join(directory, 'source'), { recursive: true, verbatimSymlinks: true })
-    cpSync(join(seed, 'dependency'), join(directory, 'dependency'), { recursive: true, verbatimSymlinks: true })
+    if (!process.env.BSTACK_SEED_DIR) cpSync(join(seed, 'dependency'), join(directory, 'dependency'), { recursive: true, verbatimSymlinks: true })
     if (!failRuntime) cpSync(join(seed, 'upgrade'), join(directory, 'upgrade'), { recursive: true, verbatimSymlinks: true })
   })
   for (const name of ['home', 'project']) await mkdir(join(directory, name))
-  return fixtureContext(directory)
+  return fixtureContext(directory, realNpm)
 }
 
-export function fixtureContext(directory: string) {
+export function fixtureContext(directory: string, realNpm = false) {
   const checkout = join(directory, 'source')
   const home = join(directory, 'home')
   const project = join(directory, 'project')
   const { NODE_TEST_CONTEXT, ...inherited } = process.env
-  const env: NodeJS.ProcessEnv = { ...inherited, HOME: home, USERPROFILE: home, XDG_CACHE_HOME: join(home, 'cache'), LOCALAPPDATA: join(home, 'cache'),
+  const pathEnv = !realNpm && fakeNpmBinDir
+    ? `${join(fakeNpmBinDir, 'bin')}${delimiter}${inherited.PATH ?? ''}`
+    : inherited.PATH
+  const env: NodeJS.ProcessEnv = { ...inherited, PATH: pathEnv, HOME: home, USERPROFILE: home, XDG_CACHE_HOME: join(home, 'cache'), LOCALAPPDATA: join(home, 'cache'),
     npm_config_cache: process.env.BSTACK_SEED_DIR ? join(process.env.BSTACK_SEED_DIR, `npm-cache-${process.pid}`) : join(home, 'npm-cache'),
     npm_config_userconfig: join(home, 'npmrc'), npm_config_offline: 'true',
     npm_config_update_notifier: 'false', npm_config_progress: 'false', npm_config_loglevel: 'error',
@@ -246,151 +283,9 @@ export async function upgradeRuntime(f: Awaited<ReturnType<typeof fixture>>) {
 }
 
 export async function interrupt(f: Pick<Awaited<ReturnType<typeof fixture>>, 'directory' | 'env'>, boundary: string) {
-  const hook = join(f.directory, 'interrupt.mjs')
-  await writeFile(hook, `import fs from 'node:fs/promises'
-import { syncBuiltinESMExports } from 'node:module'
-import { dirname, join } from 'node:path'
-const rename = fs.rename
-const unlink = fs.unlink
-const copyFile = fs.copyFile
-const rmdir = fs.rmdir
-const writeFile = fs.writeFile
-const open = fs.open
-const boundary = ${JSON.stringify(boundary)}
-let edited = false
-fs.open = async (path, ...args) => {
-  const handle = await open(path, ...args)
-  const name = String(path)
-  const kind = boundary.split(':')[1]
-  if (boundary.startsWith('partial-writer:') && name.includes('.bstack-recovery-.bstack-install' + (kind === 'ownership' ? '' : '-' + kind) + '.json-')) {
-    const write = handle.writeFile.bind(handle)
-    handle.writeFile = async bytes => {
-      if (kind === 'cleanup') {
-        try { await fs.access(join(dirname(path), '.bstack-install-cleanup.json')) } catch { return write(bytes) }
-      }
-      await write(bytes.subarray(0, boundary.endsWith(':empty') ? 0 : Math.floor(bytes.length / 2)))
-      process.exit(86)
-    }
-  }
-  return handle
-}
-fs.writeFile = async (path, bytes, options) => {
-  if (boundary === 'partial-backup' && String(path).replaceAll('\\\\', '/').includes('/.bstack-backup-')) {
-    await writeFile(path, bytes.subarray(0, Math.floor(bytes.length / 2)), options)
-    process.exit(86)
-  }
-  return writeFile(path, bytes, options)
-}
-fs.copyFile = async (from, to) => {
-  if (boundary === 'partial-temp' && String(to).replaceAll('\\\\', '/').includes('/repo-audit/.bstack-install-') && String(to).endsWith('.tmp')) {
-    const bytes = await fs.readFile(from)
-    await fs.writeFile(to, bytes.subarray(0, Math.floor(bytes.length / 2)))
-    process.exit(86)
-  }
-  return copyFile(from, to)
-}
-fs.rename = async (from, to) => {
-  if (boundary === 'different-filesystems' && String(to).replaceAll('\\\\', '/').endsWith('/skills/repo-audit/node_modules') && !String(from).startsWith(join(dirname(dirname(to)), '.bstack-stage-'))) {
-    throw Object.assign(new Error('cross-device runtime activation'), { code: 'EXDEV' })
-  }
-  if (boundary === 'link-prepared' && String(from).endsWith('.tmp') && String(to).endsWith('.bstack-install-journal.json')) {
-    const value = JSON.parse(await fs.readFile(from, 'utf8'))
-    if (value.linkStage) process.exit(86)
-  }
-  if (boundary === 'link-runtime' && String(to).replaceAll('\\\\', '/').endsWith('/skills/repo-audit/node_modules')) {
-    await rename(from, to)
-    process.exit(86)
-  }
-  if (boundary === 'migrate-exchange' && String(from).replaceAll('\\\\', '/').includes('/.bstack-stage-') && String(to).replaceAll('\\\\', '/').includes('/.bstack-backup-')) process.exit(86)
-  if (boundary === 'migrate-aside' && String(to).replaceAll('\\\\', '/').includes('/.bstack-backup-')) {
-    await rename(from, to)
-    process.exit(86)
-  }
-  if (boundary === 'migrate-pause' && String(from).endsWith('.tmp') && String(to).endsWith('.bstack-install-journal.json') && JSON.parse(await fs.readFile(from, 'utf8')).linkStage) {
-    await writeFile(join(${JSON.stringify(f.directory)}, 'paused'), '')
-    while (!await fs.access(join(${JSON.stringify(f.directory)}, 'release')).then(() => true, () => false)) await new Promise(resolve => setTimeout(resolve, 50))
-  }
-  if (boundary === 'link-activate' && String(to).replaceAll('\\\\', '/').endsWith('/skills/repo-audit') && (await fs.lstat(from)).isSymbolicLink()) {
-    await rename(from, to)
-    process.exit(86)
-  }
-  if (boundary.startsWith('writer-') && String(from).endsWith('.tmp')) {
-    const value = JSON.parse(await fs.readFile(from, 'utf8'))
-    if (boundary === 'writer-' + value.state || boundary === 'writer-cleanup' && value.entries || boundary === 'writer-ownership' && value.mode === 'copy') process.exit(86)
-  }
-  const result = await rename(from, to)
-  const path = String(to).replaceAll('\\\\', '/')
-  if (boundary === 'cleanup-saved' && path.endsWith('/.bstack-install-cleanup.json')) process.exit(86)
-  if (path.endsWith('/.bstack-install.json') && boundary.startsWith('cleanup-receipt-') && path.includes('/.' + boundary.slice('cleanup-receipt-'.length) + '/')) {
-    try {
-      await fs.access(join(dirname(to), '../../.bstack-install-cleanup.json'))
-      if (!JSON.parse(await fs.readFile(to, 'utf8')).acceptedAdoption) process.exit(86)
-    } catch {}
-  }
-  if (path.endsWith('/.bstack-install-journal.json')) {
-    const journal = JSON.parse(await fs.readFile(to, 'utf8'))
-    if (boundary === journal.state) process.exit(86)
-    if (boundary === 'agents-' + journal.state && path.includes('/.agents/')) process.exit(86)
-    if (boundary === 'agents-stage-failure' && journal.state === 'staging' && path.includes('/.agents/')) throw Object.assign(new Error('Fixture staging failure'), { code: 'EACCES' })
-    if (boundary === 'earlier-host-edit' && journal.state === 'prepared' && path.includes('/.agents/')) await fs.writeFile(join(dirname(to), '../../.claude/skills/repo-audit/SKILL.md'), 'Later host edit\\n')
-  }
-  if (boundary === 'ownership-adopt' && path.endsWith('/.bstack-install.json') && JSON.parse(await fs.readFile(to, 'utf8')).acceptedAdoption) process.exit(86)
-  if (boundary === 'agents-ownership-adopt' && path.includes('/.agents/') && path.endsWith('/.bstack-install.json') && JSON.parse(await fs.readFile(to, 'utf8')).acceptedAdoption) process.exit(86)
-  if (boundary === 'moved-cleanup-edit' && path.endsWith('/.bstack-install.json') && JSON.parse(await fs.readFile(to, 'utf8')).runtime?.version === '0.1.79') {
-    const journal = JSON.parse(await fs.readFile(join(dirname(to), '.bstack-install-journal.json'), 'utf8'))
-    await fs.writeFile(join(journal.stage, 'previous-runtime/keep.txt'), 'Cleanup runtime edit\\n')
-  }
-  if (boundary === 'approved-file-rename' && path.endsWith('/repo-audit/SKILL.md')) process.exit(86)
-  if (boundary === 'approved-addition-rename' && path.endsWith('/repo-audit/added.md')) process.exit(86)
-  if (boundary === 'copy-rename' && path.endsWith('/skills/repo-audit')) process.exit(86)
-  if (boundary === 'copy-edit' && path.endsWith('/skills/repo-audit')) await fs.writeFile(join(to, 'SKILL.md'), 'Late user edit\\n')
-  if (boundary === 'ownership-edit' && !edited && path.endsWith('/.bstack-install.json')) {
-    edited = true
-    await fs.writeFile(join(dirname(to), 'repo-audit/current.md'), 'Late user edit\\n')
-  }
-  if (boundary === 'file-rename' && path.endsWith('/repo-audit/current.md')) process.exit(86)
-  if (boundary === 'runtime-backup' && path.endsWith('/previous-runtime')) process.exit(86)
-  if (boundary === 'runtime-rename' && path.endsWith('/repo-audit/node_modules')) process.exit(86)
-  return result
-}
-fs.unlink = async path => {
-  if (boundary === 'link-unlink' && String(path).replaceAll('\\\\', '/').endsWith('/skills/repo-audit') && (await fs.lstat(path)).isSymbolicLink()) {
-    await unlink(path)
-    process.exit(86)
-  }
-  const normalized = String(path).replaceAll('\\\\', '/')
-  if (boundary === 'cleanup-failure-agents' && normalized.includes('/.agents/') && normalized.includes('/.bstack-stage-') && normalized.endsWith('/SKILL.md')) throw Object.assign(new Error('Fixture cleanup failure'), { code: 'EACCES' })
-  const result = await unlink(path)
-  if (boundary === 'partial-runtime-uninstall' && normalized.includes('/repo-audit/node_modules/')) process.exit(86)
-  if (boundary === 'partial-runtime-cleanup' && normalized.includes('/previous-runtime/')) process.exit(86)
-  for (const host of ['claude', 'agents']) {
-    if (normalized.includes('/.' + host + '/')) {
-      if (boundary === 'cleanup-file-' + host && normalized.includes('/.bstack-stage-') && normalized.endsWith('/SKILL.md')) process.exit(86)
-      if (boundary === 'cleanup-journal-' + host && normalized.endsWith('/.bstack-install-journal.json')) process.exit(86)
-      if (boundary === 'cleanup-ownership-' + host && normalized.endsWith('/.bstack-install.json')) process.exit(86)
-    }
-  }
-  if (boundary === 'file-remove' && String(path).replaceAll('\\\\', '/').endsWith('/repo-audit/current.md')) process.exit(86)
-  return result
-}
-fs.rmdir = async path => {
-  const result = await rmdir(path)
-  const normalized = String(path).replaceAll('\\\\', '/')
-  for (const host of ['claude', 'agents']) {
-    if (normalized.includes('/.' + host + '/') && normalized.includes('/.bstack-stage-')) {
-      try {
-        await fs.access(normalized.slice(0, normalized.indexOf('/.' + host + '/')) + '/.bstack-install-cleanup.json')
-        if (boundary === 'cleanup-runtime-' + host && normalized.endsWith('/previous-runtime')) process.exit(86)
-        if (boundary === 'cleanup-staged-runtime-' + host && normalized.endsWith('/node_modules')) process.exit(86)
-      } catch {}
-    }
-  }
-  if (boundary === 'runtime-remove' && String(path).replaceAll('\\\\', '/').endsWith('/repo-audit/node_modules')) process.exit(86)
-  return result
-}
-syncBuiltinESMExports()
-`)
-  f.env.NODE_OPTIONS = `--import=${JSON.stringify(hook)}`
+  f.env.BSTACK_TEST_INTERRUPT_BOUNDARY = boundary
+  f.env.BSTACK_TEST_INTERRUPT_DIR = f.directory
+  f.env.NODE_OPTIONS = `--import=${JSON.stringify(installInterruptHook)}`
 }
 
 export async function editOnVersionCheck(f: Pick<Awaited<ReturnType<typeof fixture>>, 'directory'>, directory: string, path: string, contents: string, check: number) {

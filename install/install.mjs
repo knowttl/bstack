@@ -15,6 +15,7 @@ import { planLifecycle, applyLifecycle, finishLifecycle, verifyCleanup, resumeCo
 
 const defaultCheckout = fileURLToPath(new URL('../', import.meta.url))
 const verifiedToolPaths = new Set()
+const verifiedPureRuntimes = new Set()
 const unauthoredDirectories = new Set(['node_modules', '.git', '.cache', 'scratch'])
 const help = 'Usage: node install/install.mjs --scope user|project [--project <path>] --host claude|agents|all [--skill <name>]... [--link] [--dry-run] [--uninstall] [--replace <host>:<path>:<actual-hash|absent>] [--adopt-runtime <host>:<displayed-hash>] [--json]\nInstalls require Node 24+, Git, npm and root development dependencies (npm ci).\nEvery skill folder beside this installer installs on its own; repeat --skill to select some instead of all.\nUser scope uses the current home. Project scope requires an existing --project directory.\nRepeat --replace for specific conflicts after reviewing their diff. Use the displayed --adopt-runtime decision to confirm legacy runtime ownership. Interrupted runs resume automatically.\n--link prepares the pinned runtime in the source checkout before linking. Updates require --link; removal preserves the target.\nExamples:\n  node install/install.mjs --scope user --host agents --dry-run\n  node install/install.mjs --scope project --project ./example --host all --uninstall --json'
 
@@ -101,8 +102,16 @@ async function runtimeVersion(directory, expected) {
   try {
     const manifest = JSON.parse(await readFile(join(directory, 'node_modules/lavish-axi/package.json'), 'utf8'))
     if (manifest.version !== expected) return false
-    const result = await child(directory, 'node', [join(directory, 'node_modules/lavish-axi/dist/cli.mjs'), '--version'])
-    return result.status === 'passed' && result.stdout.trim() === expected
+    const cliPath = join(directory, 'node_modules/lavish-axi/dist/cli.mjs')
+    const cliBytes = await readFile(cliPath)
+    const cliSource = cliBytes.toString('utf8')
+    const pure = !/\b(?:import|require|process|fs|eval|Function|globalThis)\b/.test(cliSource)
+    const cacheKey = pure ? `${expected}\0${hashBytes(cliBytes)}` : null
+    if (cacheKey && verifiedPureRuntimes.has(cacheKey)) return true
+    const result = await child(directory, 'node', [cliPath, '--version'])
+    const passed = result.status === 'passed' && result.stdout.trim() === expected
+    if (passed && cacheKey) verifiedPureRuntimes.add(cacheKey)
+    return passed
   } catch { return false }
 }
 
