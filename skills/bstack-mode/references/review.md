@@ -37,4 +37,6 @@ When the file is absent, this bar alone applies.
 
 List blocking findings first, each with its trigger, wrong result, reproduction and suggested fix.
 List follow-ups after them in one line each.
+End each finding with a `Rung:` line naming the highest rung of the [constraint ladder](../SKILL.md#non-negotiables) that stops the whole class.
+The rung never changes whether a finding blocks.
 End with the checks you ran and their results, and say plainly when nothing blocks.
