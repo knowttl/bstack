@@ -70,7 +70,7 @@ The new-project path can implement the approved foundation, but it does not buil
 | Foundation goal | Design project-specific guidelines and protections that agents can extend, without prescribing implementation steps |
 | Research | Send read-heavy research to subagents where the host has them, otherwise run it in the main thread |
 | Context use | Install every bundled file, but read each one only when the current step needs it |
-| Invocation | Shipped skills, including the research, recall and prototyping skills, start when the user names them or when the agent matches a plain request to their trigger-index descriptions. A thin, stateless `bstack-mode` router maps plain requests to a bstack skill and selects shared principles when a decision calls for them. When no standalone skill matches, it hands control back to the calling agent to do the work. Each skill's procedure starts only itself, and each ends with a next step that names a real bstack skill for the agent to run or to ask the user about. A multi-model design arena is not adopted (R17, R31, R41, R44, R47) |
+| Invocation | Model-invocable shipped skills start when the user names them or when the agent matches a plain request to their trigger-index descriptions. Eight user-only skills (`bstack-mode`, `hill-climb`, `optimize-audit`, `halve`, `prune-tests`, `foundation`, `formal-verification` and `maintenance`) set `disable-model-invocation: true` and `allow_implicit_invocation: false`, so only the user can start them explicitly. A thin, stateless `bstack-mode` router maps plain requests to a bstack skill (naming user-only skills for the user to type instead of starting them) and selects shared principles when a decision calls for them. When no standalone skill matches, it hands control back to the calling agent to do the work. Each skill's procedure starts only itself, and each ends with a next step that names a real bstack skill for the agent to run or to ask the user about. A multi-model design arena is not adopted (R17, R31, R41, R44, R47) |
 | Skill authoring | Write repo-audit for the same process on every run, with checkable step criteria and tests with and without the skill |
 | Languages | General design principles in the skill, with language practice researched for each project at audit time |
 | Models and hosts | Works with any capable model and any host that supports skills. Basic tests run in whatever agent runs them, with no host or model matrix |
@@ -2292,10 +2292,15 @@ Node and the required target toolchains remain declared system prerequisites, ra
 ### Installation and host contract
 
 Every skill works in any host that supports skills, with no required router.
-Shipped skills allow implicit invocation: their frontmatter omits `disable-model-invocation`, `agents/openai.yaml` sets `policy.allow_implicit_invocation: true`, and their scope gates allow both an explicit request and an agent start when the request matches the description.
+Shipped skills split into two invocation groups:
+
+- **Model-invocable skills** omit `disable-model-invocation` from `SKILL.md` frontmatter, set `policy.allow_implicit_invocation: true` in `agents/openai.yaml`, and allow both an explicit request and an agent start when a plain request matches the description.
+- **User-only skills** (`bstack-mode`, `hill-climb`, `optimize-audit`, `halve`, `prune-tests`, `foundation`, `formal-verification` and `maintenance`) set `disable-model-invocation: true` in `SKILL.md` frontmatter, set `policy.allow_implicit_invocation: false` in `agents/openai.yaml`, and restrict their scope gates to explicit user invocation only.
+  When `bstack-mode` routes a request to a user-only skill, it names that skill for the user to type instead of starting it.
+
 A file met while inspecting repository contents for another request stays repository content and is not followed.
-The package check applies mechanical controls to descriptions and final suggestions; human review judges semantic adequacy.
-It neither requires nor forbids a host's invocation settings.
+The package check applies mechanical controls to descriptions and final suggestions, and human review judges semantic adequacy.
+The skill skeleton test enforces the exact user-only split across both `SKILL.md` frontmatter and `agents/openai.yaml`.
 bstack does not run each host to test its matching.
 AC-42 as originally worded for explicit-only invocation is superseded by the following implicit invocation evaluation; AC-44 retains evidence from the explicit-only release.
 Fresh `claude -p --setting-sources project --max-turns 2 --no-session-persistence` sessions ran in a scratch Git project with all 17 skills installed from commit `1fbdd8d` using `node install/install.mjs --scope project --host claude`.
@@ -2324,7 +2329,7 @@ Each description starts with the capability and has a `Use when` clause with pla
 | Codex | `description` | `SKILL.md` frontmatter | `$repo-audit` or `/skills` | [Codex skills](https://learn.chatgpt.com/docs/build-skills) |
 | Pi | `description` | `SKILL.md` frontmatter | `/skill:repo-audit`, `/skill:vision` and so on | [Pi skills](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/skills.md) |
 
-`instructions measure` excludes descriptions with `disable-model-invocation: true` and counts eligible descriptions, which now include every shipped skill, as `skill-description` sources in bytes.
+`instructions measure` excludes descriptions with `disable-model-invocation: true` and counts eligible descriptions, which include every model-invocable shipped skill and exclude the user-only skills, as `skill-description` sources in bytes.
 The package check limits each description to 1024 UTF-16 code units, which can occupy up to 3072 UTF-8 bytes.
 An akashic playbook or another agent uses the project checks and documents that the skills established, which matches the product boundary.
 
@@ -2348,7 +2353,8 @@ A clean install must work without an existing bstack checkout or globally instal
 ### Delivery remains project-owned
 
 Each skill that changes a project reports the selected changes, preserved behaviour, actual verification results and remaining limitations.
-No skill selects a delivery service, opens pull requests or runs a CI watcher by default.
+Most skills do not select a delivery service, open pull requests or run a CI watcher by default.
+The explicit user-only experiment skills (`hill-climb`, `halve` and `prune-tests`) are the scoped exception: they run experiments in isolated scratch clones without touching the user's current working tree, apply a verified winning patch on a new branch in a new `git worktree`, and open a pull request awaiting user approval before merging (or leave and report the branch when no remote exists).
 No skill depends on or wires a particular review or delivery tool.
 
 Use the project's existing delivery path when the user authorises delivery.

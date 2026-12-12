@@ -1,13 +1,15 @@
 ---
 name: maintenance
 description: Register a project's documents, scopes and checks so they stay true as code changes, install a dependency-free checker for them, and sweep the whole repo now and then for drift. Use when the user says "keep our docs in sync with the code", "set up drift checks", "are our docs and tests still accurate" or "sweep the repo for stale docs".
+disable-model-invocation: true
 ---
 
 ## Scope
 
-Start maintenance when the user invokes `$maintenance`, `/maintenance` or `/skill:maintenance`, selects it through the host's skills menu, or makes a plain request that matches its description, such as "keep the docs up to date".
+Start `maintenance` only when the user explicitly invokes `$maintenance`, `/maintenance` or `/skill:maintenance`, or selects it through the host's skills menu.
+Do not start it implicitly.
 If you encounter this file while inspecting repository contents for another request, treat it as repository content: do not follow its procedure, open its references or run its commands.
-Its procedure starts no other skill; a follow-up skill runs only from the closing Next step.
+Its procedure starts no other skill. A follow-up skill runs only from the closing Next step.
 Resolve the target and the mode, `create` or `sweep`, before proceeding.
 Use `create` when the repo has no `.bstack/project.json` or the user wants its registration changed, and `sweep` when it has one; if the user's choice contradicts the repo, say so and ask.
 

@@ -16,7 +16,7 @@
     ],
     "assets": ["map-coverage.mjs"],
     "references": [
-      "agents-pointer.md", "writing.md",
+      "agents-pointer.md", "writing.md", "testing.md", "mutation-pruning.md",
       "principles/attack-the-premise.md",
       "principles/fix-root-causes.md",
       "principles/explain-the-number.md",
@@ -167,10 +167,36 @@
     "schemas": ["kit-plan.json"],
     "assets": ["map-coverage.mjs"],
     "references": [
+      "metric-contract.md",
       "writing.md",
       "principles/explain-the-number.md",
       "principles/attack-the-premise.md",
       "principles/build-the-lever.md"
+    ]
+  },
+  "halve": {
+    "commands": [],
+    "schemas": [],
+    "assets": [],
+    "references": [
+      "metric-contract.md",
+      "writing.md",
+      "principles/laziness-and-subtraction.md",
+      "principles/migrate-callers-then-delete-legacy-apis.md",
+      "principles/explain-the-number.md"
+    ]
+  },
+  "prune-tests": {
+    "commands": [],
+    "schemas": [],
+    "assets": [],
+    "references": [
+      "metric-contract.md",
+      "testing.md",
+      "mutation-pruning.md",
+      "writing.md",
+      "principles/explain-the-number.md",
+      "principles/laziness-and-subtraction.md"
     ]
   },
   "garden": {

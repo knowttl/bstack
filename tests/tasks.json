@@ -15,6 +15,7 @@
   "history": ["tests/scripts/history.test.ts"],
   "lint-boundaries": ["tests/scripts/lint-boundaries.test.ts"],
   "mutation-pruning": ["tests/scripts/mutation-pruning.test.ts"],
+  "one-line-skills": ["tests/scripts/one-line-skills.test.ts"],
   "optimize-skills": ["tests/scripts/optimize-skills.test.ts"],
   "review-standard": ["tests/scripts/review-standard.test.ts"],
   "verification-constraints": ["tests/scripts/verification-constraints.test.ts"],

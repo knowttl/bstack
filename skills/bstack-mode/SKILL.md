@@ -1,11 +1,13 @@
 ---
 name: bstack-mode
 description: Route a plain request to the right bstack skill and apply bstack's shared engineering principles without loading every skill. Use when the user says "use bstack-mode", "which bstack skill fits this", "harden this repo with bstack", wants one consistent bstack entry point, or asks for bstack principles to guide debugging, refactoring or retry behaviour.
+disable-model-invocation: true
 ---
 
 ## Scope
 
-Start `bstack-mode` when the user invokes `/bstack-mode`, `$bstack-mode` or `/skill:bstack-mode`, asks for one entry point into bstack, or asks for its principles to guide debugging, refactoring or retry behaviour.
+Start `bstack-mode` only when the user explicitly invokes `/bstack-mode`, `$bstack-mode` or `/skill:bstack-mode`, or selects it through the host's skills menu.
+Do not start it implicitly.
 This skill is a thin, stateless router over bstack's skills and selects principles for specific engineering decisions.
 It holds no execution playbooks, edits no files and opens no pull requests.
 
@@ -22,33 +24,39 @@ Apply these rules whenever routing or running bstack work:
 
 ## Route to the right skill
 
-Pick the single skill (or at most two in sequence) that matches the request, then hand off to it by name.
-Do not force a standalone skill on a near-match when the request is ordinary coding, a tiny direct edit, marketing copy or a general question outside this codebase; leave those on the calling agent instead.
+Pick the single skill (or at most two in sequence) that matches the request.
+For a `model` skill below, hand off to it by name.
+For a `user-only` skill below, do not start it yourself.
+Name the user-only skill (with a one-line example invocation) for the user to type instead.
+Do not force a standalone skill on a near-match when the request is ordinary coding, a tiny direct edit, marketing copy or a general question outside this codebase.
+Leave those on the calling agent instead.
 
-| User intent | Skill |
-|---|---|
-| First look at a repo, "what should I set up next?", lock-down scorecard | `/repo-audit` |
-| Draft, revise or stress-test a repository's `VISION.md` (purpose, users, non-goals; not feature designs or marketing blurbs) | `/vision` |
-| Define domain terms or fix inconsistent naming in `GLOSSARY.md` | `/glossary` |
-| Design or audit module boundaries, dependencies, shared edit targets or ADRs (not feature specs or user stories) | `/architecture` |
-| Scaffold a brand-new empty project or first working version for an approved idea (pick stack, layout and setup commands) | `/foundation` |
-| Create or maintain a real-product verification kit, audit slow, flaky or mocked tests, or add comment/slop checks | `/verification` (`create` or `maintain`) |
-| Turn a repeated mistake from commits, PRs or transcripts into a proven check | `/verification correct` |
-| Garden the repo: find weeds that recur twice or more across its history and code (reverts, workaround markers, skipped tests, god files, test-map gaps) and route each to its owner, or stop with no action | `/garden` |
-| Plain improvement requests: improve this repo, prune dead code, simplify, cut complexity or polish the product, as read-only disjoint units that can be fixed in parallel | `/garden` |
-| Prove a high-stakes concurrency, retry, lock or state-machine property with a model checker, maintain a formal suite, or chart a TLC counterexample trace | `/formal-verification` |
-| Register docs and code scopes, set up doc-drift checks, or sweep the whole repo for stale docs and checks | `/maintenance` (`create` or `sweep`) |
-| Create, slim down or audit `AGENTS.md` / `CLAUDE.md` pointers | `/agents-md` |
-| Create or audit a repository's `README.md` for clarity, installation and agent setup | `/readme` |
-| Interview, research and draft an approved feature or project design document (stories, acceptance cases, non-functional targets, failure modes, build stages) ready for `/plan` | `/design` |
-| Break an approved design into small, verifiable PR units, or check and update an implementation plan against its design | `/plan` |
-| Compare 2-3 throwaway design approaches in scratch with real measurements | `/prototype` |
-| Find what is slow or bottlenecked in a job, service or workload, rank optimization options and report trade-offs read-only | `/optimize-audit` |
-| Iteratively improve a frozen performance metric in scratch clones and return a reviewed patch | `/hill-climb` |
-| Explain how part of this codebase works (mechanics only, cited to code) | `/how` |
-| Explain why code, a rule, a pin or a decision exists in this codebase (motive from git history, PRs or tickets) | `/why` |
-| Build a cited mental model covering both how part of this codebase works and why it is built that way (choose `/teach`, not `/how` or `/why`, when both are requested) | `/teach` |
-| Catch up from past Claude Code or Codex transcripts for this project | `/recall` |
+| User intent | Skill | Start |
+|---|---|---|
+| First look at a repo, "what should I set up next?", lock-down scorecard | `/repo-audit` | `model` |
+| Draft, revise or stress-test a repository's `VISION.md` (purpose, users, non-goals, not feature designs or marketing blurbs) | `/vision` | `model` |
+| Define domain terms or fix inconsistent naming in `GLOSSARY.md` | `/glossary` | `model` |
+| Design or audit module boundaries, dependencies, shared edit targets or ADRs (not feature specs or user stories) | `/architecture` | `model` |
+| Scaffold a brand-new empty project or first working version for an approved idea (pick stack, layout and setup commands) | `/foundation` | `user-only` |
+| Create or maintain a real-product verification kit, audit slow, flaky or mocked tests, or add comment/slop checks | `/verification` (`create` or `maintain`) | `model` |
+| Turn a repeated mistake from commits, PRs or transcripts into a proven check | `/verification correct` | `model` |
+| Garden the repo: find weeds that recur twice or more across its history and code (reverts, workaround markers, skipped tests, god files, test-map gaps) and route each to its owner, or stop with no action | `/garden` | `model` |
+| Plain improvement requests: improve this repo, prune dead code, simplify, cut complexity or polish the product, as read-only disjoint units that can be fixed in parallel | `/garden` | `model` |
+| Prove a high-stakes concurrency, retry, lock or state-machine property with a model checker, maintain a formal suite, or chart a TLC counterexample trace | `/formal-verification` | `user-only` |
+| Register docs and code scopes, set up doc-drift checks, or sweep the whole repo for stale docs and checks | `/maintenance` (`create` or `sweep`) | `user-only` |
+| Create, slim down or audit `AGENTS.md` / `CLAUDE.md` pointers | `/agents-md` | `model` |
+| Create or audit a repository's `README.md` for clarity, installation and agent setup | `/readme` | `model` |
+| Interview, research and draft an approved feature or project design document (stories, acceptance cases, non-functional targets, failure modes, build stages) ready for `/plan` | `/design` | `model` |
+| Break an approved design into small, verifiable PR units, or check and update an implementation plan against its design | `/plan` | `model` |
+| Compare 2-3 throwaway design approaches in scratch with real measurements | `/prototype` | `model` |
+| Find what is slow or bottlenecked in a job, service or workload, rank optimization options and report trade-offs read-only | `/optimize-audit` | `user-only` |
+| Make a specific target much faster, more efficient or higher quality ("make this 100x faster and measure it empirically") via profiled scratch-clone experiments and deliver on a new branch, worktree and PR | `/hill-climb` | `user-only` |
+| Delete half of a codebase (dead code, unused dependencies, duplicates, needless layers or approved feature cuts) while preserving listed observable behaviours, delivered on a new branch, worktree and PR | `/halve` | `user-only` |
+| Delete low-value or redundant tests ("delete half the tests" or "delete low-value tests and make it 100x faster") while still catching every frozen seeded bug, delivered on a new branch, worktree and PR | `/prune-tests` | `user-only` |
+| Explain how part of this codebase works (mechanics only, cited to code) | `/how` | `model` |
+| Explain why code, a rule, a pin or a decision exists in this codebase (motive from git history, PRs or tickets) | `/why` | `model` |
+| Build a cited mental model covering both how part of this codebase works and why it is built that way (choose `/teach`, not `/how` or `/why`, when both are requested) | `/teach` | `model` |
+| Catch up from past Claude Code or Codex transcripts for this project | `/recall` | `model` |
 
 When no standalone skill matches, select the applicable principles below and end routing here.
 That includes direct bug fixes, feature changes, local refactors, retry or idempotency fixes, PR or diff reviews (open `references/review.md`), running or fixing an individual test, tiny one-line doc or config edits (such as bumping a timeout or copyright year), marketing blurbs, and general programming questions outside this codebase.

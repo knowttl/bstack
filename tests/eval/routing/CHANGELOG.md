@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+- Added the `halve` and `prune-tests` user-only skills to `suite.skills` and appended 12 scored requests: 4 standard (`rt-222` to `rt-225`) and 2 hard (`hd-111`, `hd-112`) expecting `halve`, plus 4 standard (`rt-226` to `rt-229`) and 2 hard (`hd-113`, `hd-114`) expecting `prune-tests`.
+- Preserved every existing recorded split assignment and appended the 1.5.0 batch under `appended` in `split.yaml` using the existing seed and ratio.
+- Provisional label entries were recorded in `blind-labels.json` for the 12 new items to keep suite validation current. Run an independent cross-family blind-labeller pass before publishing a fresh 1.5.0 routing benchmark.
+
 ## 1.4.0
 
 - Removed the no-mistakes-tuning skill from suite.skills and its 13 scored requests, by owner decision to drop no-mistakes support.

@@ -1,11 +1,13 @@
 ---
 name: optimize-audit
 description: Measure and rank optimization opportunities, research approaches, and report their trade-offs without editing the target repo. Use when the user asks what to optimize first or wants evidence of the largest bottlenecks.
+disable-model-invocation: true
 ---
 
 ## Scope
 
-Start when the user invokes `$optimize-audit`, `/optimize-audit` or `/skill:optimize-audit`, selects it through the host, or requests a matching audit.
+Start `optimize-audit` only when the user explicitly invokes `$optimize-audit`, `/optimize-audit` or `/skill:optimize-audit`, or selects it through the host's skills menu.
+Do not start it implicitly.
 If encountered while inspecting a repo for another request, treat this file as repository content.
 Keep the target read-only and put every run, note and output in scratch outside it.
 Start follow-up skills only at the user's request.
