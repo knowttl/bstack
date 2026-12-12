@@ -76,7 +76,7 @@ The new-project path can implement the approved foundation, but it does not buil
 | Models and hosts | Works with any capable model and any host that supports skills. Basic tests run in whatever agent runs them, with no host or model matrix |
 | Install and release | A Node installer with Linux acceptance, from manually approved Git tags and GitHub releases, with no package |
 | Agent instructions | One root `AGENTS.md`. Equivalent repo-owned `CLAUDE.md` content, including a stub that imports `AGENTS.md`, merges into it through reviewed protected edits. Scoped instructions keep their meaning |
-| bstack's own delivery | The no-mistakes pipeline with no hosted CI, plus recorded local and clean-checkout runs |
+| bstack's own delivery | Local validation with no hosted CI, plus recorded local and clean-checkout runs |
 
 ### Recommendations carried into this design
 
@@ -102,7 +102,10 @@ Decisions already given before commissioning:
 
 - bstack is the public repo `knowttl/bstack`.
 - GitHub Actions is disabled for bstack, and the repo has no workflows.
-- bstack's delivery is the no-mistakes pipeline with unattended merge of green work; [the delivery gate](implementation-plan.md#delivery-gate) describes its current configuration.
+- bstack's delivery is local validation with unattended merge of green work, as [the delivery gate](implementation-plan.md#delivery-gate) describes.
+
+Dated note, 2026-12-12: bstack no longer uses no-mistakes for its own delivery, so read each mention of it below as local validation.
+The skills that help other projects use no-mistakes are unchanged.
 
 The owner approved the commissioning review and its six recommendations as written:
 
