@@ -34,7 +34,7 @@ Read this section before your first task.
 The tasks below describe the original single-skill build, before the design's [skill split](design.md#the-skill-split).
 That original procedure audited an existing repo or interviewed the user about a new idea, then recommended project-specific principles, rules and checks and applied the ones the user selected.
 See the design's [standalone verification amendment](design.md#standalone-verification-skill) for the additional approved scope and [README.md](../README.md#use-with-your-agent) for current skill availability and usage and [development.md](development.md#shared-runtime-and-generation) for the shared-runtime generation workflow.
-The bstack repo also holds a package check, an installer, test fixtures, an evaluation runner and the no-mistakes gate config.
+The bstack repo also holds a package check, an installer, test fixtures and an evaluation runner.
 It has no hosted CI workflows (design "Commissioning decisions (2026-10-07)").
 
 ### How to work through this plan
@@ -48,7 +48,7 @@ It has no hosted CI workflows (design "Commissioning decisions (2026-10-07)").
    Record results using the task evidence contract below.
    A missing prerequisite or unavailable live check leaves the task blocked.
 5. Tick the task in "Progress", and commit with a conventional message, for example `feat(scripts): add inspect command (T2.2)`.
-   Ship each slice through the no-mistakes pipeline, as "Delivery gate" describes.
+   Ship each slice as "Delivery gate" describes.
 6. Move to the next ready task.
    Do not use a later task's unbuilt component to pass an earlier task.
 
@@ -97,7 +97,7 @@ The final release validator checks actual case evidence, not only task ticks.
 
 Stop and ask before you do any of these:
 
-- Push outside the no-mistakes pipeline, create a tag or publish a release.
+- Create a tag or publish a release.
 - Change a design decision in the decisions table at the end of the design.
 - Resolve a contradiction between this plan and the design.
 - Add a runtime dependency other than `lavish-axi`.
@@ -217,7 +217,6 @@ bstack/
   LICENSE                        MIT (design D1)
   NOTICE                         upstream pins and adaptations
   package.json, package-lock.json   private, "type": "module", engines node >=24, scripts: check, test, eval
-  .no-mistakes.yaml              delivery gate config, no_ci (no hosted CI workflows)
   docs/
     design.md                    the design of record, migrated from the private source
     implementation-plan.md       this file
@@ -273,15 +272,14 @@ See [development.md](development.md#shared-runtime-and-generation) for the autho
 ### Delivery gate
 
 bstack has no hosted CI, no GitHub Actions workflows and no release automation (design "Commissioning decisions (2026-10-07)").
-Every shipping slice goes through the no-mistakes pipeline configured in `.no-mistakes.yaml`, which declares `no_ci: true`.
+bstack does not use no-mistakes for its own delivery (owner decision, 2026-12-12).
 Green work merges unattended.
-[The gate configuration](../.no-mistakes.yaml) owns automatic repair budgets and the build's review focus.
-Its Prepare command installs the root development lock and each skill runtime declared by `skills/*/package.json`, stopping if any install fails.
-Its Test command is [`scripts/gate-test.ts`](../scripts/gate-test.ts), which always runs `npm run check`, then selects affected tasks and transitive protocol dependents from the [source-to-suite map](../tests/affected.json).
+Before a merge, install the root development lock and each skill runtime as the [README](../README.md) describes, then run [`scripts/gate-test.ts`](../scripts/gate-test.ts).
+It always runs `npm run check`, then selects affected tasks and transitive protocol dependents from the [source-to-suite map](../tests/affected.json).
 The [task registry](../tests/tasks.json) owns suite membership; repeated `--task` arguments run one union with each shared suite executed once.
 T3.1 supplies packaging contracts; the complete evaluation harness is retained for evaluator, contract and shared-runtime changes and every full fallback, rather than every per-piece gate.
 The script prints its merge base with `origin/main`, committed, staged, unstaged and untracked paths, including both sides of renames and deleted paths, selected modules and commands, and any fallback reason.
-Unknown paths, shared libraries or schemas, evaluator or fixture inputs (including the evaluation contract in `docs/evaluation.md`), generator/build inputs, dependencies and locks, `.no-mistakes.yaml`, selector/runner/map changes, incomplete dependencies, unmatched generated artifacts, an unavailable base or an empty diff select the full offline suite through ordinary `npm test`.
+Unknown paths, shared libraries or schemas, evaluator or fixture inputs (including the evaluation contract in `docs/evaluation.md`), generator/build inputs, dependencies and locks, selector/runner/map changes, incomplete dependencies, unmatched generated artifacts, an unavailable base or an empty diff select the full offline suite through ordinary `npm test`.
 Its capture availability and evidence attachment rules follow the [task evidence contract](#task-evidence-contract), so missing metadata or uncommitted inputs do not prevent fallback execution.
 Generated bundles and copied resources follow their authored inputs and `runtime/skills.json`; an isolated generated edit cannot establish scope.
 The [development guide](development.md#affected-validation) records the selection proof and the selected-versus-full comparison required during local verification maintenance.
@@ -2026,7 +2024,7 @@ Required merge checks remain a separate owner-approved shared-system setting.
 A changed workflow can omit its own checker, so the helper alone cannot guarantee that every change runs the gate.
 Report that execution boundary as unverified, and never claim enforced forge protection.
 
-For bstack itself, the chosen delivery gate is the no-mistakes pipeline described under "Delivery gate".
+For bstack itself, the chosen delivery gate is the local validation described under "Delivery gate".
 
 ### T3a.7 Write the maintenance reference
 

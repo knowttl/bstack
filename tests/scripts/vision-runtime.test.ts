@@ -5,11 +5,11 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-import { parse } from 'yaml'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const setup = 'npm ci --prefer-offline --ignore-scripts && npm run prepare-skills'
 
-test('gate prepare fails when an earlier skill runtime has no lockfile', async t => {
+test('documented setup fails when an earlier skill runtime has no lockfile', async t => {
   const directory = await mkdtemp(join(root, '.prepare-failure-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const home = join(directory, 'home')
@@ -29,17 +29,16 @@ test('gate prepare fails when an earlier skill runtime has no lockfile', async t
   const { NODE_TEST_CONTEXT, ...env } = process.env
   const isolated = { ...env, HOME: home, USERPROFILE: home, XDG_CACHE_HOME: join(home, 'cache'), LOCALAPPDATA: join(home, 'cache'),
     npm_config_cache: join(home, 'npm-cache'), npm_config_userconfig: join(home, 'npmrc') }
-  const config = parse(await readFile(join(root, '.no-mistakes.yaml'), 'utf8'))
-  const valid = spawnSync(config.commands.prepare, { cwd: directory, env: isolated, shell: true, encoding: 'utf8', timeout: 120000 })
+  const valid = spawnSync(setup, { cwd: directory, env: isolated, shell: true, encoding: 'utf8', timeout: 120000 })
   assert.equal(valid.status, 0, valid.stderr + valid.stdout)
   await rm(join(directory, 'skills/first/package-lock.json'))
-  const install = spawnSync(config.commands.prepare, { cwd: directory, env: isolated, shell: true, encoding: 'utf8', timeout: 120000 })
+  const install = spawnSync(setup, { cwd: directory, env: isolated, shell: true, encoding: 'utf8', timeout: 120000 })
   assert.equal(install.error, undefined)
   assert.match(install.stderr, /EUSAGE/)
   assert.notEqual(install.status, 0, install.stderr + install.stdout)
 })
 
-test('gate prepare installs both locks and runs the pinned runtime without global support skills', async t => {
+test('documented setup installs both locks and runs the pinned runtime without global support skills', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'bstack runtime '))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const home = join(directory, 'home')
@@ -54,8 +53,7 @@ test('gate prepare installs both locks and runs the pinned runtime without globa
   const { NODE_TEST_CONTEXT, ...env } = process.env
   const isolated = { ...env, HOME: home, USERPROFILE: home, XDG_CACHE_HOME: join(home, 'cache'), LOCALAPPDATA: join(home, 'cache'),
     npm_config_cache: join(home, 'npm-cache'), npm_config_userconfig: join(home, 'npmrc') }
-  const config = parse(await readFile(join(root, '.no-mistakes.yaml'), 'utf8'))
-  const install = spawnSync(config.commands.prepare, { cwd: checkout, env: isolated, shell: true, encoding: 'utf8', timeout: 120000 })
+  const install = spawnSync(setup, { cwd: checkout, env: isolated, shell: true, encoding: 'utf8', timeout: 120000 })
   assert.equal(install.status, 0, install.stderr + install.stdout)
   const version = spawnSync(process.execPath, [join(checkout, 'skills/vision/node_modules/lavish-axi/dist/cli.mjs'), '--version'], {
     cwd: checkout, env: isolated, encoding: 'utf8', timeout: 10000
@@ -73,7 +71,7 @@ test('gate prepare installs both locks and runs the pinned runtime without globa
   const removed = validate()
   assert.equal(removed.status, 1, removed.stdout)
   assert.match(removed.stdout, /local-path-missing:.*node_modules\/lavish-axi\/dist\/cli\.mjs/)
-  console.log('Fresh gate prepare: both lockfiles installed. Nested lavish-axi --version: 0.1.78. Empty isolated home, no support skill installed, installed command help: exit 0.')
+  console.log('Fresh setup: both lockfiles installed. Nested lavish-axi --version: 0.1.78. Empty isolated home, no support skill installed, installed command help: exit 0.')
 })
 
 test('root npm ci with lifecycle scripts prepares the vision runtime for the package check', async t => {
