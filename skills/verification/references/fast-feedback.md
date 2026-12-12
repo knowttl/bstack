@@ -10,6 +10,7 @@ Everything here is a selected change that goes through the exact-diff review and
 - [The four layers](#the-four-layers)
 - [Measure first](#measure-first)
 - [Agent loop contract](#agent-loop-contract)
+- [Change-scoped selection](#change-scoped-selection)
 - [Workers and shared hosts](#workers-and-shared-hosts)
 - [Reusing setup safely](#reusing-setup-safely)
 - [Timeouts](#timeouts)
@@ -71,9 +72,55 @@ Affected commands by stack:
 | Go | `go test <affected-packages>` for the changed packages and their transitive reverse dependents | Pass every selected package explicitly; Go caches successful package results. |
 | Rust | `cargo nextest run -p <crate>`, repeating `-p` for every changed crate and transitive reverse dependent; after success, run `cargo test --doc -p <library-crate>` for applicable libraries in that set | Nextest does not run documentation tests; use the library-only scope described under [Tool choice](#tool-choice). |
 
-Derive the affected set using the selection and fallback contract in the no-mistakes reference, section "Change-scoped Test command", including transitive reverse dependents and a full run when paths or dependencies are unknown, even when the project does not use no-mistakes.
+Derive the affected set using the [change-scoped selection](#change-scoped-selection) contract, including transitive reverse dependents and a full run when paths or dependencies are unknown.
 The affected command is for iteration only.
-A selected run never replaces the full run before the gate, and a project whose gate selects tests by change follows the change-scoped Test command section of the no-mistakes wiring reference for the proof the selector needs.
+A selected run never replaces the full run before the gate, and a project whose gate selects tests by change follows [change-scoped selection](#change-scoped-selection) for the proof the selector needs.
+
+## Change-scoped selection
+
+When full validation is slow, propose a changed-area selector for the project's test command using the module declarations in the project's existing design document.
+Reuse an existing selector and runner before adding a script; keep one path-to-module map and one full offline validation command.
+This is a selected configuration change, not permission to narrow the suite silently.
+The selector runs locally and needs no hosted CI.
+
+1. Resolve the merge base of `HEAD` and `origin/<default-branch>`.
+   Include committed, staged, unstaged, deleted and untracked paths, retaining both sides of renames.
+2. Map every changed path to the architecture's declared source paths and collect touched modules plus their reverse dependents.
+   Include affected test and fixture paths; unresolved dependency edges do not prove independence.
+3. Run the affected modules' build, lint and test commands through the maintained runner, propagating any failure.
+   Keep required repository-wide checks in the maintained check command; scoped validation does not silently weaken them.
+4. When a protocol module changes, include every declared dependent's tests, following reverse dependencies transitively.
+   A shared schema, message, API or fixture contract change can affect callers without touching their source paths.
+5. Fall back to full offline validation on any unmapped path, empty diff, unresolvable base, incomplete dependency map, or selector, dependency, build or test-infrastructure change.
+   Failure of the selected command is a failure, not a reason to retry a smaller set.
+
+Print the resolved base, changed paths, selected modules and commands, and the reason for any full fallback.
+Keep enough evidence to distinguish a successful selected run from a full run and a selection error.
+The full fallback is an explicit exception to the targeted-command preference; it must run the complete baseline rather than report a false success.
+
+For a large cohesive module, research the stack's native related-test tooling before recommending within-module selection.
+Confirm its handling of imports, dynamic loading, shared fixtures and configuration changes for this project; do not assume file proximity establishes coverage.
+Keep the full module suite when the related-test tool cannot establish the affected set.
+Selection saves time only when it keeps detecting real failures, so measure it rather than promising savings from source inspection.
+
+When the suite is split into sections, map each module to the section that tests it and let the selector run the sections of the touched modules and their reverse dependents.
+The per-stack section mechanisms, such as Vitest projects, pytest directories or markers, Go packages and Rust crates or nextest filters, are in [Splitting the suite into sections](#splitting-the-suite-into-sections).
+A module with no section, or a path that maps to none, takes the full fallback.
+
+Prove the selector through its public command in disposable fixtures with a clean control and independent seeded changes: a module bug, a protocol change affecting a dependent, and each full-fallback condition.
+Show that each selected set includes the test that fails for the seeded bug, and that a selected failure reaches the command's exit status.
+Use the project's existing fixtures and runner; do not add source-string tests that merely recognize the selector's implementation.
+Record the selection, failure and fallback evidence beside the selected configuration.
+During `/verification maintain`, compare selected validation with a full offline run to detect misses.
+A scheduled full run, nightly or per release batch, is the default companion to the selector and the standing miss check; a project that already runs one only reports its result here.
+Each miss needs a mapping or dependency fix and a regression case through the selector's real interface.
+Keep the fallback until the corrected selection is proven, and tune the map as protocols and modules evolve.
+
+An existing project's worked example pairs a Python script named test-selection.py in its scripts directory with a validation-runner.md contract in its architecture documentation.
+Its selector owns the path-to-segment map, follows reverse static imports with a documented depth limit, maps shared fixture contracts to dependent suites, and uses full validation for unknown paths or uncertain scope.
+Its frontend uses native related-test selection, and periodic full local runs expose misses for mapping fixes.
+These are observed design choices from that example, not a portable dependency-depth guarantee or a requirement to use its tools.
+The source is private; this anonymized example supplies the pattern, and project-specific research and seeded proof remain required.
 
 ## Workers and shared hosts
 
@@ -166,7 +213,7 @@ Keep one command that runs every section; the full suite is the sections togethe
 | Go | Packages (`go test ./<section>/...`) |
 | Rust | Crates (`cargo nextest run -p <crate>`); nextest filter expressions narrow only its tests, so retain applicable library documentation tests in the section using the [Tool choice](#tool-choice) scope rule, skipping the documentation-test command when none qualify |
 
-Name each section after the module it covers, and map each module's source paths to its section so the change-scoped selector in the no-mistakes wiring reference and the iterate layer use one map.
+Name each section after the module it covers, and map each module's source paths to its section so the [change-scoped selector](#change-scoped-selection) and the iterate layer use one map.
 Both select the sections for touched modules and all transitive reverse dependents, with the same full fallback when paths, sections or dependencies are unknown.
 Put slow, live or end-to-end tests in their own section so the daily loop skips them and the [slow tier](#the-four-layers) runs them.
 After a split, run the sections together against the old full suite and confirm they report the same tests; a test that belongs to no section is silently lost.

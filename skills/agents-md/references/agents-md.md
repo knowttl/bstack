@@ -99,7 +99,7 @@ Audit the root file, and audit a scoped or nested file's content the same way wh
 | Copy of a source | The owning source holds equivalent text | Propose a pointer in its place |
 | Enforced by a proven check | The check and its proof evidence are open | Propose a pointer to the check |
 | Dead | The target file, command or path no longer exists, or the command is undefined | Propose removal |
-| Restates an agent default | The line says only what an agent does without being told, such as "write tests" or "follow the style", and no no-mistakes history finding cites it | List as a removal candidate for the user to select |
+| Restates an agent default | The line says only what an agent does without being told, such as "write tests" or "follow the style" | List as a removal candidate for the user to select |
 | Project-specific rule | None of the above | Keep, classified by the kept-rule audit |
 
 Remove nothing automatically.

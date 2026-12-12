@@ -119,7 +119,7 @@ If a readable prior contract has no baseline, first registration may use the ini
 If the prior contract has a baseline, removing it fails with `instructions-baseline-removed`; a readable prior contract without a baseline permits a contract without a baseline.
 The full checker runs neither the instruction check nor the ledger validation.
 Results use the shared exit codes: 0 when links, supported glossary structures and generated sections are current, instructions are within the baseline and any constraint ledger is valid, 1 for a broken link, invalid or duplicate glossary entry, stale generated section, grown instructions, a removed baseline, an increased baseline without a new reason or an invalid ledger, and 2 when the contract, a registered source or the ledger cannot be read.
-It is the command of the no-mistakes docs gate that the [maintenance skill](../skills/maintenance/SKILL.md) wires.
+It is the command the [maintenance skill](../skills/maintenance/SKILL.md) reports for the project's own delivery gate to run.
 
 ### Previous-policy execution
 
@@ -617,34 +617,12 @@ The package check bounds each bstack description at 1024 UTF-16 code units, or a
 Frontmatter is decoded as YAML before filtering and measurement, including escapes, comments and block-scalar trailing newlines; invalid YAML fails the command.
 `CLAUDE.local.md` is per machine and is not measured.
 
-## No-mistakes history
+## Git fix history
 
-`history --repo <target> [--export-findings] [--json]` summarises the target's no-mistakes runs without target writes or daemon access.
-It identifies the repo from the basename of its `no-mistakes` Git remote URL, removing a `.git` suffix, and opens `state.sqlite` under `NM_HOME` (default `~/.no-mistakes`) read-only.
-Repo, run, round and step records are read within one SQLite transaction.
-
-`data.runs` reports total and readable run counts, readable counts by status, `multiRoundRuns` (readable runs reaching round 2 or later in any step) and `reworkRate` (`multiRoundRuns / read`), the first and last recorded run dates, and each readable run's ID, status, branch, highest review round and finding count.
-Findings are counted once per run, step and finding ID, using their first recorded round, severity, action and file.
-`data.findings` reports the total, counts by severity, action (including `ask-user`) and step, skipped count, and counts and shares first raised in round 2 or later and in round 3 or later.
-A skipped finding was declined by the user and never selected for a fix in any recorded round.
-`data.hotspots` lists files flagged in at least two distinct readable runs, with run and finding counts.
-A finding records the path its file had when it was raised, so each recorded path is mapped to the current file: a path that is a file at HEAD maps to itself, and any other path follows renames along the first-parent history of HEAD at Git 50% similarity.
-Each hotspot's `file` is that current path, `recordedPaths` lists the recorded paths counted under it and `atHead` is true.
-A recorded path that leads to no file at HEAD, because the file was deleted, the rename was not detected or history is unreadable, keeps its recorded name with `atHead: false` and is named in `data.limitations`.
-
-`--export-findings` saves every counted finding to `findings.json` in a new scratch directory and returns `data.findingsExport` with its `path` and `count`.
-Each record holds `run`, `step`, `round` (the round that first raised it), `id`, `file` (the current path as above, or null when the finding names no file), `recordedFile`, `atHead` and `text` (the finding's description).
-Without the option the command writes nothing.
-`data.stepTime` reports recorded milliseconds per step and each step's share of the sum of recorded step durations, rather than elapsed wall-clock time.
-Shares are fractions rounded to three decimal places, or zero when the denominator is zero.
-
+`history --repo <target> [--json]` summarises the fix and revert commits in the target's local Git history without writes.
 `data.git` counts commits reachable from the current HEAD, fixes whose subjects start with a Conventional Commit `fix:` prefix (including a scope or breaking-change marker), and reverts whose subjects start with the word `revert`, case-insensitively, plus `recentFixes` (up to 20 most recent matching commits with `sha`, `subject` and `files`).
-These are subject-based counts of locally available Git history, independent of the linked run records; missing ancestors are never fetched.
-Unreadable Git history returns `git: null` and a limitation.
-
-A missing remote, store, repo record or run history returns pass with zero run counts and a limitation, preserving any available Git counts.
-A run with unparseable findings or selection lists is named in `data.limitations` and excluded from readable run, finding, hotspot and step-time aggregates; it remains in the total and recorded date range.
-The command supplies aggregate evidence; the shared [history-reading reference](../runtime/references/no-mistakes-history.md) owns the procedure for reading every run and recording incomplete coverage.
+These are subject-based counts of locally available Git history, and missing ancestors are never fetched.
+Unreadable Git history returns `git: null` and a limitation in `data.limitations`.
 
 ## Constraint ledger and lock-down scorecard
 
@@ -1560,27 +1538,6 @@ Apply and state results include `runId`, `planDigest`, per-edit `state` and `act
 Apply also returns the scratch journal path, an `outcome` on success and filesystem limitations.
 Affected checks are the reviewed findings' required outcomes, which must rerun after writes.
 These commands report affected checks for execution through `run-checks`.
-
-## No-mistakes tuning apply
-
-```sh
-node skills/no-mistakes-tuning/scripts/no-mistakes-tuning.mjs apply --repo <path>|--workspace <path> --plan <file> [--dry-run] [--approved-fingerprint <planDigest>] [--json]
-node skills/no-mistakes-tuning/scripts/no-mistakes-tuning.mjs state show --repo <path>|--workspace <path> --run <id> [--json]
-```
-
-This is the `apply` command of the [no-mistakes tuning skill](../skills/no-mistakes-tuning/SKILL.md), the only write that skill performs.
-Its `state show` is the [apply state inspection](#apply-dry-run) unchanged.
-
-Before it runs [apply](#apply-dry-run), it checks each plan edit whose `path` is `.no-mistakes.yaml`.
-An edit passes when its `proposedContent` lists `.no-mistakes.yaml` in a top-level `ignore_patterns` key.
-An edit with no `proposedContent` is checked as empty and fails.
-The check is textual: the key must start at column 0, its items are the indented or blank lines that follow it, and `#` comments are removed before matching.
-A name counts when it is a whole bare or quoted list item, or a member of a flow list on the key's line.
-So `upstream/.no-mistakes.yaml`, and a name that appears only in a comment, do not count.
-A plan that cannot be read, or that has no `edits` array, is not checked here; apply reports it.
-
-A failing edit makes the command return `failed` with the problem `gate-config-not-ignored` at path `.no-mistakes.yaml`, exits 1 and writes nothing, dry run included, because apply is not reached.
-When every such edit passes, or the plan has none, the command behaves exactly as apply does for the same arguments, including its `--approved-fingerprint` requirement for assessment writes.
 
 ## Check plans and capture
 

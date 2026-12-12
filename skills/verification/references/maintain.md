@@ -2,7 +2,7 @@
 
 Use this reference to keep an applied kit true as the product changes.
 Maintain runs on demand, for example before a release.
-It is the full pass over every feature; the per-change upkeep that no-mistakes supplies covers only the features a change touched.
+It is the full pass over every feature; the per-change upkeep that the coverage gate supplies, where the project runs it, covers only the features a change touched.
 
 ## Contents
 
@@ -54,17 +54,17 @@ Never edit a rendered file by hand: the next `kit check` reports it as drift.
 After applying, run `kit check` again and `kit prove` for every feature whose steps, entry points or source paths changed.
 
 Add or remove a feature by editing the plan's `features`, and keep each feature's `sourcePaths` narrow and true, because the coverage gate reads them.
-Set `coverageGate` to `true` to render the gate script into the kit; the no-mistakes wiring reference explains how it is wired.
+Set `coverageGate` to `true` to render the gate script into the kit; the coverage gate section of the create guide explains what it checks.
 
 ## Repeated mistakes
 
-Run Steps C1 and C2 of the Correct checklist in `SKILL.md` over the findings of every no-mistakes run, using that checklist's history enumeration, reading and coverage instructions, and the project's review comments.
+Run Steps C1 and C2 of the Correct checklist in `SKILL.md` over Git history and the project's review comments.
 Propose each resulting rung as a selected change with its problem, consequence, fix, scope and verification; do not widen scope silently.
 
 Pruning reads the same history in the other direction.
-For each adopted constraint rule, obtain the maintained check's output for the runs read and search it alongside the findings for the rule's diagnostic.
+For each adopted constraint rule, obtain the maintained check's available output and search it alongside the history and review comments read for the rule's diagnostic.
 Report a rule as fired if its diagnostic appeared in any available evidence.
-For a rule with no observed diagnostic, report it as never fired and a pruning candidate only when at least one run exists, all runs are read and their relevant findings and check output are available; otherwise report its firing history as unknown and identify the unavailable evidence.
+For a rule with no observed diagnostic, report it as never fired and a pruning candidate only when the full history and the relevant check output were read; otherwise report its firing history as unknown and identify the unavailable evidence.
 A pruning candidate is not a deletion, because a quiet rule may be what keeps the mistake out.
 Propose removal as a selected change only after the user chooses it, and report rules without proof or without history as such.
 

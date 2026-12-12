@@ -12,6 +12,7 @@ The kit is written for the next agent, which reads it cold, mid-task, without ha
 - [Feature files](#feature-files)
 - [Helpers](#helpers)
 - [What scaffold generates](#what-scaffold-generates)
+- [The coverage gate](#the-coverage-gate)
 - [Prove the kit](#prove-the-kit)
 - [Host discovery](#host-discovery)
 
@@ -64,7 +65,7 @@ In any command, `{port}` is replaced by a free port, `{runDir}` by a disposable 
 | `evidence` | The directory outside the kit where proof lands, and the proof standards |
 | `cleanup` | An optional command and notes. Cleanup removes what the run started, never the evidence |
 | `helpers` | Scripts the kit ships, with the invocation shown |
-| `coverageGate` | Optional `true` renders the feature-map coverage gate into the kit's scripts; omit it when the repo does not use no-mistakes |
+| `coverageGate` | Optional `true` renders the feature-map [coverage gate](#the-coverage-gate) into the kit's scripts; omit it when the user does not want the gate |
 | `selection` | Optional scoped test kit: the `fullSuite` command, its measured `fullSuiteMinutes` and the `fullSuiteRuns` (`post-merge`, `nightly`, `pre-release`) that still run it in full. At 5 minutes or more it also holds the source `sources` globs, a small always-run `core` suite, a `map` from source globs to tests and a `seededFault` in a mapped file; see [Scoped test selection](#scoped-test-selection) |
 | `features` | One entry per user-facing feature |
 
@@ -124,6 +125,28 @@ Write them in the project's own language where it has one, so the kit needs no e
 
 Before applying, edit the plan and scaffold again to refresh the proposed files.
 After applying, scaffold refuses existing kit files; correct the kit with `kit scaffold --update` and a plan edited from the applied `kit.json`, which keeps `kit.json` and its rendered documents consistent, and review its change set through `apply` as usual.
+
+## The coverage gate
+
+Render the gate with the kit by setting `coverageGate` to `true` in the kit plan; `kit scaffold` writes it into the kit's `scripts` folder and `kit check` keeps it identical to the source.
+It is one dependency-free file that needs only Node and Git, runs without bstack, and contains no comments.
+This skill renders it and does not wire it; the project's own check command or delivery gate runs it.
+
+`node <kit>/scripts/map-coverage.mjs --base <ref>` finds the merge base of `<ref>` and `HEAD`, collects every file changed since it, committed or not, and reads each feature file's `Source paths:` line.
+For each feature whose source paths match a changed file outside the kit, it requires one of:
+
+- the feature file itself changed in the same range;
+- a commit message in the range with a line `No-map-impact: <feature-id>: <reason>` and a non-empty reason, one line for each affected feature.
+
+It exits 0 when every feature is covered, 1 with one line per uncovered feature naming the feature file and the first changed path, and 2 for an unusable base, kit or feature file.
+A path matches a declared source path when it equals it, lies under it, or matches its `*`, `?` or `**` glob.
+
+Limits to state when proposing it:
+
+- It checks that the map was touched, not that it is right; any edit to the feature file satisfies it, so review and the live pass judge the content.
+- It cannot find a new user-facing feature that has no feature file yet; `maintain` and review catch that.
+- The trailer lives in commit messages because a gate cannot read a pull request description.
+- A branch can edit the gate and the kit it is checked with, so review must read changes under the kit directory; to remove that, run a copy outside the repo.
 
 ## Prove the kit
 

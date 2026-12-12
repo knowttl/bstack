@@ -73,7 +73,7 @@ async function fixture(t: import('node:test').TestContext, { remote = true, real
       await symlink(join(root, 'node_modules/acorn'), join(repo, 'node_modules/acorn'), 'dir')
     }
     await put(repo, '.gitignore', '.cache/\nnode_modules/\n')
-    await put(repo, '.no-mistakes.yaml', '{}\n')
+    await put(repo, 'config.yaml', '{}\n')
     await put(repo, 'record.mjs', "console.log(process.argv[2].toUpperCase(), process.argv.slice(3).join(' '))\n")
     await put(repo, 'package.json', JSON.stringify({ type: 'module', scripts: {
       check: 'node record.mjs check', test: realRunner ? 'node scripts/test.ts' : 'node record.mjs test'
@@ -138,7 +138,7 @@ for (const [path, reason] of [
   ['runtime/schemas/findings.schema.json', 'shared infrastructure'],
   ['docs/evaluation.md', 'shared infrastructure'],
   ['tests/fixtures/example/new.mjs', 'shared infrastructure'], ['package.json', 'shared infrastructure'],
-  ['package-lock.json', 'shared infrastructure'], ['.no-mistakes.yaml', 'shared infrastructure'],
+  ['package-lock.json', 'shared infrastructure'],
   ['install/package-lock.json', 'shared infrastructure'],
   ['unknown.txt', 'unmapped path'], ['skills/architecture/scripts/architecture.mjs', 'unmatched generated artifact'],
   ['skills/architecture/schemas/measure-exclusions.json', 'unmatched generated artifact']
@@ -168,7 +168,7 @@ test('an unresolved base runs the full gate', async t => {
 for (const state of ['missing base', 'empty', 'committed', 'staged', 'unstaged', 'untracked', 'renamed', 'deleted', 'staged then restored']) {
   test(`the real runner executes every suite for a ${state} full fallback`, async t => {
     const repo = await fixture(t, { remote: state !== 'missing base', realRunner: true })
-    const path = '.no-mistakes.yaml'
+    const path = 'config.yaml'
     if (state === 'deleted') await rm(join(repo, path))
     else if (state === 'renamed') await rename(join(repo, path), join(repo, 'unknown.yaml'))
     else if (!['missing base', 'empty'].includes(state)) await put(repo, state === 'untracked' ? 'unknown.yaml' : path, '{}\n\n')

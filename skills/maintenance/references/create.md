@@ -1,6 +1,6 @@
 # Create guide
 
-Create registers what the project keeps true and wires no-mistakes to check it on every change.
+Create registers what the project keeps true and installs a checker for it.
 It never writes a document's content: terms, boundaries and purpose stay with their own skills.
 
 ## Contents
@@ -8,9 +8,8 @@ It never writes a document's content: terms, boundaries and purpose stay with th
 - Register the documents
 - Record the instruction baseline
 - Offer the no-comments rule
-- Write the ownership map
-- Add the docs gate
 - Install the checker
+- Run the docs-only check
 - Effect and limits
 
 ## Register the documents
@@ -34,10 +33,10 @@ Add a `generators` entry only for a section that a command renders into a docume
 
 ## Record the instruction baseline
 
-The instructions an agent loads grow by accretion, so the contract records how large they are and the docs gate fails when they grow past it.
+The instructions an agent loads grow by accretion, so the contract records how large they are and the docs-only check fails when they grow past it.
 Put test inputs and fixture trees in the draft contract's `instructions.exclude`, because their `AGENTS.md` and `CLAUDE.md` files are data and not loaded instructions.
 Prepare a scratch clone reflecting the target's current filesystem state, including staged, unstaged, untracked and ignored files.
-Place the draft contract and final proposed wiring edits, including any instruction-file pointer, in that clone.
+Place the draft contract and final proposed edits, including any instruction-file pointer, in that clone.
 Run `instructions measure --repo <scratch-clone> --json` and record `data.total.bytes` as `bytes` in `instructions.baseline`, with a specific `reason` saying why that size is right now:
 
 ```json
@@ -46,7 +45,7 @@ Run `instructions measure --repo <scratch-clone> --json` and record `data.total.
 
 If a selection or revision changes the proposed instruction tree or exclusions while the contract edit remains selected, refresh the clone from the target's current filesystem state, apply the selected edits, remeasure and update the baseline, then validate and present the revised bytes for approval.
 If the contract edit is deselected, leave the existing contract unchanged, validate the selected tree in scratch, and report any resulting failure.
-The gate measures the same sources as `instructions measure` and passes while the total is at or below `bytes`.
+The docs-only check measures the same sources as `instructions measure` and passes while the total is at or below `bytes`.
 A change that needs more, including re-recording an existing baseline during create, must raise `bytes` to the new measure in the same change and replace `reason` with a new reason why the growth is worth its cost, so the increase shows in the diff for review.
 Use `Measured when registered` only for first registration when the prior contract is readable and has no baseline.
 If the prior contract or `origin/main` cannot be read, restore access before checking instruction growth.
@@ -67,51 +66,26 @@ Before adoption, prove the selected rule and the integrated command in disposabl
 Repeat the proof with a plain comment as the sole violation in a project-authored code fixture, such as `tests/fixtures/example.py` in a Python project, and in a snapshot that is code when the project has one; each must fail with the rule's diagnostic.
 Record unsupported syntax and languages as coverage limits.
 
-## Write the ownership map
-
-The map goes into `document.instructions` in `.no-mistakes.yaml`, which no-mistakes gives its Document step on every run.
-Write it from the registered documents only, one owner per fact, and keep any instructions the file already holds.
-For a project that registers `GLOSSARY.md`, `docs/design.md` and `VISION.md` it reads:
-
-```yaml
-document:
-  instructions: |
-    GLOSSARY.md owns domain terms. docs/design.md owns module boundaries and responsibilities. VISION.md owns purpose, users and non-goals.
-    When a change adds, renames or redefines a domain term, update GLOSSARY.md in the same change.
-    When a change moves a boundary or responsibility, update docs/design.md in the same change.
-    When a change would alter the purpose or a non-goal, do not edit VISION.md; report it as a finding for the author.
-```
-
-Replace the paths with the registered ones, and drop the sentence for a document the project does not keep.
-No-mistakes applies a correction-only rule to `AGENTS.md`, so the map never asks for additions there.
-
-## Add the docs gate
-
-A gate is a command that runs after a core step and passes on exit code 0.
-This one runs the installed checker in docs-only mode after the Document step, so a broken link, an invalid or duplicate glossary entry, a stale generated section or instructions larger than `instructions.baseline` stops the run for the author's decision:
-
-```yaml
-gates:
-  - name: docs
-    after: document
-    command: node .bstack/bin/bstack-check.mjs --repo . --docs-only
-```
-
-Gate names are lowercase words that are not a core step name, so `docs` is valid and `document` is not.
-Add the entry to an existing `gates` list instead of replacing it, and keep the name unique.
-Docs-only mode needs no base, assessment or network, and it checks the current tree against the contract in `.bstack/project.json`.
-Pass `--contract <repo-relative-path>` when the project chose another contract location.
-
 ## Install the checker
 
 The checker is the file `scripts/bstack-check.mjs` in this skill, and it is installed unchanged at `.bstack/bin/bstack-check.mjs` as a `create` or `replace-file` edit in the reviewed change set.
-It needs only Node 24 and Git, so the gate runs without this skill installed.
+It needs only Node 24 and Git, so it runs without this skill installed.
 Compare the installed bytes with the skill's copy when the skill is updated, and propose a `replace-file` edit when they differ.
+
+## Run the docs-only check
+
+Docs-only mode checks the current tree against the contract in `.bstack/project.json` and needs no base, assessment or network:
+
+```sh
+node .bstack/bin/bstack-check.mjs --repo . --docs-only
+```
+
+It exits 0 on a pass, so a broken link, an invalid or duplicate glossary entry, a stale generated section or instructions larger than `instructions.baseline` fails it.
+Pass `--contract <repo-relative-path>` when the project chose another contract location.
 
 ## Effect and limits
 
-- No-mistakes honours `document.instructions` and `gates` only from the default branch's copy of `.no-mistakes.yaml`, so the wiring acts once it is merged, not on the branch that adds it.
-- The Document step sees only the change's diff, so it keeps terms and boundaries current for that change; drift that built up elsewhere is what the sweep finds.
-- The gate command runs repository files at the pushed head, so a contributor who edits the checker or the contract changes what it checks; the signed-off per-change assessment, which SKILL.md names, covers edits to either.
-- The map and gate steer a pipeline that is already in use; this skill does not add a pipeline, a hosted workflow or a hook.
+- Report the command for the project's own delivery gate to run; this skill does not add or edit a pipeline, a hosted workflow or a hook.
   `/verification` and `/foundation` may offer an optional pre-push hook to a repo that has no gate, so maintenance never adds one itself and never replaces a gate with one.
+- The checker checks structure, not meaning, so terms and boundaries that drifted are what the sweep finds.
+- The command runs repository files, so a contributor who edits the checker or the contract changes what it checks; the signed-off per-change assessment, which SKILL.md names, covers edits to either.

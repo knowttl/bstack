@@ -1,7 +1,7 @@
 # Maintenance contract
 
 Record change evidence against the project's maintained contract.
-This is the full signed-off assessment of one change, and it is separate from the `create` and `sweep` modes and from the docs gate that checks every change.
+This is the full signed-off assessment of one change, and it is separate from the `create` and `sweep` modes and from the docs-only check of the current tree.
 Routine maintenance uses the approved project sources and the current diff; it does not repeat the goal interview or the full repo audit.
 Resolve the target, authorised change, explicit comparison base, contract path and selected review or delivery process first.
 Read only affected sources and implementation, widening that scope when the evidence exposes a dependency or unresolved decision.

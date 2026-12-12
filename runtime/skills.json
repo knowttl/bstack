@@ -3,7 +3,7 @@
     "commands": ["inspect", "inventory", "history", "scorecard", "cite-check", "contract-test"],
     "schemas": ["contract-test.json", "research-report.json"],
     "assets": [],
-    "references": ["no-mistakes-history.md"]
+    "references": []
   },
   "verification": {
     "commands": [
@@ -16,7 +16,7 @@
     ],
     "assets": ["map-coverage.mjs"],
     "references": [
-      "agents-pointer.md", "writing.md", "no-mistakes-history.md",
+      "agents-pointer.md", "writing.md",
       "principles/attack-the-premise.md",
       "principles/fix-root-causes.md",
       "principles/explain-the-number.md",
@@ -84,7 +84,7 @@
     "commands": ["inventory", "instructions measure", "apply", "state show"],
     "schemas": ["change-set.schema.json", "evidence.schema.json", "findings.schema.json", "project.schema.json", "resume-state.schema.json"],
     "assets": ["yaml-LICENSE.txt"],
-    "references": ["agents-pointer.md", "writing.md", "no-mistakes-history.md"]
+    "references": ["agents-pointer.md", "writing.md"]
   },
   "readme": {
     "commands": ["apply", "state show", "cite-check"],
@@ -93,13 +93,6 @@
     ],
     "assets": [],
     "references": ["writing.md"]
-  },
-  "no-mistakes-tuning": {
-    "commands": ["apply", "state show"],
-    "commandModules": { "apply": "./commands/no-mistakes-tuning-apply.ts" },
-    "schemas": ["change-set.schema.json", "evidence.schema.json", "findings.schema.json", "resume-state.schema.json"],
-    "assets": [],
-    "references": ["no-mistakes-history.md"]
   },
   "plan": {
     "commands": ["plan check", "apply", "state show", "cite-check"],

@@ -73,7 +73,7 @@ Done when: `rule-proof` passed with the expected diagnostic or is reported unpro
 
 ### Step 7: Propose the wiring
 
-Propose wiring the property check into the project's maintained check command (checks >1 min gated to declared source paths; coverage gate always on) and ignoring the tool file and evidence directory ([create.md](references/create.md)). Leave hosted CI opt-in and name `/verification` for `no-mistakes` wiring.
+Propose wiring the property check into the project's maintained check command (checks >1 min gated to declared source paths; coverage gate always on) and ignoring the tool file and evidence directory ([create.md](references/create.md)). Leave hosted CI opt-in.
 
 Done when: Each wiring change is a selected edit with its exact diff and its effect timing stated, or the user has declined it.
 

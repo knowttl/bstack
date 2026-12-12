@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "evalSetVersion": "1.3.0",
+  "evalSetVersion": "1.4.0",
   "labellerModel": "gpt-6.1-sol",
   "labellerModelFamily": "openai",
   "labels": [
@@ -103,16 +103,6 @@
       "id": "hd-020",
       "label": "maintenance",
       "reason": "Install a standalone document-contract checker and enforce code-to-doc consistency."
-    },
-    {
-      "id": "hd-021",
-      "label": "no-mistakes-tuning",
-      "reason": "Tune review noise, trivial-change exclusions and bounded fix loops."
-    },
-    {
-      "id": "hd-022",
-      "label": "no-mistakes-tuning",
-      "reason": "Use gate history to tune review ignore patterns and shorten fix rounds."
     },
     {
       "id": "hd-023",
@@ -290,11 +280,6 @@
       "reason": "Apply a specified retry-policy change rather than formally prove a safety property."
     },
     {
-      "id": "hd-058",
-      "label": "none",
-      "reason": "A specified timeout bump is outside the review-tuning keys owned by no-mistakes-tuning."
-    },
-    {
       "id": "hd-059",
       "label": "none",
       "reason": "Listing cherry-pick commands is not decomposing an approved product design into implementation units."
@@ -375,11 +360,6 @@
       "reason": "Requests keeping endpoint documentation synchronized with code changes."
     },
     {
-      "id": "hd-075",
-      "label": "no-mistakes-tuning",
-      "reason": "Requests reducing review noise and bounding repeated fix rounds for trivial configuration edits."
-    },
-    {
       "id": "hd-076",
       "label": "recall",
       "reason": "Asks to recover completed work from the previous session."
@@ -458,11 +438,6 @@
       "id": "hd-091",
       "label": "maintenance",
       "reason": "Requests a current sweep for documentation drift and broken documentation links."
-    },
-    {
-      "id": "hd-092",
-      "label": "no-mistakes-tuning",
-      "reason": "Requests review-gate ignore patterns for fixtures and lockfiles."
     },
     {
       "id": "hd-093",
@@ -795,11 +770,6 @@
       "reason": "A whole-repo sweep for stale docs, broken links and drifted checks matches maintenance sweep."
     },
     {
-      "id": "rt-059",
-      "label": "maintenance",
-      "reason": "Documentation drift checks and no-mistakes document wiring are maintenance responsibilities."
-    },
-    {
       "id": "rt-060",
       "label": "maintenance",
       "reason": "Checking registered documentation and contracts after changes matches maintenance sweep."
@@ -815,54 +785,9 @@
       "reason": "Preventing design documents and generated tables from drifting concerns ongoing documentation checks."
     },
     {
-      "id": "rt-063",
-      "label": "maintenance",
-      "reason": "Wiring the documentation drift checker into no-mistakes belongs to maintenance rather than review-profile tuning."
-    },
-    {
       "id": "rt-064",
       "label": "maintenance",
       "reason": "A freshness sweep spanning registered scopes, kits and formal suites matches maintenance sweep."
-    },
-    {
-      "id": "rt-065",
-      "label": "no-mistakes-tuning",
-      "reason": "Reducing style noise by tuning .no-mistakes.yaml directly matches review-profile tuning."
-    },
-    {
-      "id": "rt-066",
-      "label": "no-mistakes-tuning",
-      "reason": "Bounding fix rounds and skipping trivial config changes are explicit tuning capabilities."
-    },
-    {
-      "id": "rt-067",
-      "label": "no-mistakes-tuning",
-      "reason": "Using review history to focus the gate on practical defects matches this skill."
-    },
-    {
-      "id": "rt-068",
-      "label": "no-mistakes-tuning",
-      "reason": "Changing ignore patterns to skip review for selected file-only changes belongs to tuning."
-    },
-    {
-      "id": "rt-069",
-      "label": "no-mistakes-tuning",
-      "reason": "Reducing wasted fix rounds and rebalancing the review profile matches tuning."
-    },
-    {
-      "id": "rt-070",
-      "label": "no-mistakes-tuning",
-      "reason": "Auditing gate settings against review runs and proposing a leaner profile is the tuning workflow."
-    },
-    {
-      "id": "rt-071",
-      "label": "no-mistakes-tuning",
-      "reason": "Reducing formatting and typo false positives concerns reviewer instructions and profile tuning."
-    },
-    {
-      "id": "rt-072",
-      "label": "no-mistakes-tuning",
-      "reason": "The requested change is review-gate configuration with bounded rounds and lower false positives."
     },
     {
       "id": "rt-073",
@@ -1098,11 +1023,6 @@
       "id": "rt-119",
       "label": "repo-audit",
       "reason": "Read-only discovery and setup sequencing for an inherited service match repo-audit."
-    },
-    {
-      "id": "rt-120",
-      "label": "repo-audit",
-      "reason": "Overall hygiene, review history and constraint coverage form an overview repository audit."
     },
     {
       "id": "rt-121",
@@ -1443,11 +1363,6 @@
       "id": "rt-188",
       "label": "recall",
       "reason": "Recover where work stopped from a previous coding session."
-    },
-    {
-      "id": "rt-189",
-      "label": "no-mistakes-tuning",
-      "reason": "Reduce review noise and bound fix rounds for trivial configuration changes."
     },
     {
       "id": "rt-190",

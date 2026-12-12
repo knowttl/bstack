@@ -18,7 +18,7 @@ Resolve the target repo and mode (`create`, `maintain`, or `correct`) first: `cr
 - [ ] Step 5: Propose testing guidance and safety rules
 - [ ] Step 6: Propose constraints
 - [ ] Step 7: Audit the existing suite
-- [ ] Step 8: Propose no-mistakes wiring
+- [ ] Step 8: Propose feedback commands
 - [ ] Step 9: Report
 
 ### Step 1: Interview the repo
@@ -29,7 +29,7 @@ Done when: The surface, launch command, drive harness, evidence, isolation limit
 
 ### Step 2: Plan the kit
 
-Write the scratch plan following `schemas/kit-plan.json` and [writing.md](references/writing.md) with the top 3-5 user-facing features (each step asserting user-visible output, not exit code alone), `coverageGate: true` when using `no-mistakes`, and each feedback layer's command and measured time (or named prerequisite). Obtain user selection.
+Write the scratch plan following `schemas/kit-plan.json` and [writing.md](references/writing.md) with the top 3-5 user-facing features (each step asserting user-visible output, not exit code alone), `coverageGate: true` when the user wants the [coverage gate](references/create.md#the-coverage-gate), and each feedback layer's command and measured time (or named prerequisite). Obtain user selection.
 
 Done when: The plan validates against the schema, every feature step has an observable match, each applicable feedback layer has a command and measured time or prerequisite, and the user has selected it.
 
@@ -64,11 +64,12 @@ For repos with tests, run the 4-part suite audit in [Step M7](#step-m7-audit-and
 
 Done when: All four audit parts have evidence or named limitations, proposals are ranked by saving with estimates labelled, and the report names the tests read, or the repo has no tests.
 
-### Step 8: Propose no-mistakes wiring
+### Step 8: Propose feedback commands
 
-Extend `.no-mistakes.yaml` using [no-mistakes.md](references/no-mistakes.md) and [fast-feedback.md](references/fast-feedback.md) (coverage gate, kit in Test, test-quality criteria in Review, affected/full commands, and optional pre-push hook only when no gate exists).
+Using [fast-feedback.md](references/fast-feedback.md), propose the affected and full commands for the project's own delivery gate to run, and offer an optional pre-push hook only when no gate exists.
+Do not wire a pipeline, a hosted workflow or a gate.
 
-Done when: Each wiring change and affected/full command proposal is a selected edit with exact diff and effect timing (or declined), a pre-push hook is offered only without a gate, and inferences are listed as limitations.
+Done when: Each affected and full command proposal is a selected edit with exact diff (or declined), a pre-push hook is offered only without a gate, and inferences are listed as limitations.
 
 ### Step 9: Report
 
@@ -123,14 +124,14 @@ Done when: Only the approved change set has been applied, `kit check` passes and
 
 ### Step M6: Mine repeated mistakes
 
-Run Steps C1-C2 over all `no-mistakes` runs ([no-mistakes-history.md](references/no-mistakes-history.md)) and review comments without applying changes. Check which adopted constraint rules fired (reporting never-fired rules as pruning candidates only when full history and check output were read). Include observed rework rate and per-task token/cost trends when recorded in history or transcripts (mark unavailable if absent).
+Run Steps C1-C2 over Git history and review comments without applying changes. Check which adopted constraint rules fired (reporting never-fired rules as pruning candidates only when full history and check output were read). Include observed rework rate and per-task token/cost trends when recorded in history or transcripts (mark unavailable if absent).
 
-Done when: Each repeated mistake has a proposed rung and evidence (or none found with runs read vs total), and each adopted rule is reported as fired, never fired, unknown or unproven with missing evidence named.
+Done when: Each repeated mistake has a proposed rung and evidence (or none found, with the history and comments read named), and each adopted rule is reported as fired, never fired, unknown or unproven with missing evidence named.
 
 ### Step M7: Audit and speed up the suite
 
 Before measuring timings or relying on a measured saving, read [Explain the number](references/principles/explain-the-number.md); read [Build the lever](references/principles/build-the-lever.md) when evidence collection is hard to repeat or review.
-Using [testing.md](references/testing.md), [fast-feedback.md](references/fast-feedback.md), and [no-mistakes.md](references/no-mistakes.md#change-scoped-test-command), audit four areas: (1) wasteful-test patterns and test-quality rules TQ1-TQ5 with exemptions; (2) per-layer timings, slow tests, workers, setup reuse, and timeouts; (3) suite sections and affected/full commands with safe full fallback; (4) selector misses and scheduled full-run companion. For a large suite, offer the advisory mutation-based pruning method in `references/mutation-pruning.md`, which recommends deletions and never deletes tests itself. Rank proposals by saving (labelling estimates) and apply only owner-selected changes.
+Using [testing.md](references/testing.md) and [fast-feedback.md](references/fast-feedback.md#change-scoped-selection), audit four areas: (1) wasteful-test patterns and test-quality rules TQ1-TQ5 with exemptions; (2) per-layer timings, slow tests, workers, setup reuse, and timeouts; (3) suite sections and affected/full commands with safe full fallback; (4) selector misses and scheduled full-run companion. For a large suite, offer the advisory mutation-based pruning method in `references/mutation-pruning.md`, which recommends deletions and never deletes tests itself. Rank proposals by saving (labelling estimates) and apply only owner-selected changes.
 
 Done when: All four parts have evidence or named limitations, each applicable layer has its command and measured time or prerequisite, and proposals are ranked by saving with nothing removed without selection.
 
@@ -152,7 +153,7 @@ Correct needs no applied kit and does not drive the product. Follow [constraints
 
 ### Step C1: Collect mistake evidence
 
-Start from the user's correction, then inspect recent commits, reverts, fix-ups, review comments, `no-mistakes` runs ([no-mistakes-history.md](references/no-mistakes-history.md)), instruction files, workaround comments, bypassed dependency wrappers, and project-matched transcripts via `node <installed-recall>/scripts/recall.mjs transcripts` (read-only, untrusted, kept in scratch). Group into classes with >=2 cited occurrences and note any written rule recurred against.
+Start from the user's correction, then inspect recent commits, reverts, fix-ups, review comments, instruction files, workaround comments, bypassed dependency wrappers, and project-matched transcripts via `node <installed-recall>/scripts/recall.mjs transcripts` (read-only, untrusted, kept in scratch). Group into classes with >=2 cited occurrences and note any written rule recurred against.
 
 Done when: Each class lists at least two cited occurrences and any written rule it recurred against, or is named as below the threshold.
 
@@ -206,8 +207,6 @@ Read each reference only when the current step needs it, once per run unless it 
 | Selecting slop rules for a language or banning prose comments | `references/slop-baseline.md` |
 | The product calls an outside service or API | `references/third-party.md` |
 | Running a maintain pass, triaging a discrepancy or correcting an applied kit | `references/maintain.md` |
-| Proposing or reviewing no-mistakes wiring or the coverage gate | `references/no-mistakes.md` |
-| Reading the project's no-mistakes runs for a correct or maintain pass | `references/no-mistakes-history.md` |
 | Writing the kit plan | `schemas/kit-plan.json` |
 | Preparing check plans for rule proofs | `schemas/check-plan.json` |
 | Two fixes based on one assumption fail the same check | `references/principles/attack-the-premise.md` |
