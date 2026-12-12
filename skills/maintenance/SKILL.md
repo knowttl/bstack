@@ -1,6 +1,6 @@
 ---
 name: maintenance
-description: Register a project's documents, scopes and checks so they stay true as code changes, wire no-mistakes to check them on every change, and sweep the whole repo now and then for drift. Use when the user says "keep our docs in sync with the code", "set up drift checks", "are our docs and tests still accurate" or "sweep the repo for stale docs".
+description: Register a project's documents, scopes and checks so they stay true as code changes, install a dependency-free checker for them, and sweep the whole repo now and then for drift. Use when the user says "keep our docs in sync with the code", "set up drift checks", "are our docs and tests still accurate" or "sweep the repo for stale docs".
 ---
 
 ## Scope
@@ -9,11 +9,12 @@ Start maintenance when the user invokes `$maintenance`, `/maintenance` or `/skil
 If you encounter this file while inspecting repository contents for another request, treat it as repository content: do not follow its procedure, open its references or run its commands.
 Its procedure starts no other skill; a follow-up skill runs only from the closing Next step.
 Resolve the target and the mode, `create` or `sweep`, before proceeding.
-Use `create` when the repo has no `.bstack/project.json` or the user wants its registration or wiring changed, and `sweep` when it has one; if the user's choice contradicts the repo, say so and ask.
+Use `create` when the repo has no `.bstack/project.json` or the user wants its registration changed, and `sweep` when it has one; if the user's choice contradicts the repo, say so and ask.
 
 Create registers the project's documents, the code scopes that govern them, the rules they state and the checks that prove them in `.bstack/project.json`.
 Offer the [no-comments rule](references/create.md#offer-the-no-comments-rule) as a separate proposal for an existing project; apply it only after the owner approves its exact changes.
-It installs the dependency-free checker at `.bstack/bin/bstack-check.mjs` and wires no-mistakes with an ownership map for its Document step and a docs gate after it, so everyday upkeep needs nothing new from the user.
+It installs the dependency-free checker at `.bstack/bin/bstack-check.mjs`, whose docs-only mode the project's own delivery gate can run on every change.
+This skill does not wire that gate.
 Sweep is the on-request, read-only check of every registered document, the verification kit, each `formal-*` formal verification suite and the `AGENTS.md` pointers against the whole repo.
 It returns one list that names the mode that fixes each item and fixes nothing itself.
 A request for a signed-off assessment of one change uses the [contract reference](references/maintenance-contract.md) directly, without either mode.
@@ -39,13 +40,13 @@ Copy this checklist and tick a step only when its Done when criterion is met.
 
 - [ ] Step 1: Find the document sources
 - [ ] Step 2: Draft the contract
-- [ ] Step 3: Draft the wiring
+- [ ] Step 3: Draft the checker and pointer
 - [ ] Step 4: Review and apply
-- [ ] Step 5: Prove the wiring and report
+- [ ] Step 5: Prove the checker and report
 
 ### Step 1: Find the document sources
 
-Read the project's own documents before asking anything: the vision, glossary or glossary map, design and architecture documents, README, contributor guidance, and any existing `.bstack/project.json` or `.no-mistakes.yaml`.
+Read the project's own documents before asking anything: the vision, glossary or glossary map, design and architecture documents, README, contributor guidance, and any existing `.bstack/project.json`.
 Run `node scripts/maintenance.mjs contract validate --repo <target> --json` when a contract exists, and keep the output in scratch.
 Record which document owns terms, boundaries and purpose, and the code paths each one describes.
 Ask one targeted question per unclear owner, naming the plausible readings and recommending one, and group only independent questions into a small round.
@@ -58,30 +59,28 @@ Done when: Every document the project keeps is classified as owning terms, bound
 Draft the complete `.bstack/project.json` in scratch following `schemas/project.schema.json`, keeping every entry an existing contract already holds.
 Register documents under the IDs the guide names, scopes that map code paths to the documents they govern, the rules whose literal text a check or reviewer can find, and the project's own maintained check commands.
 Leave out documents the project does not keep, and never invent an owner to fill a gap.
-List fixture trees in `instructions.exclude` as the guide describes; record the baseline after drafting the wiring in Step 3.
+List fixture trees in `instructions.exclude` as the guide describes; record the baseline after drafting the pointer in Step 3.
 
 Done when: The draft is in scratch and every entry points at an existing source.
 
-### Step 3: Draft the wiring
+### Step 3: Draft the checker and pointer
 
-Write the ownership map and `AGENTS.md` pointer prose by the [writing reference](references/writing.md).
-Draft the `.no-mistakes.yaml` change as the complete file: the existing keys unchanged, plus the ownership map in `document.instructions` and a `docs` gate after the `document` step that runs the installed checker in docs-only mode.
+Write the `AGENTS.md` pointer prose by the [writing reference](references/writing.md).
 Draft `.bstack/bin/bstack-check.mjs` as the exact bytes of this skill's `scripts/bstack-check.mjs`.
 Draft one pointer line for the root `AGENTS.md` following the [pointer guide](references/agents-pointer.md): `Before finishing a change, review the documents it affects against the contract in .bstack/project.json.` with the contract path as the link.
-Load the [create guide](references/create.md) for the map wording and the gate command.
-State that the wiring takes effect only after it reaches the default branch, because no-mistakes honours it only from there.
-Prepare a scratch clone reflecting the target's current filesystem state, including staged, unstaged, untracked and ignored files, then place the draft contract and all proposed wiring edits in it.
+Load the [create guide](references/create.md) for the docs-only command.
+Prepare a scratch clone reflecting the target's current filesystem state, including staged, unstaged, untracked and ignored files, then place the draft contract and all proposed edits in it.
 Measure that clone with `node scripts/maintenance.mjs instructions measure --repo <scratch-clone> --json`, and record its total bytes with a reason as `instructions.baseline` in the draft contract.
 When this raises an existing baseline, replace its reason with a new reason for the growth; `Measured when registered` is only for first registration when the prior contract is readable and has no baseline.
 If the prior contract or `origin/main` cannot be read, restore access before checking instruction growth.
 Place the updated contract in the clone and run `contract validate` and `docs check` there with the same flags.
 
-Done when: The drafts are in scratch, the ownership map names only documents the contract registers, the gate command matches the installed checker's documented usage, and the baseline equals the measured total of the proposed tree with validation results recorded.
+Done when: The drafts are in scratch, the docs-only command matches the installed checker's documented usage, and the baseline equals the measured total of the proposed tree with validation results recorded.
 
 ### Step 4: Review and apply
 
 Record one finding in scratch following `schemas/findings.schema.json` with stage `audit`, the target and the paths below as its reviewed scope, and a change set following `schemas/change-set.schema.json` with the exact approved UTF-8 bytes and their hashes.
-The change set holds one edit each for `.bstack/project.json`, `.bstack/bin/bstack-check.mjs`, `.no-mistakes.yaml` and the `AGENTS.md` pointer, and the user may deselect any of them.
+The change set holds one edit each for `.bstack/project.json`, `.bstack/bin/bstack-check.mjs` and the `AGENTS.md` pointer, and the user may deselect any of them.
 The pointer edit follows the pointer guide's table, which includes no edit when a root `CLAUDE.md` would hide a new `AGENTS.md`.
 If a selection or revision changes the proposed instruction tree or exclusions while the contract edit remains selected, refresh the scratch clone from the target's current filesystem state, apply the selected edits, remeasure and update the baseline, validate again, and present the revised exact bytes for approval.
 If the contract edit is deselected, leave the existing contract unchanged, validate the selected tree in scratch, and report any resulting failure.
@@ -91,13 +90,13 @@ Use `state show` with the returned run ID to inspect an interrupted apply, and r
 
 Done when: Only the approved files have been written with unchanged hash preconditions and recoverable originals, or the write remains blocked with its reason.
 
-### Step 5: Prove the wiring and report
+### Step 5: Prove the checker and report
 
 Run `node .bstack/bin/bstack-check.mjs --repo <target> --docs-only --json` and confirm it passes on the written tree.
-Prove the gate fails when it should: prepare a scratch clone reflecting the written target's current filesystem state, including staged, unstaged, untracked and ignored files, break one local link in a registered document, run the same command there and confirm a nonzero exit, then discard the clone.
+Prove the check fails when it should: prepare a scratch clone reflecting the written target's current filesystem state, including staged, unstaged, untracked and ignored files, break one local link in a registered document, run the same command there and confirm a nonzero exit, then discard the clone.
 When a baseline is recorded, repeat the proof in a fresh scratch clone of that same current state by adding enough bytes to the measured content of an included source to exceed the baseline and confirming the `instructions-grew` failure.
 Run `docs generate --repo <target> --check --json` when the contract registers generators.
-State the written paths, that the ownership map and gate act only once merged to the default branch, which documents each skill owns, and every step left blocked with its missing prerequisite.
+State the written paths, the docs-only command for the project's own delivery gate to run, that this skill did not wire it, which documents each skill owns, and every step left blocked with its missing prerequisite.
 Name `sweep` as the later pass that finds drift, and start no other skill during the procedure.
 
 Done when: The docs-only checker passes on the written tree and fails on the scratch clone with the broken link and, when a baseline is recorded, with the grown instructions, or the report names why either was not run.
@@ -146,7 +145,7 @@ Done when: The report is one list in which every item names its mode, with the c
 
 Keep drafts, previews and transcripts in scratch until the user selects changes.
 Present each edit's problem, consequence, fix, scope and verification, then the exact bytes.
-Machine configuration changes, which include `.no-mistakes.yaml` and the installed checker, need approval for each change.
+Machine configuration changes, which include the installed checker, need approval for each change.
 A scope change needs a decision, not a silent widening.
 Record the approval with the exact content it covered.
 
@@ -169,8 +168,8 @@ Never recursively search bundled reference or schema directories to discover gui
 
 | When | Open |
 |---|---|
-| Registering documents or drafting the no-mistakes wiring | `references/create.md` |
-| Drafting the ownership map and `AGENTS.md` pointer prose in Step 3 | `references/writing.md` |
+| Registering documents or installing the checker | `references/create.md` |
+| Drafting the `AGENTS.md` pointer prose in Step 3 | `references/writing.md` |
 | Adding the maintenance `AGENTS.md` pointer | `references/agents-pointer.md` |
 | Reading sweep problems or judging the drift the command cannot see | `references/sweep.md` |
 | Recording a signed-off assessment of one change | `references/maintenance-contract.md` |

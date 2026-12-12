@@ -37,10 +37,9 @@ Do not force a standalone skill on a near-match when the request is ordinary cod
 | Garden the repo: find weeds that recur twice or more across its history and code (reverts, workaround markers, skipped tests, god files, test-map gaps) and route each to its owner, or stop with no action | `/garden` |
 | Plain improvement requests: improve this repo, prune dead code, simplify, cut complexity or polish the product, as read-only disjoint units that can be fixed in parallel | `/garden` |
 | Prove a high-stakes concurrency, retry, lock or state-machine property with a model checker, maintain a formal suite, or chart a TLC counterexample trace | `/formal-verification` |
-| Register docs and code scopes, wire no-mistakes doc-drift checks, or sweep the whole repo for stale docs and checks | `/maintenance` (`create` or `sweep`) |
+| Register docs and code scopes, set up doc-drift checks, or sweep the whole repo for stale docs and checks | `/maintenance` (`create` or `sweep`) |
 | Create, slim down or audit `AGENTS.md` / `CLAUDE.md` pointers | `/agents-md` |
 | Create or audit a repository's `README.md` for clarity, installation and agent setup | `/readme` |
-| Tune `.no-mistakes.yaml` review noise, fix rounds or ignore patterns for trivial files (not doc-drift wiring or unrelated config keys) | `/no-mistakes-tuning` |
 | Interview, research and draft an approved feature or project design document (stories, acceptance cases, non-functional targets, failure modes, build stages) ready for `/plan` | `/design` |
 | Break an approved design into small, verifiable PR units, or check and update an implementation plan against its design | `/plan` |
 | Compare 2-3 throwaway design approaches in scratch with real measurements | `/prototype` |

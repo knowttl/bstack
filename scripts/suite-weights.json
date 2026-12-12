@@ -54,7 +54,6 @@
   "tests/scripts/maintained-checks.test.ts": 11336,
   "tests/scripts/maintenance.test.ts": 16776,
   "tests/scripts/measure.test.ts": 13460,
-  "tests/scripts/no-mistakes-tuning.test.ts": 1105,
   "tests/scripts/optimize-skills.test.ts": 4552,
   "tests/scripts/overlap.test.ts": 445,
   "tests/scripts/package-check.test.ts": 1019,

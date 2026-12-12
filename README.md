@@ -8,7 +8,7 @@
 
 ```text
 $ npx skills add knowttl/bstack --agent claude-code --yes
-◇  Installed 20 skills ──────────────────────╮
+◇  Installed 21 skills ──────────────────────╮
 │                                            │
 │  ✓ agents-md (copied)                      │
 │    → ./.claude/skills/agents-md            │
@@ -16,10 +16,14 @@ $ npx skills add knowttl/bstack --agent claude-code --yes
 │    → ./.claude/skills/architecture         │
 │  ✓ bstack-mode (copied)                    │
 │    → ./.claude/skills/bstack-mode          │
+│  ✓ design (copied)                         │
+│    → ./.claude/skills/design               │
 │  ✓ formal-verification (copied)            │
 │    → ./.claude/skills/formal-verification  │
 │  ✓ foundation (copied)                     │
 │    → ./.claude/skills/foundation           │
+│  ✓ garden (copied)                         │
+│    → ./.claude/skills/garden               │
 │  ✓ glossary (copied)                       │
 │    → ./.claude/skills/glossary             │
 │  ✓ hill-climb (copied)                     │
@@ -28,8 +32,6 @@ $ npx skills add knowttl/bstack --agent claude-code --yes
 │    → ./.claude/skills/how                  │
 │  ✓ maintenance (copied)                    │
 │    → ./.claude/skills/maintenance          │
-│  ✓ no-mistakes-tuning (copied)             │
-│    → ./.claude/skills/no-mistakes-tuning   │
 │  ✓ optimize-audit (copied)                 │
 │    → ./.claude/skills/optimize-audit       │
 │  ✓ plan (copied)                           │
@@ -193,8 +195,7 @@ Claude Code reads skills from `.claude/skills` and Codex from `.agents/skills`.
 | [`glossary`](skills/glossary/SKILL.md) | Find, resolve and write a project's domain terms in GLOSSARY.md or a glossary map, and keep them true as the project's language changes. Use when the user says "write a glossary", "define our domain terms", "we use the same word for two things" or "our names are inconsistent". |
 | [`hill-climb`](skills/hill-climb/SKILL.md) | Improve a frozen metric through bounded experiments in scratch clones and return a reviewed patch with measured evidence. Use when the user wants to iteratively optimize a workload while preserving its verified behaviour. |
 | [`how`](skills/how/SKILL.md) | Explain how a part of a codebase works, not why it was built that way, from its code, tests and documents, with every claim cited to a file and line. Use when the user says "how does this module work", "walk me through this code" or "explain what this function does". |
-| [`maintenance`](skills/maintenance/SKILL.md) | Register a project's documents, scopes and checks so they stay true as code changes, wire no-mistakes to check them on every change, and sweep the whole repo now and then for drift. Use when the user says "keep our docs in sync with the code", "set up drift checks", "are our docs and tests still accurate" or "sweep the repo for stale docs". |
-| [`no-mistakes-tuning`](skills/no-mistakes-tuning/SKILL.md) | Tune a repo's no-mistakes gate so review stays on likely, practical defects, fix loops stay bounded, and trivial or config-only changes skip agent review, writing only the approved .no-mistakes.yaml. Use when the user says "tune no-mistakes", "the review gate is too noisy", "make no-mistakes faster" or "skip review for config-only changes". |
+| [`maintenance`](skills/maintenance/SKILL.md) | Register a project's documents, scopes and checks so they stay true as code changes, install a dependency-free checker for them, and sweep the whole repo now and then for drift. Use when the user says "keep our docs in sync with the code", "set up drift checks", "are our docs and tests still accurate" or "sweep the repo for stale docs". |
 | [`optimize-audit`](skills/optimize-audit/SKILL.md) | Measure and rank optimization opportunities, research approaches, and report their trade-offs without editing the target repo. Use when the user asks what to optimize first or wants evidence of the largest bottlenecks. |
 | [`plan`](skills/plan/SKILL.md) | Write and check one implementation plan from an approved design document, with units that each cite their design, name the boundary they touch and say what proves them done. Never executes the plan. Use when the user says "write an implementation plan from this design", "break the design into units", "turn this design into tasks" or "check my plan". |
 | [`prototype`](skills/prototype/SKILL.md) | Build two or three throwaway variants of a design in scratch, drive and measure each with the project's verification kit, and report the evidence and a recommendation without writing to the repo. Use when the user says "prototype two approaches", "try both approaches", "try a throwaway experiment" or "compare these designs with real measurements". |
@@ -226,8 +227,6 @@ Claude Code reads skills from `.claude/skills` and Codex from `.agents/skills`.
   It writes nothing to the target repo and stops without a verification kit unless you explicitly approve frozen measurement and correctness commands.
 - `/readme` creates or audits a project's `README.md` so it ranks in search, reads in thirty seconds and gives an agent the install path, the single entry point and the commands.
   It checks every command and link against the project, reports content that belongs in other documents and the repository description and topics to set on the host, and writes only the approved README.
-- `/no-mistakes-tuning` reads a repo's `.no-mistakes.yaml` and its no-mistakes run history read-only, and proposes bounded fix rounds, a review focus on practical defects and ignore patterns for trivial files, with a reason and trade-off for each value.
-  It edits only the review-tuning keys, reports machine-wide settings without writing them, never touches the no-mistakes daemon, and writes only the approved `.no-mistakes.yaml`.
 - Skills that write ask you to answer open intent questions, select findings and approve the exact diff before anything is applied.
 - `/foundation` is for a new, empty project only and refuses a non-empty directory.
 - For registering a temporary plan and handling its completion or orphaning, follow the [plan lifecycle guidance](skills/plan/references/plan.md#the-document).
@@ -241,7 +240,7 @@ Bundled scripts enforce the controls below; `baseline check --refresh` can write
 
 | Capability | Skills | How it is unlocked |
 |---|---|---|
-| Apply reviewed target-file edits | `vision`, `glossary`, `architecture`, `verification`, `formal-verification`, `foundation`, `maintenance`, `agents-md`, `readme`, `no-mistakes-tuning`, `plan` | `apply` writes the reviewed change set after you approve its exact diff; a changed file hash blocks the write |
+| Apply reviewed target-file edits | `vision`, `glossary`, `architecture`, `verification`, `formal-verification`, `foundation`, `maintenance`, `agents-md`, `readme`, `plan` | `apply` writes the reviewed change set after you approve its exact diff; a changed file hash blocks the write |
 | Replace the target debt baseline | `architecture`, `verification` | `baseline check --refresh` directly replaces the baseline when validation passes, removing fixed entries; adding an entry also requires `--finding`, `--findings` and `--entry` matching selected unresolved debt. There is no approval prompt or `apply` journal; the skill workflow instead prepares baseline edits in scratch for reviewed `apply` |
 | Create a new Git project | `foundation` | `project create` runs after you approve the exact files and commands, only in an empty destination |
 | Run project commands | `architecture`, `verification`, `formal-verification`, `foundation`, `maintenance`, `prototype`, `optimize-audit`, `hill-climb` | The workflow requires approved setup, journey and check commands; live probes need `--approved-by-user` on each call. For `architecture`, `verification` and `formal-verification`, `rule-proof` executes the command selected by `--check-plan` and `--check-id` in disposable valid and violation copies, without a separate approval switch. For `prototype` and `hill-climb`, `kit prove` executes in whichever repo `--repo` selects without a separate approval switch, and both skill workflows confine it to scratch clones. `/optimize-audit` runs approved setup and capture commands in scratch. `/hill-climb` needs explicit approval for separate measurement and correctness commands when the kit cannot measure the metric |
@@ -252,7 +251,6 @@ Bundled scripts enforce the controls below; `baseline check --refresh` can write
   Motivation research also reads pull request discussions and host-exposed connectors, following the [why-evidence reference](runtime/references/why-evidence.md).
   `/recall` and `/verification correct` use host session launch metadata to select this project's Claude Code and Codex transcripts for read-only digestion through the [recall command](docs/command-contract.md#recall-skill-command).
   Correct mode's use of past corrections follows [its evidence collection contract](skills/verification/SKILL.md#step-c1-collect-mistake-evidence).
-  `/repo-audit`, `/no-mistakes-tuning`, `/agents-md`, `/verification correct` and `/verification maintain` also read the target repo's no-mistakes history, including its external state store when needed, following the shared [history reference](runtime/references/no-mistakes-history.md).
 - **Scratch**: drafts, evidence and previews stay in scratch outside the target until you approve.
 - **Recovery**: `apply` keeps backups of original bytes and a journal, so an interrupted run resumes from verified hashes.
 - **Credentials and network**: bstack requires no account and operates no service.
@@ -317,7 +315,7 @@ Use `BSTACK_SKILLS` from [Quickstart](#quickstart) for your agent and installati
 node "$BSTACK_SKILLS/repo-audit/scripts/repo-audit.mjs" --help
 ```
 
-Repo-audit's [`history` command](docs/command-contract.md#no-mistakes-history) summarises the repo's no-mistakes runs read-only.
+Repo-audit's [`history` command](docs/command-contract.md#git-fix-history) counts the repo's fix and revert commits read-only.
 Its [`scorecard` command](docs/command-contract.md#constraint-ledger-and-lock-down-scorecard) prints, per lock-down principle, the highest rung the repo's constraint ledger records and whether it is proven.
 
 Measure instruction size without writes:

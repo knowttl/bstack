@@ -152,7 +152,7 @@ Upkeep is automatic on every change and setup is manual, as the verification kit
 - Put the property check inside the project's one maintained check command, so a violation fails the command everyone runs.
 - A check slower than about a minute runs there only when the change touches its declared source paths, and the coverage gate always runs.
 - Ignore the pinned tool file and the evidence directory in version control, and never commit the tool.
-- Propose any `.no-mistakes.yaml` or other pipeline change as a separate selected edit, and add no hosted CI workflow unless the user asks.
+- Propose any delivery pipeline change as a separate selected edit, and add no hosted CI workflow unless the user asks.
 - The `AGENTS.md` pointer is part of the scaffolded change set and is selected with it.
 
 A commit that changes a property's source paths without changing its model passes the gate only with a line `No-proof-impact: <id>: <reason>` in its message, for example a rename the model does not depend on.

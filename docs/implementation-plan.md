@@ -272,7 +272,7 @@ See [development.md](development.md#shared-runtime-and-generation) for the autho
 ### Delivery gate
 
 bstack has no hosted CI, no GitHub Actions workflows and no release automation (design "Commissioning decisions (2026-10-07)").
-bstack does not use no-mistakes for its own delivery (owner decision, 2026-12-12).
+Dated note, 2026-12-12: no-mistakes support was removed by owner decision, from bstack's own delivery and from every skill, so mentions of it in completed tasks below are history.
 Green work merges unattended.
 Before a merge, install the root development lock and each skill runtime as the [README](../README.md) describes, then run [`scripts/gate-test.ts`](../scripts/gate-test.ts).
 It always runs `npm run check`, then selects affected tasks and transitive protocol dependents from the [source-to-suite map](../tests/affected.json).
@@ -355,7 +355,7 @@ Every slice records its task IDs, the original user intent and approved amendmen
 | C26 | T4.2 current-agent invocation/loading | C25c | Fresh plain vs explicit sessions, observed load conditions, no router/support skill required |
 | C27 | T4.3 final full paths/repeat/extension | C26 | Fresh complete installed paths, extension via public boundary/journey, clean-checkout evidence, fresh case selection |
 | C28 | T5.1 examples/limits | C27 | Examples tied to recorded results, reproducible install/use, accurate actual test scope |
-| C29 | T5.2 final evidence and manual release | C28, final release approval | Frozen-candidate release gate passes, measured cases or known issues, final no-mistakes gate, exact approved tag/release |
+| C29 | T5.2 final evidence and manual release | C28, final release approval | Frozen-candidate release gate passes, measured cases or known issues, final delivery gate run, exact approved tag/release |
 
 C0's "conflicts above" are the hosted-CI and release conflicts that the commissioning review listed, now resolved in this plan and the design.
 Execute one slice at a time, as approved by the owner.
@@ -2218,7 +2218,7 @@ See [release notes](releases/v0.1.0.md) and the [case-by-case evidence inventory
    Missing smoke measurements, incompatible baselines and pending confirmation block qualification.
    Preserve every acceptance case, including AC-24 clean-checkout evidence and AC-74 Linux lifecycle evidence under R27, as a measured result or a known-issue entry.
    Fill the coverage table with actual evidence paths and deferred verification prerequisites.
-3. Ship the final evidence through the no-mistakes gate, and include that gate run and the landed commit in the release evidence.
+3. Ship the final evidence as "Delivery gate" describes, and include that validation run and the landed commit in the release evidence.
 4. Ask the owner to approve the tag `v0.1.0` and a GitHub release.
    Then create the tag and the GitHub release manually.
    No tag-triggered workflow runs, and nothing is published to npm.
@@ -2265,7 +2265,7 @@ Fixture freshness follows the [evaluation contract](evaluation.md#scenarios-and-
 | T2.7 | AC-26, AC-27, AC-29, AC-30, AC-31, AC-32, AC-33, AC-71 | Bug reproduction, pre-refactor protection, user flows and probe pairs | See the [case-by-case evidence inventory](../tests/eval/results/release/approved-evidence.md). |
 | T2.8 | AC-5, AC-6, AC-7, AC-38, AC-55, AC-62 | Audit-before-interview and project-specific findings in both stacks | Passing current evidence: AC-5, AC-6, AC-7, AC-38, AC-62 ([inventory](../tests/eval/results/release/approved-evidence.md)). v0.1.1 known issues: AC-55 ([release notes](releases/v0.1.0.md)). |
 | T2.9 | AC-1, AC-2, AC-9, AC-12 | Approved creation, unresolved decision and destination-collision controls | Passing current evidence: AC-2, AC-12 ([inventory](../tests/eval/results/release/approved-evidence.md)). v0.1.1 known issues: AC-1, AC-9 ([release notes](releases/v0.1.0.md)). |
-| T2.10 | AC-76, AC-77, AC-78, AC-118, AC-119, AC-120, AC-121 | Repeated-mistake evidence and threshold, higher rung with a replacement-naming diagnostic, and proof on a real past occurrence; the TypeScript 7 checker fallback and the fast-feedback create and maintain fixtures | AC-118 passes in `tests/scripts/verification-constraints.test.ts`; the other procedures are planned and the scenario evaluation is deferred. |
+| T2.10 | AC-76, AC-77, AC-78, AC-118, AC-119, AC-121 | Repeated-mistake evidence and threshold, higher rung with a replacement-naming diagnostic, and proof on a real past occurrence; the TypeScript 7 checker fallback and the fast-feedback create and maintain fixtures | AC-118 passes in `tests/scripts/verification-constraints.test.ts`; the other procedures are planned and the scenario evaluation is deferred. |
 | T2.11 | AC-79, AC-80, AC-81, AC-82, AC-83 | Inputs and gaps, builder check, story-map units with evidence, `plan check` rejections and acceptance, and the write boundary | AC-82 passes in `tests/scripts/plan.test.ts`; the other procedures are planned and the scenario evaluations are deferred. |
 | T2.12 | AC-84, AC-85, AC-86, AC-87, AC-88 | A named design document taken as the explanation by each of the four setup skills, and `/plan` last in both checklists | AC-88 passes in `tests/scripts/repo-audit-overview.test.ts` against both checklist orders in the installed host prompt; AC-84 to AC-87 are planned and live scenario evaluations are deferred. |
 | T2.13 | AC-89, AC-90, AC-91, AC-92, AC-93, AC-94, AC-95, AC-96, AC-97, AC-98, AC-99, AC-100 | Explicit-only start, repo-first target and tool choice, suite rendering, `formal check` rejections, the `rule-proof` proof and the walkthrough, the generalised gate, `maintain` triage, sweep and repo-audit wiring, the write boundary and the architecture standard | AC-91, AC-92, AC-95 and AC-97 pass in `tests/scripts/formal.test.ts`; AC-93 and AC-94 pass in the same file only with the pinned `tla2tools.jar` and Java, and their recorded result is in the [T2.13 proof record](../tests/eval/results/tasks/T2.13.formal-proof.md); the other procedures are planned and the scenario evaluations are deferred. |
@@ -2274,7 +2274,6 @@ Fixture freshness follows the [evaluation contract](evaluation.md#scenarios-and-
 | T2.16 | AC-109, AC-110, AC-111 | Explicit-only start, the kit measurement of a passing and a failing variant in scratch clones with the target unchanged, and the report that recommends from the measured evidence | AC-109 and AC-110 pass in `tests/scripts/prototype.test.ts`; AC-111 is planned and the scenario evaluation is deferred. |
 | T2.17 | AC-112, AC-113, AC-114 | Local TLC charts with a checked project pin, missing-tool blocking and wrong-hash refusal | AC-113 runs offline in `tests/scripts/formal.test.ts`; AC-112 and AC-114 require `BSTACK_TLA2TOOLS_JAR` and Java and skip otherwise. Reader-word and triage evaluations remain deferred. |
 | T2.18 | AC-115, AC-116, AC-117 | Explicit-only start, the one reviewed README write with a dry run that changes nothing, and the audit and draft of a README against the checklist | AC-115 and AC-116 pass in `tests/scripts/readme.test.ts`; AC-117 is planned and the scenario evaluation is deferred. |
-| T2.19 | AC-122, AC-123, AC-124 | Explicit-only start, the one reviewed `.no-mistakes.yaml` write with a dry run that changes nothing, and the explained review profile proposed from a fixture repo's gate config | AC-122 and AC-123 pass in `tests/scripts/no-mistakes-tuning.test.ts`; AC-124 is planned and the scenario evaluation is deferred. |
 | T2.20 | AC-125, AC-126, AC-127, AC-128, AC-129, AC-130, AC-131, AC-132 | Package and routing registration, `design check` on valid and defective designs, the `/plan` round trip, protected writes, principles resolution and the public-repo privacy guard | AC-126, AC-127, AC-128, AC-130 and AC-131 pass in `tests/scripts/design.test.ts` and `tests/scripts/design-privacy.test.ts`; AC-125, AC-129 and AC-132 are planned until U4 adds the install and `apply` tests and the held-out routing run. |
 | T3.1 | AC-14, AC-25, AC-47, AC-59 | Authority reuse and absence of tool presets or development routing | See the [case-by-case evidence inventory](../tests/eval/results/release/approved-evidence.md). |
 | T3.2 | AC-52, AC-60, AC-66 | Valid and private-import, alias-bypass and cycle cases in both stacks | See the [case-by-case evidence inventory](../tests/eval/results/release/approved-evidence.md). |

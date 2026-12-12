@@ -46,7 +46,7 @@ Done when: Every instruction file is classified, the merge candidates and shadow
 
 Give every line of the root `AGENTS.md`, and of each scoped file the author wants audited, one line-value class from the guide with its evidence.
 Open the line's target, command or path before classifying it.
-Propose removing a dead line for the user to select, and list a line that restates an agent default as a removal candidate only when no no-mistakes history finding cites it, reading the history as the [history reference](references/no-mistakes-history.md) describes or reporting that none is available.
+Propose removing a dead line, and list a line that restates an agent default as a removal candidate, each for the user to select.
 Never remove a line automatically, and edit a scoped file only for lines the user selects.
 
 Check each existing pointer line in the root `AGENTS.md` against the repo.
@@ -133,7 +133,6 @@ Never recursively search bundled reference or schema directories to discover gui
 | Classifying instruction files, judging equivalence or checking the host before a removal | `references/agents-md.md` |
 | Writing the sentences of the file | `references/writing.md` |
 | Drafting the file or auditing its pointers | `references/agents-pointer.md` |
-| Reading no-mistakes history for the default-restating class | `references/no-mistakes-history.md` |
 | Writing approved changes | `schemas/findings.schema.json`, `schemas/change-set.schema.json` |
 | Reading or writing `instructions.exclude` in `.bstack/project.json` | `schemas/project.schema.json` |
 

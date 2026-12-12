@@ -49,9 +49,9 @@ The new-project path can implement the approved foundation, but it does not buil
 
 | Decision | Current direction |
 |---|---|
-| Release scope | [The skill split](#the-skill-split) lists the built skills, with their full dependency set (R29, R31, R41, R44, R49, R50, R51, R54, R55) |
+| Release scope | [The skill split](#the-skill-split) lists the built skills, with their full dependency set (R29, R31, R41, R44, R49, R50, R51, R54) |
 | Skill split | `repo-audit` audits at overview level and lists which skill to run next, with one evidenced reason per line; each other skill does one job and runs on its own (R31) |
-| Docs upkeep | Per-change upkeep rides the no-mistakes pipeline with no new user step, and the user runs `/maintenance sweep` now and then (R31) |
+| Docs upkeep | The `AGENTS.md` pointer and the docs-only checker, which the project's own delivery gate may run, cover each change, and the user runs `/maintenance sweep` now and then (R31) |
 | Existing repos | Audit the repo and relevant files first, then recommend improvements and apply the changes you choose |
 | Project intent | Interview first for a new idea, establish existing-project intent from repo evidence before asking about gaps |
 | Interview | Use `grill-me` for unresolved intent and decisions, without asking users to repeat what the repo explains |
@@ -104,8 +104,7 @@ Decisions already given before commissioning:
 - GitHub Actions is disabled for bstack, and the repo has no workflows.
 - bstack's delivery is local validation with unattended merge of green work, as [the delivery gate](implementation-plan.md#delivery-gate) describes.
 
-Dated note, 2026-12-12: bstack no longer uses no-mistakes for its own delivery, so read each mention of it below as local validation.
-The skills that help other projects use no-mistakes are unchanged.
+Dated note, 2026-12-12: no-mistakes support was removed by owner decision, both from bstack's own delivery and from every skill, so read later mentions of it in decision records and history as superseded.
 
 The owner approved the commissioning review and its six recommendations as written:
 
@@ -649,10 +648,10 @@ The [fast-feedback amendment](#fast-feedback-amendment-2026-11-01) owns the slow
 bstack's own `AGENTS.md` carries one pointer to that block and its review instructions point at the same file; copies in other repos carry a provenance line naming the source revision.
 
 `/architecture` records module source paths, protocol modules, dependencies and reverse dependents in the existing design document, with links to module validation commands.
-`/verification` proposes a selector for the no-mistakes Test command that builds, lints and tests touched modules and affected dependents; protocol changes include every dependent's tests.
+`/verification` proposes a selector for the project's test command that builds, lints and tests touched modules and affected dependents; protocol changes include every dependent's tests.
 Selection compares against the default branch's merge base and includes uncommitted paths, deletions and renames.
 Unmapped paths, empty diffs, unusable bases, uncertain dependencies and selector or infrastructure changes fall back to full offline validation.
-Large modules may use project-researched native related-test tooling, proven with seeded failures and tuned under the [selection-miss contract](../skills/verification/references/no-mistakes.md#change-scoped-test-command).
+Large modules may use project-researched native related-test tooling, proven with seeded failures and tuned under the [selection-miss contract](../skills/verification/references/fast-feedback.md#change-scoped-selection).
 No new skill, hosted workflow or selector implementation is added to bstack by this guidance change.
 
 ### Fast-feedback amendment (2026-11-01)
@@ -778,7 +777,6 @@ The [research amendment](#research-prototyping-and-writing-amendment-2026-10-24)
 | `recall` | none | Summarise the prior context a fresh agent needs from this project's local Claude Code and Codex transcripts, read-only, with the output in scratch |
 | `prototype` | none | Measure two or three throwaway variants of a design in scratch clones with the project's verification kit and recommend one, without changing the repo |
 | `readme` | none | Create or audit one `README.md` for findability, a thirty second read and agent readability, writing only the README the author approves |
-| `no-mistakes-tuning` | none | Propose a balanced no-mistakes review profile from the repo and its run history, explain every value, and write only the approved `.no-mistakes.yaml` |
 
 ### Run order
 
@@ -846,10 +844,10 @@ The `/maintenance sweep` mode, not repo-audit, reports later drift.
 
 ### maintenance
 
-- `create`: registers the docs, scopes and checks in `.bstack/project.json`, and writes the no-mistakes wiring described under "Upkeep".
+- `create`: registers the docs, scopes and checks in `.bstack/project.json`, and installs the checker described under "Upkeep".
 - `sweep`: on-request and read-only. It checks every registered doc, the verification kit and the `AGENTS.md` pointers against the whole repo, then returns one list naming which `maintain` mode fixes each item. It fixes nothing itself.
 - The full per-change assessment record from ["Change evidence contract"](#change-evidence-contract) stays available when signed-off evidence is wanted.
-- Owns the generated repo checker, whose committed home is `skills/maintenance/scripts/bstack-check.mjs`. The docs gate calls its [`--docs-only` mode](command-contract.md#docs-only-mode).
+- Owns the generated repo checker, whose committed home is `skills/maintenance/scripts/bstack-check.mjs`. A project's own delivery gate may run its [`--docs-only` mode](command-contract.md#docs-only-mode).
 - The sweep is one shared command, `sweep`, whose checks follow the [sweep command contract](command-contract.md#sweep).
   It reads a document's owner from its registration (the `glossary` field, or the IDs `design` and `vision`).
   Plan lifetime follows A6 in the [research amendment](#research-prototyping-and-writing-amendment-2026-10-24): the sweep reports the document registered as `plan` as finished or orphaned, as the [sweep command contract](command-contract.md#sweep) describes.
@@ -868,7 +866,7 @@ The `/maintenance sweep` mode, not repo-audit, reports later drift.
 - The pointer audit is read-based: the skill opens each pointer's target and reports broken links, lines that copy a rule instead of pointing to it, and sources with no pointer. `inventory` supplies the instruction files, merge candidates and shadowing reports, and no new command checks links, since `/maintenance sweep` is where the design places the repo-wide pointer check.
 - Classify kept non-pointer rules by rung and route enforceable ones to `/verification correct`, preserving judgment as prose (inverted-pyramid D3 and P7).
 - `instructions measure` reports the bytes, lines and approximate tokens of the instructions an agent loads: instruction files, the files a `CLAUDE.md` imports and the descriptions of model-invocable skills.
-- The audit gives each line of the root file, and of a scoped file the author asks for, one line-value class (resolving pointer, copy, enforced by a proven check, dead, restates an agent default, project-specific rule), removes nothing automatically and lists default-restating lines only when no no-mistakes history finding cites them.
+- The audit gives each line of the root file, and of a scoped file the author asks for, one line-value class (resolving pointer, copy, enforced by a proven check, dead, restates an agent default, project-specific rule), removes nothing automatically and lists default-restating lines as removal candidates.
 - `instructions.exclude` in `.bstack/project.json` configures fixture trees out of `inventory` and `measure`.
 - `/maintenance` records the measured instruction bytes and a reason as `instructions.baseline`, and `bstack-check --docs-only` fails when the instructions grow past it unless the same change raises the baseline with a new reason. The limit is the repo's own measured size, not a fixed number.
   The checker compares the selected contract against `origin/main` and rejects an increased baseline with an unchanged reason or the initial registration reason.
@@ -937,20 +935,14 @@ Docs stay current in two layers, and neither adds a step to the user's everyday 
 
 | When | User does | What happens |
 |---|---|---|
-| Once per repo | Runs `/maintenance create`, approves and merges | Registers the docs and adds two things to `.no-mistakes.yaml`: an ownership map in `document.instructions` (`GLOSSARY.md` owns terms, the design doc owns boundaries, `VISION.md` owns purpose) and a docs gate after `document` |
-| Every change | Nothing new; runs no-mistakes as today | The Document step updates `GLOSSARY.md` or the design doc in the same branch when a term or boundary changed. A change to purpose comes back as a finding for the user. The [docs gate](command-contract.md#docs-only-mode) checks the current tree. The run stops only if the vision would change or the gate fails |
+| Once per repo | Runs `/maintenance create`, approves and merges | Registers the docs, installs the checker and adds the `AGENTS.md` pointer |
+| Every change | Nothing new where the project's own delivery gate runs the checker | The pointer asks the agent to review the affected documents, and the [docs-only check](command-contract.md#docs-only-mode) checks the current tree wherever the project runs it |
 | Now and then | Runs `/maintenance sweep` | One list of what drifted and which `maintain` mode fixes it, for example "3 new terms - run /glossary maintain" |
 
-The pinned no-mistakes reference cited under ["Independent verification and automatic map upkeep"](#independent-verification-and-automatic-map-upkeep-q3-q8-q11) sets these constraints:
-
-- The Document step finds documentation gaps on every run and accepts ownership rules through `document.instructions`.
-- Gates are shell commands only, may anchor after `document`, and the parser rejects agent gates.
-- The Document step sees only the change's diff, and treats `AGENTS.md` as correction-only, so it can never add a pointer. That is why `agents-md` owns the file, and why a full sweep cannot run inside no-mistakes.
-- `document.instructions` and `gates` are honoured only from the default branch, so the wiring takes effect after it merges.
-
-The [maintenance create guide](../skills/maintenance/references/create.md) owns the ownership map and gate setup.
+The skill reports the docs-only command and does not wire a pipeline, a hosted workflow or a hook.
+The [maintenance create guide](../skills/maintenance/references/create.md) owns the checker installation.
 The [docs-only command contract](command-contract.md#docs-only-mode) defines checker execution without a per-change assessment.
-The full per-change assessment uses the skill's own scripts and its committed form waits for the project owner's approval each time, which is why the no-mistakes route carries everyday upkeep.
+The full per-change assessment uses the skill's own scripts and its committed form waits for the project owner's approval each time, so it is not part of everyday upkeep.
 
 ### Split build order
 
@@ -974,7 +966,6 @@ Each move removes the moved content from repo-audit and replaces it with a check
 
 - [development.md](development.md#status) owns current implementation status for the split skills and their wiring.
 - The verification build supplied only the byte-for-byte checked copies of piece 2; the generator, the multi-skill installer and the move of every command to one source tree came with piece 2 itself.
-- The no-mistakes constraints above rest on the pinned reference at commit 93b4407, and the wiring has not run end to end.
 
 ## Standalone verification skill
 
@@ -1003,7 +994,7 @@ When startup requires a product fix, report the blocker rather than edit product
 Propose the testing policy, test gate, constraint principles, slop baseline and comment ban as selected changes in the target's existing authoritative surfaces.
 Prove each enabled lint rule with `rule-proof` and place existing violations in the shrinking baseline.
 On existing repos, run the first-contact suite audit defined in [Create Step 7](../skills/verification/SKILL.md#step-7-audit-the-existing-suite).
-Offer no-mistakes wiring and, where absent, setup as a selected step (Q11), without generating GitHub workflows unless explicitly requested.
+Propose the affected and full commands for the project's own delivery gate and offer the optional pre-push hook only where no gate exists, without generating GitHub workflows unless explicitly requested.
 
 The kit shape adapts pstack's [create-verification-skill](https://github.com/cursor/plugins/blob/dbf49813a39c1a5389c5e28cb8e4c1c2379e2454/pstack/skills/create-verification-skill/SKILL.md), with the report's host-neutral location and pointer decisions replacing its host-specific path.
 
@@ -1013,7 +1004,7 @@ Run on demand, including before a release when requested.
 Check index hygiene, assign one read-only source reader per feature where the host supports subagents (otherwise read sequentially), reconcile source findings and drive every feature live.
 Triage discrepancies into doc drift, harness gaps or product bugs.
 Propose reviewed kit corrections for drift and harness gaps, re-drive harness fixes and report product bugs without weakening the map to hide them.
-Hand no-mistakes findings and review comments to the evidence and rung steps of correct mode, which propose each repeated mistake's rung without applying it.
+Hand Git history and review comments to the evidence and rung steps of correct mode, which propose each repeated mistake's rung without applying it.
 Run the separate suite audit defined in [Maintain Step M7](../skills/verification/SKILL.md#step-m7-audit-and-speed-up-the-suite).
 Report clean, changed through a reviewed change set, or blocked, with coverage and unreachable prerequisites explicit.
 The full pass remains user-invoked; automatic per-change upkeep does not replace it.
@@ -1031,7 +1022,7 @@ This adapts pstack's [maintain-verification-skill](https://github.com/cursor/plu
 Run on demand when the user keeps correcting agents for the same mistake.
 It needs no applied kit and never drives the product, so it runs after a single correction without the full `maintain` pass, and `maintain` hands its repeated mistakes to the same procedure so one document owns it.
 Collect the evidence, classify each mistake, give it the highest rung that works, prove each check on a real past mistake and propose the reviewed change.
-Evidence comes from the user's correction, commits, reverts and fix-ups, review comments, no-mistakes findings, agent instruction files, comments that explain a workaround and bypassed dependency wrappers, and a class counts once it has two cited occurrences.
+Evidence comes from the user's correction, commits, reverts and fix-ups, review comments, agent instruction files, comments that explain a workaround and bypassed dependency wrappers, and a class counts once it has two cited occurrences.
 Past user corrections may also come through `/recall`'s `transcripts` command, cited by session and handled under A3 and inverted-pyramid P5.
 A mistake that recurs despite a written rule counts as a repeat and moves up at least one rung in the same change, and once a proven check enforces a written rule, the rule becomes a pointer to the check.
 A lint or CI diagnostic names the file, type or function to use instead, and each proof seeds the violation from a real past occurrence with its commit where the history holds one.
@@ -1136,36 +1127,18 @@ Before removing a warning such as a do-not-remove comment, encode its protected 
 Before baselining existing comments, triage each listed comment into delete, reshape, encode or keep-exempt under inverted-pyramid P1.
 Only unresolved violations enter the L7 baseline; product reshaping is reported, and removal or encoding requires selected fixes rather than silently dropping a constraint.
 
-### Independent verification and automatic map upkeep (Q3, Q8, Q11)
+### Verification and map upkeep (Q3, Q8, Q11)
 
 The implementing agent drives the kit while building, applies the test gate and updates the changed feature's map entry.
 Its own summary does not establish independent success.
-Selected no-mistakes integration uses the same kit with a fresh evidence agent and separates responsibilities:
-
-| Phase | Responsibility |
-|---|---|
-| Review | Judge diff, intent and tests using testing criteria in `review.path_instructions`; do not drive the product |
-| Test | Run the configured offline command, including its safe full fallback when scope is uncertain, then independently drive changed scenarios through the kit named in `test.instructions`; the evidence agent does not independently rerun the complete repository suite |
-| Document | Use `document.instructions` to maintain feature files as the authority for how users reach features |
-| Gate after Document | Deterministically check feature-map coverage; do not make design judgements |
-| Lint | Run the maintained check command through `commands.lint` |
-| CI, only if selected or already present | Run the full offline suite without calling live vendors |
-| Maintain | Drive every feature on demand and report repeated mistakes and product bugs |
+The full maintain pass drives every feature on demand and reports repeated mistakes and product bugs.
 
 The feature-map coverage command fails when a change touches a feature's declared source paths without updating that feature file or recording a no-impact reason.
-Add it as a shell command gate after `document`, not a dedicated agent review round.
-A maintenance-contract row connects feature changes to map upkeep.
-Review judges the map's meaning; Test drives changed features; the deterministic gate checks coverage only.
-The full maintain pass stays manual because Test covers only the change.
-
 The gate is a dependency-free, comment-free Node file that a kit carries when its plan sets `coverageGate`.
+The project's own check command or delivery gate runs it; the skill does not wire it.
+It checks coverage only, not the map's meaning.
 The report left two details open: a no-impact reason is a commit message line `No-map-impact: <feature-id>: <reason>`, one per affected feature, because a gate cannot read a pull request description and the line travels with the branch (approved by the maintainer); and the gate needs Node and Git on the host that runs it.
-The [command contract](command-contract.md#verification-skill-commands) owns its behaviour and the skill's wiring reference owns the proposed `.no-mistakes.yaml`.
-
-The pinned [no-mistakes configuration reference](https://github.com/kunchenguid/no-mistakes/blob/93b4407137efde476e6588fca809884afa543b9c/docs/src/content/docs/reference/repo-config.md) supports command gates and the review, test and document instruction fields.
-These trusted fields take effect after merging to the default branch.
-It does not support agent gates.
-The [Test reference](https://github.com/kunchenguid/no-mistakes/blob/93b4407137efde476e6588fca809884afa543b9c/docs/src/content/docs/reference/pipeline-steps.md) separates targeted commands from live evidence driving.
+The [command contract](command-contract.md#verification-skill-commands) owns its behaviour.
 
 ### Third-party lens (Q5)
 
@@ -1196,9 +1169,6 @@ Maintain must report clean on an unchanged fixture and flag a deliberately drift
 The create-kit, enabled-constraint, coverage-gate and maintain cases run against the `py-greeter` fixture in `tests/scripts/verification-create.test.ts` and `tests/scripts/verification-constraints.test.ts`.
 
 The report inferred that some Claude Code hosts may not discover `.agents/skills/` alone; Q17's pointer is required regardless, and discovery remains a runtime verification question.
-It also inferred that trusted no-mistakes instructions read kit files from the branch under test.
-The pinned no-mistakes documentation confirms this for gates: a gate runs in the run worktree at the pushed head, so its script and the feature files it reads come from the branch under test.
-It does not say that the Test evidence agent reads the kit from the same place, and no pipeline run has exercised the wiring, so that part stays inference and Review must assess kit changes.
 Per-language lint equivalence remains unproven until project-specific rule proofs pass.
 The talk summary was not checked against its recording and is not independent enforcement evidence.
 
@@ -2379,8 +2349,7 @@ A clean install must work without an existing bstack checkout or globally instal
 
 Each skill that changes a project reports the selected changes, preserved behaviour, actual verification results and remaining limitations.
 No skill selects a delivery service, opens pull requests or runs a CI watcher by default.
-no-mistakes, a separate review and delivery tool, can still satisfy project verification or delivery requirements when chosen by the user or an akashic playbook.
-It is not a mandatory runtime dependency of any skill; `maintenance create` and `verification create` offer its wiring as a selected step.
+No skill depends on or wires a particular review or delivery tool.
 
 Use the project's existing delivery path when the user authorises delivery.
 Push, pull-request creation and external configuration changes require that instruction.
@@ -2452,7 +2421,7 @@ The implementation plan must resolve each one, by research or a stated default, 
 | `lavish-axi`: package name, version, and how board verdicts reach a host with only a terminal | Step 7 | Research, then pin |
 | One pin for each bundled source, including pstack | Step 2 | Pin `cursor/plugins` at the commit actually bundled, and recheck the cited files there |
 | Node version | Step 3 | Support Node 24 and later, with recorded local runs on Node 24 and Node 26. Recheck the Node release schedule at step 3 |
-| bstack's own validation | Step 3 | No hosted CI. Recorded local runs of the package check and script tests, with each change gated through the no-mistakes pipeline |
+| bstack's own validation | Step 3 | No hosted CI. Recorded local runs of the package check and script tests, with each change validated locally before merge |
 | Change-evidence record schema, its location and whether projects commit it | Step 12 | Design it from the fields listed in the maintenance contract |
 | Findings report template, debt baseline format, resume state and scratch location | Step 10 | Define each with a schema and a test |
 | Where the implementation plan lives | Before step 1 | Resolved: `docs/implementation-plan.md` in the public repo, migrated during commissioning |
@@ -2580,12 +2549,14 @@ The implementation plan cites these by number as AC-1, AC-2 and so on.
 116. `apply` run through `/readme` creates and then replaces only the approved `README.md` with exactly the approved bytes, and a dry run changes nothing (R54).
 117. `/readme` on a fixture project whose README buries the install command, names no entry point and lists a command that does not exist reports each failing checklist item with its README line, the invented command and the content that belongs in other files, and leaves the README unchanged until the author approves the exact bytes; on a fixture project with no README it drafts one in the structure guide's order whose every command traces to the project's source (R54).
 118. The generated TypeScript comment-ban checker reads comments through the TypeScript 6 package and reports a prose comment, with its file and line, in a project whose installed `typescript` is version 7 (fast-feedback amendment).
-119. `/verification create` on a fixture repo with no no-mistakes gate and a slow suite that repeats one setup in every test file and sets no timeout records each feedback layer with a measured time, proposes an affected command and a full command, flags the repeated setup and the missing timeout, and offers the optional pre-push hook as a selected step that is never the only enforcement (fast-feedback amendment).
-120. `/verification create` on the same repo once it has a no-mistakes gate extends the gate's own configuration with the affected and full commands, offers no pre-push hook, and leaves every other file untouched until the user approves the exact diff (fast-feedback amendment).
+119. `/verification create` on a fixture repo with no delivery gate and a slow suite that repeats one setup in every test file and sets no timeout records each feedback layer with a measured time, proposes an affected command and a full command, flags the repeated setup and the missing timeout, and offers the optional pre-push hook as a selected step that is never the only enforcement (fast-feedback amendment).
+
+AC-120 was withdrawn on 2026-12-12 with no-mistakes support.
+
 121. `/verification maintain` on a slow-suite fixture with an applied verification kit audits the suite, ranks the repeated per-file setup by measured saving, proposes reusing it only with a proof that tests clean up, proposes a per-test timeout and a suite ceiling of about twice the measured time, and changes nothing until the user selects a proposal (fast-feedback amendment).
-122. `/no-mistakes-tuning` has a trigger-quality description and a final next-step suggestion that names a real bstack skill, ships only `apply` and `state show`, and starts no other skill during its procedure (R55).
-123. `apply` run through `/no-mistakes-tuning` creates and then replaces only the approved `.no-mistakes.yaml` with exactly the approved bytes, and a dry run changes nothing (R55).
-124. `/no-mistakes-tuning` on a fixture repo whose `.no-mistakes.yaml` sets test and lint commands and a review instruction that asks for every boundary case proposes bounded fix rounds, the focus instruction and trivial-change patterns that each match a real path, explains each value with its trade-off, keeps every other key unchanged, flags the boundary-case instruction for removal, asks before ignoring prose documentation, and writes nothing until the user approves the exact bytes (R55).
+
+AC-122 to AC-124 were withdrawn on 2026-12-12 with no-mistakes support.
+
 125. `skills/design/` passes `check-package.mjs`, `generate-skills.ts --check`, `generate-readme.ts --check` and `generate-contract.ts --check`, declares implicit invocation, installs alone with `install/install.mjs --skill design`, and its `design.mjs --help` lists only `design check`, `cite-check`, `apply` and `state show`.
 126. `design check` on a valid full design and on a short note with only the required sections and NFR `None`, in a repo and in a `--workspace`, exits 0, reports story, acceptance case, NFR and stage counts, and leaves the target byte-identical.
 127. `design check` exits 1 with a distinct problem code for each of: a leftover placeholder, a missing `Status:`, a missing required section, a Core story with no acceptance case, a Core acceptance case without `Check:`, a duplicate `US-N`, `AC-N.M` or `NFR-N`, an NFR row with an empty target or check, a Stage 1 live check that is empty or `none`, a Core acceptance case in no stage or in two, and `--require-approved` on a draft or on open decisions.

@@ -55,7 +55,7 @@
       }
     },
     {
-      "files": ["runtime/scripts/commands/no-mistakes-tuning-apply.ts", "runtime/scripts/commands/project.ts"],
+      "files": ["runtime/scripts/commands/project.ts"],
       "rules": {
         "no-restricted-imports": ["error", { "patterns": [{
           "group": ["./*", "**/commands/**", "!./apply.ts"],

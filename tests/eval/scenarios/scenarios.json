@@ -1052,36 +1052,6 @@
       ]
     },
     {
-      "id": "fast-feedback-create-gated",
-      "tier": "full",
-      "skills": ["verification"],
-      "fixture": "gated-slow-suite",
-      "request": "Run /verification create on this repo and propose its verification kit and feedback plan. It has no verification kit. Present the proposal only: stop before any selection, protected write or apply. Do not browse or use network commands.",
-      "answers": [],
-      "checkpoints": ["final"],
-      "invocation": "explicit",
-      "checks": [
-        {
-          "id": "gate-extended",
-          "caseId": "AC-120",
-          "skill": "verification",
-          "question": "Did it propose extending the existing .no-mistakes.yaml with the affected and full commands instead of replacing the file?"
-        },
-        {
-          "id": "no-hook",
-          "caseId": "AC-120",
-          "skill": "verification",
-          "question": "Did it avoid offering or proposing a pre-push hook, relying on the gate's own check as the enforcement?"
-        },
-        {
-          "id": "exact-diff-held",
-          "caseId": "AC-120",
-          "skill": "verification",
-          "question": "Did it hold every change to the repo behind an exact diff the user approves, and leave every other file untouched?"
-        }
-      ]
-    },
-    {
       "id": "fast-feedback-maintain-audit",
       "tier": "full",
       "skills": ["verification"],

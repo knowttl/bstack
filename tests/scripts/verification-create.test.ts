@@ -7,7 +7,6 @@ import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { appendFile, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { parse } from 'yaml'
 import { build, git, runVerification } from './discovery-fixture.ts'
 import { sharedSeedSync } from './fixture-seed.ts'
 
@@ -939,18 +938,6 @@ for (const sourcePath of ['./greeter', 'greeter/', '/greeter', 'greeter\\greetin
     assert.match(gate.stderr, /Invalid source path:/)
   })
 }
-
-test('the gate command in the proposed wiring runs the generated script and fails an uncovered change', async t => {
-  const reference = await readFile(new URL('../../skills/verification/references/no-mistakes.md', import.meta.url), 'utf8')
-  const [gate] = parse(/```yaml\n([\s\S]*?)```/.exec(reference)![1]).gates
-  assert.equal(gate.after, 'document')
-  const f = await gatedBranch(t)
-  const command = gate.command.replaceAll('verify-shop', 'verify-greeter').replaceAll('origin/main', 'main')
-  const run = () => spawnSync('sh', ['-c', command], { cwd: f.repo, encoding: 'utf8' }).status
-  assert.equal(run(), 0)
-  await changeSource(f)
-  assert.equal(run(), 1)
-})
 
 test('the coverage gate reports an unresolvable base as an error, not a pass', async t => {
   const f = await gatedBranch(t)

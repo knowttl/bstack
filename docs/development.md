@@ -6,7 +6,7 @@ To install and use the skills, start with the [README](../README.md).
 ## Status
 
 The approved [design](design.md#summary) owns the release scope, and the [implementation plan](implementation-plan.md) tracks the repo-audit build.
-The [standalone verification amendment](design.md#standalone-verification-skill) is approved design with the shared runtime, the per-skill installer and the verification skill's `create`, `maintain` and `correct` modes implemented, with its no-mistakes wiring reference and generated coverage gate.
+The [standalone verification amendment](design.md#standalone-verification-skill) is approved design with the shared runtime, the per-skill installer and the verification skill's `create`, `maintain` and `correct` modes implemented, with its generated coverage gate.
 The design's [skill split](design.md#the-skill-split) owns the approved skill boundaries.
 Its shared runtime, bundle generator and multi-skill installer are implemented, as are the verification, [vision](../skills/vision/SKILL.md), [glossary](../skills/glossary/SKILL.md), [architecture](../skills/architecture/SKILL.md), [foundation](../skills/foundation/SKILL.md), [agents-md](../skills/agents-md/SKILL.md), [maintenance](../skills/maintenance/SKILL.md), [plan](../skills/plan/SKILL.md), [formal-verification](../skills/formal-verification/SKILL.md), [how](../skills/how/SKILL.md), [why](../skills/why/SKILL.md) and [teach](../skills/teach/SKILL.md) skills, and repo-audit is slimmed to its overview audit and two checklists; rehoming its acceptance cases and evaluation scenarios to the skills they test is pending.
 The vision, glossary, architecture and foundation skills take a design document the user names as the user's explanation and ask only about gaps, and both repo-audit checklists list `/plan` last ([T2.12](implementation-plan.md#t212-take-the-design-as-input-and-wire-plan-into-the-checklists)).
@@ -16,10 +16,9 @@ The `how`, `why` and `teach` skills explain a codebase from cited evidence and w
 The `recall` skill summarises prior context from the project's local Claude Code and Codex transcripts, read-only, and keeps its output in scratch ([T2.15](implementation-plan.md#t215-add-the-recall-skill)).
 The `prototype` skill builds throwaway variants in scratch clones, measures each with the project's verification kit and recommends one, writing nothing to the repo ([T2.16](implementation-plan.md#t216-add-the-prototype-skill)).
 The `readme` skill creates or audits a project's `README.md` against a structure, a checklist and a leave-out list, and writes only the README the author approves ([T2.18](implementation-plan.md#t218-add-the-readme-skill)).
-The `no-mistakes-tuning` skill proposes a balanced no-mistakes review profile from a repo and its run history, and writes only the `.no-mistakes.yaml` the user approves ([T2.19](implementation-plan.md#t219-add-the-no-mistakes-tuning-skill)).
 The `garden` skill mines a repo's history and code for weeds that recur twice or more and routes each to `/verification correct`, `/architecture` or `/maintenance sweep`, writing nothing, groups findings into disjoint file-scope units with proof contracts and keep-lists, offers dead-code, simplify and polish lenses, and stops with no action when nothing recurs.
 The `optimize-audit` and `hill-climb` skills confirm context-driven metrics and guardrails, measure bottlenecks and run bounded optimization experiments in scratch clones, writing nothing to the target repo.
-The installation below covers repo-audit, verification, vision, glossary, architecture, foundation, agents-md, maintenance, design, plan, formal-verification, how, why, teach, recall, prototype, optimize-audit, hill-climb, readme, no-mistakes-tuning and garden; audit usage applies to repo-audit.
+The installation below covers repo-audit, verification, vision, glossary, architecture, foundation, agents-md, maintenance, design, plan, formal-verification, how, why, teach, recall, prototype, optimize-audit, hill-climb, readme and garden; audit usage applies to repo-audit.
 
 This checkout contains the slim [repo-audit procedure](../skills/repo-audit/SKILL.md), which reads a target at overview level, prints the checklist of skills to run next with a cited reason per line and writes nothing, the [research briefs](../skills/repo-audit/references/research-briefs.md), read-only starting-state inspection, document inventory and citation validation, and the completed T0.4 shared library described in the [command contract](command-contract.md).
 The [vision skill](../skills/vision/SKILL.md) holds the purpose interview, the vision guide, board build, launch and verdict ingestion with a pinned runtime, and protected writing of the approved `VISION.md`; repo-audit lists `/vision` as a next step instead of reviewing the vision itself.
@@ -664,17 +663,14 @@ Follow the [host loading check](../skills/agents-md/references/agents-md.md#host
 Both commands are read-only and do not run native project checks.
 See the [discovery contract](command-contract.md#inspect-and-inventory) for the supported name families and traversal limits.
 
-Summarise the repo's no-mistakes run history without querying the state store by hand:
+Count the repo's fix and revert commits:
 
 ```sh
 node skills/repo-audit/scripts/repo-audit.mjs history --repo <target> --json
-node skills/repo-audit/scripts/repo-audit.mjs history --repo <target> --export-findings --json
 ```
 
-`--export-findings` also saves each finding's run, step, round, current file and text to scratch, and hotspot paths follow renames to the current file.
-
-See the [history command contract](command-contract.md#no-mistakes-history) for store discovery, counting rules and coverage limitations.
-Use the [history brief](../skills/repo-audit/references/research-briefs.md#run-history) to interpret the output and route findings to the next skill.
+See the [history command contract](command-contract.md#git-fix-history) for counting rules.
+Use the [history brief](../skills/repo-audit/references/research-briefs.md#fix-history) to interpret the output and route findings to the next skill.
 
 Print the lock-down scorecard, the highest recorded rung per principle and whether it is proven:
 
@@ -746,13 +742,6 @@ It ships `cite-check` for the facts the README states, and `apply` and `state sh
 Its [structure guide](../skills/readme/references/structure.md), [checklist](../skills/readme/references/checklist.md), [leave-out list](../skills/readme/references/leave-out.md), [audit procedure](../skills/readme/references/audit.md) and [sources](../skills/readme/references/sources.md) hold the guidance.
 It reports the repository description and topics to set on the host and never sets them.
 
-### no-mistakes-tuning
-
-The [no-mistakes-tuning skill](../skills/no-mistakes-tuning/SKILL.md) is started by the user and proposes a review profile for one repo's `.no-mistakes.yaml`.
-It ships `apply` and `state show` for the one reviewed write, and no command of its own.
-Its [configuration surface](../skills/no-mistakes-tuning/references/surface.md) and [profile](../skills/no-mistakes-tuning/references/profile.md) references hold the guidance.
-It edits only `auto_fix`, `ignore_patterns` and `review.path_instructions`, and reports global no-mistakes settings without writing them.
-
 ### plan
 
 The [plan skill](../skills/plan/SKILL.md) is started by the user and writes one implementation plan from an approved design document.
@@ -804,8 +793,7 @@ node skills/prototype/scripts/prototype.mjs kit prove --repo <clone> --app <app>
 ### maintenance
 
 The [maintenance skill](../skills/maintenance/SKILL.md) is started by the user in `create` or `sweep` mode and owns the maintenance contract and the standalone checker.
-`create` registers the project's documents, scopes, rules and checks in `.bstack/project.json`, installs the checker at `.bstack/bin/bstack-check.mjs`, and proposes the no-mistakes wiring: an ownership map in `document.instructions` that tells the Document step which file owns terms, boundaries and purpose, and a `docs` gate after `document` that runs the checker with `--docs-only`.
-No-mistakes honours that wiring only from the default branch, so it acts after the change merges.
+`create` registers the project's documents, scopes, rules and checks in `.bstack/project.json`, installs the checker at `.bstack/bin/bstack-check.mjs`, and reports the `--docs-only` command for the project's own delivery gate to run, without wiring it.
 `sweep` is the read-only pass for drift that built up outside any one change: it checks every registered document, generated section, verification kit and `AGENTS.md` link against the repo and returns one list naming the mode that fixes each item, such as `/glossary maintain`, and fixes nothing.
 The signed-off per-change assessment stays available in its [contract reference](../skills/maintenance/references/maintenance-contract.md).
 
@@ -854,4 +842,4 @@ See [build progress](implementation-plan.md#progress) for later slices and the [
 ## Task evidence
 
 Task evidence follows [the versioned schema](../tests/eval/task-evidence.schema.json), with records and output artifacts in `tests/eval/results/tasks/`.
-Shipping slices use no-mistakes and recorded local verification, with no hosted CI or release automation.
+Shipping slices use recorded local verification, with no hosted CI or release automation.

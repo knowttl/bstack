@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0
+
+- Removed the no-mistakes-tuning skill from suite.skills and its 13 scored requests, by owner decision to drop no-mistakes support.
+- Removed four requests about no-mistakes itself: hd-058, rt-059, rt-063 and rt-120.
+- Dropped no-mistakes-tuning from the reasons and nearMiss lists of the remaining requests, whose text and expected labels are unchanged.
+- Removed the blind labels of the removed requests.
+- Recomputed split.yaml with the same seed and ratio, which moves hd-110 and rt-114 to held-out and rt-064 to train.
+- Earlier routing baselines were measured against 1.3.0 or older and are not comparable.
+
 ## 1.3.0
 
 - Added the design skill to suite.skills and 17 new scored requests: 9 standard (rt-213 to rt-221) and 5 hard (hd-103 to hd-107) expecting design, plus 3 hard near-miss controls expecting plan (hd-108), architecture (hd-109) and none (hd-110).

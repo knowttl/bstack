@@ -5,7 +5,6 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
-import { parse } from 'yaml'
 import { emptyRepo, git, snapshot } from './discovery-fixture.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -93,15 +92,6 @@ const contract = {
   scopes: [{ id: 'code', paths: ['src/**'], documentIds: ['terms', 'design'], ruleIds: [] }],
   rules: [], checks: [], generators: [], acceptanceSources: []
 }
-const gate = `document:
-  instructions: |
-    GLOSSARY.md owns domain terms. docs/design.md owns module boundaries and responsibilities. VISION.md owns purpose, users and non-goals.
-    When a change adds, renames or redefines a domain term, update GLOSSARY.md in the same change.
-gates:
-  - name: docs
-    after: document
-    command: node .bstack/bin/bstack-check.mjs --repo . --docs-only
-`
 const pointer = '# Agent instructions\n\nBefore finishing a change, review the documents it affects against the contract in [.bstack/project.json](.bstack/project.json).\n'
 
 async function documentedRepo(t: import('node:test').TestContext) {
@@ -119,13 +109,12 @@ async function documentedRepo(t: import('node:test').TestContext) {
   return f
 }
 
-test('create installs a checker and a docs gate that pass on a true tree and stop a broken link', async t => {
+test('create installs a checker whose docs-only mode passes on a true tree and stops a broken link', async t => {
   const f = await documentedRepo(t)
   const target = { mode: 'repo', root: f.repo, revision: null }
   const plan = await approvedPlan(f.directory, target, [
     { path: '.bstack/project.json', original: null, proposed: JSON.stringify(contract, null, 2) + '\n' },
     { path: '.bstack/bin/bstack-check.mjs', original: null, proposed: await readFile(checker, 'utf8') },
-    { path: '.no-mistakes.yaml', original: null, proposed: gate },
     { path: 'AGENTS.md', original: null, proposed: pointer }
   ])
   const before = await snapshot(f.repo)
@@ -136,9 +125,7 @@ test('create installs a checker and a docs gate that pass on a true tree and sto
   f.commit('register the maintenance contract')
   git(f.repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
 
-  const { command, after } = parse(await readFile(join(f.repo, '.no-mistakes.yaml'), 'utf8')).gates.find((entry: ReturnType<typeof JSON.parse>) => entry.name === 'docs')
-  assert.equal(after, 'document')
-  const runGate = () => spawnSync('sh', ['-c', command], { cwd: f.repo, encoding: 'utf8' })
+  const runGate = () => spawnSync(process.execPath, ['.bstack/bin/bstack-check.mjs', '--repo', '.', '--docs-only'], { cwd: f.repo, encoding: 'utf8' })
   const passed = runGate()
   assert.equal(passed.status, 0, passed.stdout + passed.stderr)
 

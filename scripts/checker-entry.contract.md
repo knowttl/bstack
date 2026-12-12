@@ -81,7 +81,7 @@ If a readable prior contract has no baseline, first registration may use the ini
 If the prior contract has a baseline, removing it fails with `instructions-baseline-removed`; a readable prior contract without a baseline permits a contract without a baseline.
 The full checker runs neither the instruction check nor the ledger validation.
 Results use the shared exit codes: 0 when links, supported glossary structures and generated sections are current, instructions are within the baseline and any constraint ledger is valid, 1 for a broken link, invalid or duplicate glossary entry, stale generated section, grown instructions, a removed baseline, an increased baseline without a new reason or an invalid ledger, and 2 when the contract, a registered source or the ledger cannot be read.
-It is the command of the no-mistakes docs gate that the [maintenance skill](../skills/maintenance/SKILL.md) wires.
+It is the command the [maintenance skill](../skills/maintenance/SKILL.md) reports for the project's own delivery gate to run.
 
 ### Previous-policy execution
 
