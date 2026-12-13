@@ -73,6 +73,7 @@ Reject any candidate that changes the protected inputs or makes a required check
 The orchestrator controls commands, raw evidence and acceptance.
 Because child processes inherit host filesystem and environment access, inspect commands before running them, restrict inherited secrets or target-writable paths where practical, and verify both target content hashes and protected-input hashes after each run.
 Review source changes for skipped work, smaller inputs, benchmark-specific branches, weakened validation, changed input or output semantics, shifted cost outside the capture window and selective treatment of failed or noisy samples.
+"Smaller inputs" forbids shrinking benchmark workloads (such as in `hill-climb`), whereas in `prune-tests` right-sizing an oversized synthetic test loop or fixture is valid during Step 3 runtime engineering as long as the pruned suite still catches 100% of originally caught seeded bugs without weakening assertions or dropping boundary cases.
 When a change requires different workload conditions or harness inputs, record it as a separate experiment.
 
 ## Attempt journal

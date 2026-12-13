@@ -47,6 +47,7 @@ Done when: Every deleted test has recorded evidence, zero security, authorizatio
 
 Measure the pruned suite's cold and warm run times before tuning execution speed so savings from deletions stay separate from runtime-engineering gains.
 In separate rounds, fix setup reuse, parallel worker utilization, arbitrary sleeps, redundant per-test rebuilds and fixture overhead while keeping tests deterministic and isolated.
+Right-sizing oversized synthetic test data or iteration counts is allowed in these runtime-engineering rounds (keeping the smallest input that preserves the boundary condition and catches every originally caught seeded bug) separately from deletions, while skips, nightly or manual moves and weakened assertions remain forbidden.
 Re-verify every originally caught seeded bug, random-order execution and solo execution after runtime changes, and measure cold and warm runs again in interleaved order.
 The agent making a change never edits the seeded bugs, measurement scripts or acceptance rules, and its own numbers are never the result.
 If the suite cannot reach `"100x"` or `"half"`, record which slow essential tests are the sole catcher of their seeded bug and what physical or setup cost sets the floor.

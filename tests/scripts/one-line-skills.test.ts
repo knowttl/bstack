@@ -42,7 +42,8 @@ test('shared metric contract states all five one-line execution rules and worktr
     /`?"100x"`? and `?"half"`? are directions, not pass conditions/i,
     /never edits the measurement/i,
     /own numbers are never the result/i,
-    /no verification kit/i
+    /no verification kit/i,
+    /forbids shrinking benchmark workloads.*prune-tests.*right-sizing/i
   ]) {
     assert.match(text, pattern)
   }
@@ -62,6 +63,7 @@ test('hill-climb covers empirical triggers, profiling ceiling, held-out comparis
     /design change/i,
     /held-out inputs/i,
     /skipped work, smaller inputs, benchmark-only branches, weaker validation and cost moved outside the timer/i,
+    /maintainability still holds.*clear, idiomatic code over fragile micro-obfuscation/i,
     /no verification kit/i
   ]) {
     assert.match(text, pattern)
@@ -101,6 +103,7 @@ test('prune-tests covers seeded bugs, per-test evidence, cold/warm separation, a
     /cold.*warm/is,
     /setup.*workers.*sleeps/is,
     /separately from deletions/i,
+    /right-sizing oversized synthetic test data or iteration counts.*boundary condition.*separately from deletions/is,
     /skip.*nightly.*not a speed-up/is,
     /Never delete security, authentication, authorization/i,
     /references\/testing\.md/,

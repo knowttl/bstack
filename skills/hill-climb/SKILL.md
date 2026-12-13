@@ -59,6 +59,7 @@ Remove work before speeding it up: eliminate redundant, repeated or dead work be
 Keep going past the first win across rounds until reaching the user's direction, hitting the stated ceiling, exhausting the round or budget cap, or hitting consecutive non-improving rounds.
 The climber proposes and implements one focused change and hands back its diff and hypothesis without seeing the held-out inputs or editing protected checks.
 The orchestrator reviews the diff for anti-gaming: skipped work, smaller inputs, benchmark-only branches, weaker validation and cost moved outside the timer do not count.
+Maintainability still holds: prefer clear, idiomatic code over fragile micro-obfuscation when the measured speedup is negligible or within noise.
 Verify target and protected-input hashes before and after child runs.
 Run every correctness invariant and compare outputs against the original baseline on both visible and held-out inputs before running any metric.
 Only after correctness and differential checks pass, measure current best and candidate in interleaved order using the frozen contract.
