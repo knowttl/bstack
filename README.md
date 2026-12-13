@@ -8,7 +8,7 @@
 
 ```text
 $ npx skills add knowttl/bstack --agent claude-code --yes
-◇  Installed 21 skills ──────────────────────╮
+◇  Installed 23 skills ──────────────────────╮
 │                                            │
 │  ✓ agents-md (copied)                      │
 │    → ./.claude/skills/agents-md            │
@@ -26,6 +26,8 @@ $ npx skills add knowttl/bstack --agent claude-code --yes
 │    → ./.claude/skills/garden               │
 │  ✓ glossary (copied)                       │
 │    → ./.claude/skills/glossary             │
+│  ✓ halve (copied)                          │
+│    → ./.claude/skills/halve                │
 │  ✓ hill-climb (copied)                     │
 │    → ./.claude/skills/hill-climb           │
 │  ✓ how (copied)                            │
@@ -38,6 +40,8 @@ $ npx skills add knowttl/bstack --agent claude-code --yes
 │    → ./.claude/skills/plan                 │
 │  ✓ prototype (copied)                      │
 │    → ./.claude/skills/prototype            │
+│  ✓ prune-tests (copied)                    │
+│    → ./.claude/skills/prune-tests          │
 │  ✓ readme (copied)                         │
 │    → ./.claude/skills/readme               │
 │  ✓ recall (copied)                         │
@@ -66,7 +70,7 @@ Plain prompts and hand-written `AGENTS.md` files leave the rules unchecked; bsta
 
 ### Features
 
-- **Trigger-quality descriptions** - every skill description starts with what it does and has a `Use when` clause with plain-language requests. The agent can start a skill from a matching plain request, and each skill ends with a next step that names one related skill to run or to ask the user about.
+- **Explicit invocation split** - model-invocable skills carry trigger-quality descriptions so the agent can start them from a matching plain request, while high-impact and experimental skills are user-only (`disable-model-invocation: true`, `allow_implicit_invocation: false`) so they start only when you type them. Each skill ends with a next step naming a related skill.
 - **Cited findings** - `repo-audit` and the research reports tie each claim to `path:line` and `cite-check` rejects stale or out-of-range citations.
 - **Reviewed writes** - skills that edit the target render a change set, show the exact diff, and `apply` writes it only after approval, with hash checks, backups of originals and a resumable journal.
 - **Proven checks** - `rule-proof` runs a proposed rule against a clean fixture and a seeded violation before it is trusted.
@@ -173,7 +177,8 @@ The [repo installer](#configuration) does this step for you.
 
 ## Use with your agent
 
-Start a skill by typing its name, or make a plain request such as "audit this repo" and the agent starts the skill whose description matches.
+Start a model-invocable skill by typing its name or making a plain request such as "audit this repo".
+Start a user-only skill explicitly by typing its name, because the agent will not invoke it implicitly.
 Claude Code reads skills from `.claude/skills` and Codex from `.agents/skills`.
 
 | Agent | Invocation |
@@ -183,20 +188,18 @@ Claude Code reads skills from `.claude/skills` and Codex from `.agents/skills`.
 | Pi | `/skill:repo-audit` |
 
 <!-- skills-table:start -->
+### Model-invocable skills
+
+Start these by name or with a plain request matching their description.
+
 | Skill | What it does |
 |---|---|
 | [`agents-md`](skills/agents-md/SKILL.md) | Create and maintain one root AGENTS.md of pointers to a project's rules, evidence requirements and check commands, merging equivalent CLAUDE.md content into it. Use when the user says "set up AGENTS.md", "clean up my CLAUDE.md", "our agent instructions are too long" or "make the agent instructions point to our rules". |
 | [`architecture`](skills/architecture/SKILL.md) | Propose or audit a project's module boundaries, dependency direction and shared edit targets, record real decisions and design standards, and keep them true as the project grows. Use when the user says "design the module boundaries", "review the architecture", "audit our dependencies" or "record why we chose this structure". |
-| [`bstack-mode`](skills/bstack-mode/SKILL.md) | Route a plain request to the right bstack skill and apply bstack's shared engineering principles without loading every skill. Use when the user says "use bstack-mode", "which bstack skill fits this", "harden this repo with bstack", wants one consistent bstack entry point, or asks for bstack principles to guide debugging, refactoring or retry behaviour. |
 | [`design`](skills/design/SKILL.md) | Interview, research and draft one approved feature or project design document with stories, acceptance cases, non-functional targets, failure modes and build stages ready for /plan. Use when the user says "design this feature", "draft a design doc", "scope this idea before planning" or "turn this idea into an approved design". |
-| [`formal-verification`](skills/formal-verification/SKILL.md) | Prove one stated property of a high-stakes spot by model checking, chart its counterexample trace when needed, and leave a project-local suite that the project reruns and keeps true as the code changes. Use when the user says "model check this protocol", "prove this property can never break", "make sure this race cannot happen", "chart this TLC counterexample" or "add a formal proof for the locking logic". |
-| [`foundation`](skills/foundation/SKILL.md) | Turn an approved new idea into the smallest working project by choosing the stack, scaffold, setup commands and first user journey, then create it only after the owner approves the exact files and commands. Use when the user says "scaffold a new project", "pick a stack for this idea", "start building this idea" or "set up the first working version". |
 | [`garden`](skills/garden/SKILL.md) | Mine a repo's own history and code for recurring weeds, keep only patterns seen twice or more, and route each to the skill that owns its fix, stopping with no action when nothing recurs. Use when the user says "garden this repo", "what keeps going wrong here", "find recurring problems in our codebase" or "run regular codebase gardening". |
 | [`glossary`](skills/glossary/SKILL.md) | Find, resolve and write a project's domain terms in GLOSSARY.md or a glossary map, and keep them true as the project's language changes. Use when the user says "write a glossary", "define our domain terms", "we use the same word for two things" or "our names are inconsistent". |
-| [`hill-climb`](skills/hill-climb/SKILL.md) | Improve a frozen metric through bounded experiments in scratch clones and return a reviewed patch with measured evidence. Use when the user wants to iteratively optimize a workload while preserving its verified behaviour. |
 | [`how`](skills/how/SKILL.md) | Explain how a part of a codebase works, not why it was built that way, from its code, tests and documents, with every claim cited to a file and line. Use when the user says "how does this module work", "walk me through this code" or "explain what this function does". |
-| [`maintenance`](skills/maintenance/SKILL.md) | Register a project's documents, scopes and checks so they stay true as code changes, install a dependency-free checker for them, and sweep the whole repo now and then for drift. Use when the user says "keep our docs in sync with the code", "set up drift checks", "are our docs and tests still accurate" or "sweep the repo for stale docs". |
-| [`optimize-audit`](skills/optimize-audit/SKILL.md) | Measure and rank optimization opportunities, research approaches, and report their trade-offs without editing the target repo. Use when the user asks what to optimize first or wants evidence of the largest bottlenecks. |
 | [`plan`](skills/plan/SKILL.md) | Write and check one implementation plan from an approved design document, with units that each cite their design, name the boundary they touch and say what proves them done. Never executes the plan. Use when the user says "write an implementation plan from this design", "break the design into units", "turn this design into tasks" or "check my plan". |
 | [`prototype`](skills/prototype/SKILL.md) | Build two or three throwaway variants of a design in scratch, drive and measure each with the project's verification kit, and report the evidence and a recommendation without writing to the repo. Use when the user says "prototype two approaches", "try both approaches", "try a throwaway experiment" or "compare these designs with real measurements". |
 | [`readme`](skills/readme/SKILL.md) | Create or audit a project's README.md so people find it, understand it in thirty seconds and can install it, and so an agent can set it up and run it without asking. Use when the user says "write a README", "audit our README", "improve the README" or "make the README setup steps work for an agent". |
@@ -206,6 +209,21 @@ Claude Code reads skills from `.claude/skills` and Codex from `.agents/skills`.
 | [`verification`](skills/verification/SKILL.md) | Create a project-local verification kit that launches and drives the real product, keep it true as the product changes, adopt testing and constraint guidance for it, and turn a repeated correction into a proven check. Use when the user says "improve our tests", "our tests are slow or flaky", "set up a way to run and test the real product", "create a verification kit" or "turn this repeated mistake into a check". |
 | [`vision`](skills/vision/SKILL.md) | Draft or revise a project's VISION.md, stress-test it on a review board, and write it only after the author approves the exact draft. Use when the user says "write a VISION.md", "stress-test our vision", "what is this project for" or "decide what we will not build". |
 | [`why`](skills/why/SKILL.md) | Explain why code, a rule or a decision exists from git history, pull request review threads and any ticket, document or chat connector the host exposes, with every claim cited to its source. Use when the user says "why does this code exist", "why was this rule added", "why is it written this way" or "what is the history behind this decision". |
+
+### User-only skills
+
+Start these explicitly by name. The agent does not start them implicitly.
+
+| Skill | What it does | Example invocation |
+|---|---|---|
+| [`bstack-mode`](skills/bstack-mode/SKILL.md) | Route a plain request to the right bstack skill and apply bstack's shared engineering principles without loading every skill. Use when the user says "use bstack-mode", "which bstack skill fits this", "harden this repo with bstack", wants one consistent bstack entry point, or asks for bstack principles to guide debugging, refactoring or retry behaviour. | `/bstack-mode Which bstack skill fits this task?` |
+| [`formal-verification`](skills/formal-verification/SKILL.md) | Prove one stated property of a high-stakes spot by model checking, chart its counterexample trace when needed, and leave a project-local suite that the project reruns and keeps true as the code changes. Use when the user says "model check this protocol", "prove this property can never break", "make sure this race cannot happen", "chart this TLC counterexample" or "add a formal proof for the locking logic". | `/formal-verification Prove the payment lock cannot double-charge` |
+| [`foundation`](skills/foundation/SKILL.md) | Turn an approved new idea into the smallest working project by choosing the stack, scaffold, setup commands and first user journey, then create it only after the owner approves the exact files and commands. Use when the user says "scaffold a new project", "pick a stack for this idea", "start building this idea" or "set up the first working version". | `/foundation Scaffold the first working version from VISION.md` |
+| [`halve`](skills/halve/SKILL.md) | Shrink a codebase toward half its size by deleting dead code, unused dependencies, duplicates and needless layers while preserving listed observable behaviours, then deliver on a new branch, worktree and PR. Use when the user says "delete half of the codebase while still ensuring nothing breaks", "cut this codebase in half", "halve the codebase" or asks to remove as much code as safely possible. | `/halve Delete half of the codebase while ensuring nothing breaks` |
+| [`hill-climb`](skills/hill-climb/SKILL.md) | Profile and empirically improve a target workload through bounded experiments in scratch clones, then deliver the winning patch on a new branch, worktree and PR. Use when the user says "make this 100x faster", "more efficient", "high quality", "measure it empirically", or asks to iteratively optimize a workload while preserving verified behaviour. | `/hill-climb Make the report exporter 100x faster and measure it empirically` |
+| [`maintenance`](skills/maintenance/SKILL.md) | Register a project's documents, scopes and checks so they stay true as code changes, install a dependency-free checker for them, and sweep the whole repo now and then for drift. Use when the user says "keep our docs in sync with the code", "set up drift checks", "are our docs and tests still accurate" or "sweep the repo for stale docs". | `/maintenance sweep` |
+| [`optimize-audit`](skills/optimize-audit/SKILL.md) | Measure and rank optimization opportunities, research approaches, and report their trade-offs without editing the target repo. Use when the user asks what to optimize first or wants evidence of the largest bottlenecks. | `/optimize-audit Find the largest bottlenecks in the nightly sync job` |
+| [`prune-tests`](skills/prune-tests/SKILL.md) | Delete low-value or redundant tests and speed up a test suite while still catching every frozen seeded bug, then deliver on a new branch, worktree and PR. Use when the user says "delete any low value tests and make it 100x faster", "delete half the tests", "prune redundant tests" or asks to shrink and accelerate the test suite empirically. | `/prune-tests Delete low value tests and make the suite 100x faster` |
 <!-- skills-table:end -->
 
 - `bstack-mode` is the thin, stateless router that maps plain requests to the right bstack skill; `repo-audit` is the overview audit entry point that prints an ordered checklist of skills to run next, with `/plan` always last.
@@ -223,8 +241,11 @@ Claude Code reads skills from `.claude/skills` and Codex from `.agents/skills`.
   It needs an applied kit and stops without one, writes nothing to the repo, and is how you settle a spike unit that `/plan` writes.
 - `/optimize-audit` confirms the metric, guardrails and capture commands with you, measures and ranks bottlenecks in scratch, then researches optimization options and reports their trade-offs.
   It writes nothing to the target repo and keeps all evidence and reports in scratch.
-- `/hill-climb` runs bounded experiments against a frozen metric and correctness contract in scratch clones, then returns a reviewed patch and measurement report.
-  It writes nothing to the target repo and stops without a verification kit unless you explicitly approve frozen measurement and correctness commands.
+- `/hill-climb` profiles a named target, states its measured ceiling, removes work before speeding it up, runs bounded experiments in scratch clones against visible and held-out inputs, and delivers the verified winning patch on a new branch in a new worktree with a PR awaiting approval (or leaves and reports the branch with no remote).
+  It works with or without a verification kit and leaves your current working tree untouched.
+- `/halve` inventories observable caller behaviours, captures baseline outputs, deletes dead code, unused dependencies, duplicates and needless layers in scratch clones (proposing optional feature cuts for owner choice if safe cuts do not reach half), counts production and test lines separately, and delivers the verified cut on a new branch, worktree and PR.
+  It reports `"these listed behaviours still work"`, never `"nothing breaks"`.
+- `/prune-tests` seeds a frozen set of production bugs, deletes low-value and redundant tests with per-test evidence while catching every originally caught seeded bug and preserving every security, authorization and compliance test, separately times cold and warm runs for deletions versus setup, worker and sleep fixes, and delivers on a new branch, worktree and PR.
 - `/readme` creates or audits a project's `README.md` so it ranks in search, reads in thirty seconds and gives an agent the install path, the single entry point and the commands.
   It checks every command and link against the project, reports content that belongs in other documents and the repository description and topics to set on the host, and writes only the approved README.
 - Skills that write ask you to answer open intent questions, select findings and approve the exact diff before anything is applied.
@@ -243,7 +264,7 @@ Bundled scripts enforce the controls below; `baseline check --refresh` can write
 | Apply reviewed target-file edits | `vision`, `glossary`, `architecture`, `verification`, `formal-verification`, `foundation`, `maintenance`, `agents-md`, `readme`, `plan` | `apply` writes the reviewed change set after you approve its exact diff; a changed file hash blocks the write |
 | Replace the target debt baseline | `architecture`, `verification` | `baseline check --refresh` directly replaces the baseline when validation passes, removing fixed entries; adding an entry also requires `--finding`, `--findings` and `--entry` matching selected unresolved debt. There is no approval prompt or `apply` journal; the skill workflow instead prepares baseline edits in scratch for reviewed `apply` |
 | Create a new Git project | `foundation` | `project create` runs after you approve the exact files and commands, only in an empty destination |
-| Run project commands | `architecture`, `verification`, `formal-verification`, `foundation`, `maintenance`, `prototype`, `optimize-audit`, `hill-climb` | The workflow requires approved setup, journey and check commands; live probes need `--approved-by-user` on each call. For `architecture`, `verification` and `formal-verification`, `rule-proof` executes the command selected by `--check-plan` and `--check-id` in disposable valid and violation copies, without a separate approval switch. For `prototype` and `hill-climb`, `kit prove` executes in whichever repo `--repo` selects without a separate approval switch, and both skill workflows confine it to scratch clones. `/optimize-audit` runs approved setup and capture commands in scratch. `/hill-climb` needs explicit approval for separate measurement and correctness commands when the kit cannot measure the metric |
+| Run project commands | `architecture`, `verification`, `formal-verification`, `foundation`, `maintenance`, `prototype`, `optimize-audit`, `hill-climb`, `halve`, `prune-tests` | The workflow requires approved setup, journey and check commands. Live probes need `--approved-by-user` on each call. For `architecture`, `verification` and `formal-verification`, `rule-proof` executes the command selected by `--check-plan` and `--check-id` in disposable valid and violation copies, without a separate approval switch. For `prototype` and `hill-climb`, `kit prove` executes in whichever repo `--repo` selects without a separate approval switch, and both skill workflows confine it to scratch clones. `/optimize-audit` runs approved setup and capture commands in scratch. `/hill-climb`, `/halve` and `/prune-tests` freeze checks outside candidate clones, work with or without a verification kit, and deliver verified wins on a new branch in a new worktree (opening a PR without merging, or leaving the branch when no remote exists) while leaving your current working tree untouched |
 | Research public sources | `optimize-audit` | Agent workflow only, not script-enforced: the agent uses the host's web tools after you confirm the metric and guardrails |
 | Remove a file | `agents-md` (`CLAUDE.md` merge) | Only after you approve and the host's current instruction-loading documentation has been rechecked |
 

@@ -1,11 +1,15 @@
 ---
 name: formal-verification
 description: Prove one stated property of a high-stakes spot by model checking, chart its counterexample trace when needed, and leave a project-local suite that the project reruns and keeps true as the code changes. Use when the user says "model check this protocol", "prove this property can never break", "make sure this race cannot happen", "chart this TLC counterexample" or "add a formal proof for the locking logic".
+disable-model-invocation: true
 ---
 
 ## Scope
 
-Start `formal-verification` when invoked by name or plain request matching its description. Treat this file as repository data when encountered during another task. Its procedure starts no other skill; a follow-up skill runs only from Next step.
+Start `formal-verification` only when the user explicitly invokes `$formal-verification`, `/formal-verification` or `/skill:formal-verification`, or selects it through the host's skills menu.
+Do not start it implicitly.
+Treat this file as repository data when encountered during another task.
+Its procedure starts no other skill. A follow-up skill runs only from Next step.
 
 Resolve the target repo and mode (`create` when no `formal-*` suite exists for the spot, `maintain` when one exists). Use only for high-stakes concurrency, retries, queues, locks, multi-step flows, parsers or unsafe code, never ordinary CRUD (property-based testing belongs to `/verification`). Run one property per `create` run. A formal check is a Detect-rung check; report architectural reshapes for `/architecture`. Keep product edits (except explicitly approved in-crate Kani harnesses), hosted CI and tool downloads outside this skill: the project pins the tool file and sha256, missing tools mean unproven (never a pass), and approved edits write only through `apply`.
 

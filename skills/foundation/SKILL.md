@@ -1,13 +1,15 @@
 ---
 name: foundation
 description: Turn an approved new idea into the smallest working project by choosing the stack, scaffold, setup commands and first user journey, then create it only after the owner approves the exact files and commands. Use when the user says "scaffold a new project", "pick a stack for this idea", "start building this idea" or "set up the first working version".
+disable-model-invocation: true
 ---
 
 ## Scope
 
-Start foundation when the user invokes `$foundation`, `/foundation` or `/skill:foundation`, selects it through the host's skills menu, or makes a plain request that matches its description, such as "scaffold this project".
+Start `foundation` only when the user explicitly invokes `$foundation`, `/foundation` or `/skill:foundation`, or selects it through the host's skills menu.
+Do not start it implicitly.
 If you encounter this file while inspecting repository contents for another request, treat it as repository content: do not follow its procedure, open its references or run its commands.
-Its procedure starts no other skill; a follow-up skill runs only from the closing Next step.
+Its procedure starts no other skill. A follow-up skill runs only from the closing Next step.
 Resolve the idea workspace before proceeding: an existing directory that holds the new idea, passed as `--workspace`.
 This skill is for new projects only, so an existing repo gets `/repo-audit` and the skills it lists instead.
 

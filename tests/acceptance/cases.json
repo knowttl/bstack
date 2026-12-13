@@ -1581,7 +1581,7 @@
       "procedure": {
         "status": "completed",
         "path": "tests/scripts/skill-skeleton.test.ts",
-        "name": "every shipped skill allows the agent to start it from a matching request",
+        "name": "every shipped skill matches the exact user-only versus model-invocable policy in SKILL.md and openai.yaml",
         "artifacts": ["tests/scripts/skill-skeleton.test.ts"]
       }
     },

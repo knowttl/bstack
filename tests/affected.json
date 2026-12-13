@@ -61,9 +61,9 @@
     "project-create.json": ["project"]
   },
   "skills": {
-    "bstack-mode": ["T1.3", "generate-skills", "review-standard"],
+    "bstack-mode": ["T1.3", "generate-skills", "review-standard", "one-line-skills"],
     "repo-audit": ["T2.12"],
-    "verification": ["T2.10", "verification-constraints"],
+    "verification": ["T2.10", "verification-constraints", "mutation-pruning"],
     "vision": ["T1.5", "T1.6", "T1.7"],
     "glossary": ["glossary"],
     "architecture": ["architecture"],
@@ -74,11 +74,13 @@
     "formal-verification": ["T2.17"],
     "design": ["design", "design-privacy"],
     "garden": ["garden"],
-    "hill-climb": ["optimize-skills"],
+    "halve": ["one-line-skills"],
+    "hill-climb": ["optimize-skills", "one-line-skills", "mutation-pruning"],
     "how": ["T2.14"],
     "why": ["T2.14"],
-    "optimize-audit": ["optimize-skills"],
+    "optimize-audit": ["optimize-skills", "mutation-pruning"],
     "prototype": ["T2.16"],
+    "prune-tests": ["one-line-skills", "mutation-pruning"],
     "readme": ["T2.18"],
     "recall": ["T2.15"],
     "teach": ["T2.14"]

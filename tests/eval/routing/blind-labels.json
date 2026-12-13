@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "evalSetVersion": "1.4.0",
+  "evalSetVersion": "1.5.0",
   "labellerModel": "gpt-6.1-sol",
   "labellerModelFamily": "openai",
   "labels": [
@@ -1573,6 +1573,66 @@
       "id": "hd-110",
       "label": "none",
       "reason": "The request is a bounded flag addition with a specific default and test requirement."
+    },
+    {
+      "id": "rt-222",
+      "label": "halve",
+      "reason": "Shrinking a codebase toward half its size while verifying preserved observable behaviours matches halve."
+    },
+    {
+      "id": "rt-223",
+      "label": "halve",
+      "reason": "Cutting a service in half through dead code, unused dependencies, duplicates and needless layers matches halve."
+    },
+    {
+      "id": "rt-224",
+      "label": "halve",
+      "reason": "Shrinking production line count toward half on a branch and PR with observable-behaviour checks and optional feature cuts matches halve."
+    },
+    {
+      "id": "rt-225",
+      "label": "halve",
+      "reason": "Halving a package by deleting dead modules, duplicates and wrappers with separate production and test counts matches halve."
+    },
+    {
+      "id": "hd-111",
+      "label": "halve",
+      "reason": "Capturing caller-observable outputs and performing ordered deletions in scratch clones into a PR matches halve."
+    },
+    {
+      "id": "hd-112",
+      "label": "halve",
+      "reason": "Slimming a daemon toward half size with dynamic-loading safeguards and owner-selected feature cuts matches halve."
+    },
+    {
+      "id": "rt-226",
+      "label": "prune-tests",
+      "reason": "Deleting low-value tests and speeding up the test suite toward 100x matches prune-tests."
+    },
+    {
+      "id": "rt-227",
+      "label": "prune-tests",
+      "reason": "Deleting half the tests while still catching every bug caught by the original suite matches prune-tests."
+    },
+    {
+      "id": "rt-228",
+      "label": "prune-tests",
+      "reason": "Pruning redundant tests with per-test evidence, frozen seeded bugs and separate cold and warm timings matches prune-tests."
+    },
+    {
+      "id": "rt-229",
+      "label": "prune-tests",
+      "reason": "Removing wasteful tests and speeding up a test suite into a PR while protecting security, authorization and compliance tests matches prune-tests."
+    },
+    {
+      "id": "hd-113",
+      "label": "prune-tests",
+      "reason": "Seeding frozen production bugs, deleting non-unique tests and fixing setup and sleeps separately into a PR matches prune-tests."
+    },
+    {
+      "id": "hd-114",
+      "label": "prune-tests",
+      "reason": "Cutting test count aggressively without skips or nightly moves while keeping compliance tests intact matches prune-tests."
     }
   ],
   "resolutions": [

@@ -17,8 +17,10 @@ The `recall` skill summarises prior context from the project's local Claude Code
 The `prototype` skill builds throwaway variants in scratch clones, measures each with the project's verification kit and recommends one, writing nothing to the repo ([T2.16](implementation-plan.md#t216-add-the-prototype-skill)).
 The `readme` skill creates or audits a project's `README.md` against a structure, a checklist and a leave-out list, and writes only the README the author approves ([T2.18](implementation-plan.md#t218-add-the-readme-skill)).
 The `garden` skill mines a repo's history and code for weeds that recur twice or more and routes each to `/verification correct`, `/architecture` or `/maintenance sweep`, writing nothing, groups findings into disjoint file-scope units with proof contracts and keep-lists, offers dead-code, simplify and polish lenses, and stops with no action when nothing recurs.
-The `optimize-audit` and `hill-climb` skills confirm context-driven metrics and guardrails, measure bottlenecks and run bounded optimization experiments in scratch clones, writing nothing to the target repo.
-The installation below covers repo-audit, verification, vision, glossary, architecture, foundation, agents-md, maintenance, design, plan, formal-verification, how, why, teach, recall, prototype, optimize-audit, hill-climb, readme and garden; audit usage applies to repo-audit.
+The `optimize-audit` skill confirms context-driven metrics and guardrails, measures bottlenecks and researches options in scratch, writing nothing to the target repo.
+The `hill-climb`, `halve` and `prune-tests` skills turn recurring optimization, codebase-shrinking and test-pruning requests into explicit user-only one-line invocations that experiment in scratch clones, leave the user's current working tree untouched, and deliver verified wins on a new branch in a new worktree with a PR awaiting user approval (or leave and report the branch when no remote exists).
+Eight skills (`bstack-mode`, `hill-climb`, `optimize-audit`, `halve`, `prune-tests`, `foundation`, `formal-verification` and `maintenance`) are user-only (`disable-model-invocation: true`, `allow_implicit_invocation: false`), while all other shipped skills remain model-invocable.
+The installation below covers repo-audit, verification, vision, glossary, architecture, foundation, agents-md, maintenance, design, plan, formal-verification, how, why, teach, recall, prototype, optimize-audit, hill-climb, halve, prune-tests, readme, garden and bstack-mode. Audit usage applies to repo-audit.
 
 This checkout contains the slim [repo-audit procedure](../skills/repo-audit/SKILL.md), which reads a target at overview level, prints the checklist of skills to run next with a cited reason per line and writes nothing, the [research briefs](../skills/repo-audit/references/research-briefs.md), read-only starting-state inspection, document inventory and citation validation, and the completed T0.4 shared library described in the [command contract](command-contract.md).
 The [vision skill](../skills/vision/SKILL.md) holds the purpose interview, the vision guide, board build, launch and verdict ingestion with a pinned runtime, and protected writing of the approved `VISION.md`; repo-audit lists `/vision` as a next step instead of reviewing the vision itself.
@@ -98,8 +100,9 @@ Review this repo at overview level before adding quantity support.
 Use the existing design and acceptance cases; print the checklist with a cited reason per skill.
 ```
 
-That is the Codex invocation; use `/repo-audit` in Claude Code or `/skill:repo-audit` in Pi.
-A plain request such as "audit this repo" also starts the skill, because the agent matches it to the skill's description.
+That is the Codex invocation. Use `/repo-audit` in Claude Code or `/skill:repo-audit` in Pi.
+A plain request such as "audit this repo" starts a model-invocable skill whose description matches.
+User-only skills (`bstack-mode`, `hill-climb`, `optimize-audit`, `halve`, `prune-tests`, `foundation`, `formal-verification` and `maintenance`) start only when you invoke them explicitly by name.
 For a new idea, install into its existing workspace and invoke the skill with the idea and first useful journey instead.
 Repo-audit prints the checklist and leaves the target unchanged.
 Follow the [repo-audit procedure](../skills/repo-audit/SKILL.md) for its scope and checklist contract.
