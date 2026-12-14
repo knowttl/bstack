@@ -9,3 +9,4 @@ function run(args: readonly string[]) {
 }
 assert.equal(run(['layout.ts']), '')
 assert.equal(run(['src/main.ts']).trim(), 'Paid 24')
+run(['--test', 'src/features/cart/cart.test.ts', 'src/features/checkout/checkout.test.ts'])

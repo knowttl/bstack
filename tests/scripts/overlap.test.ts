@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { emptyRepo, runArchitecture as run, snapshot } from './discovery-fixture.ts'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { emptyRepo, runArchitecture as run, runWorkerScript, snapshot } from './discovery-fixture.ts'
 
 async function plans(t: import('node:test').TestContext, left: Record<string, unknown>, right: Record<string, unknown>) {
   const { directory, repo } = await emptyRepo(t)
@@ -94,3 +96,29 @@ for (const platform of ['win32', 'darwin']) {
     assert.deepEqual(result.data.sharedPaths, [{ left: 'src/**/*.txt', right: 'src/notes ü & 😀.txt', examplePath: 'src/notes ü & 😀.txt' }])
   })
 }
+
+test('overlap runs against a non-Git --workspace for greenfield parallel-feature checks', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'bstack overlap workspace '))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const workspace = join(directory, 'idea')
+  const { mkdir } = await import('node:fs/promises')
+  await mkdir(workspace)
+  const alpha = join(directory, 'alpha.json')
+  const beta = join(directory, 'beta.json')
+  await writeFile(alpha, JSON.stringify({ schemaVersion: 1, id: 'feature-alpha', writePaths: ['src/features/alpha/**'], contracts: [] }))
+  await writeFile(beta, JSON.stringify({ schemaVersion: 1, id: 'feature-beta', writePaths: ['src/features/beta/**'], contracts: [] }))
+  const script = resolve(dirname(fileURLToPath(import.meta.url)), '../../skills/architecture/scripts/architecture.mjs')
+  const disjoint = runWorkerScript(script, ['overlap', '--workspace', workspace, '--plans', alpha, beta, '--json'], tmpdir(), process.env)
+  assert.equal(disjoint.status, 0, disjoint.stderr)
+  const disjointBody = JSON.parse(disjoint.stdout)
+  assert.deepEqual(disjointBody.data.sharedPaths, [])
+  assert.deepEqual(disjointBody.data.sharedContracts, [])
+  assert.equal(disjointBody.inputs.workspace.length > 0, true)
+
+  await writeFile(alpha, JSON.stringify({ schemaVersion: 1, id: 'feature-alpha', writePaths: ['src/features/alpha/**', 'src/registry.ts'], contracts: [] }))
+  await writeFile(beta, JSON.stringify({ schemaVersion: 1, id: 'feature-beta', writePaths: ['src/features/beta/**', 'src/registry.ts'], contracts: [] }))
+  const colliding = runWorkerScript(script, ['overlap', '--workspace', workspace, '--plans', alpha, beta, '--json'], tmpdir(), process.env)
+  assert.equal(colliding.status, 0, colliding.stderr)
+  const collidingBody = JSON.parse(colliding.stdout)
+  assert.deepEqual(collidingBody.data.sharedPaths, [{ left: 'src/registry.ts', right: 'src/registry.ts', examplePath: 'src/registry.ts' }])
+})

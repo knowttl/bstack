@@ -56,7 +56,9 @@
       "principles/laziness-and-subtraction.md",
       "principles/migrate-callers-then-delete-legacy-apis.md",
       "principles/explain-the-number.md",
-      "principles/experience-first.md"
+      "principles/experience-first.md",
+      "principles/boundary-and-type-discipline.md",
+      "principles/separate-before-serializing-shared-state.md"
     ]
   },
   "foundation": {

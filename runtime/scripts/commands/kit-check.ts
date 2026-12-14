@@ -28,7 +28,7 @@ function firstDifference(expected: string, actual: string) {
 }
 
 function passes(root: string, commands: CommandSpec[]) {
-  return commands.every(spec => spawnSync(spec.command[0], spec.command.slice(1), { cwd: resolve(root, spec.cwd ?? '.'), env: { ...process.env, ...spec.env }, stdio: 'ignore', timeout: testTimeoutMs }).status === 0)
+  return commands.every(spec => spawnSync(spec.command[0], spec.command.slice(1), { cwd: resolve(root, spec.cwd ?? '.'), env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...spec.env }, stdio: 'ignore', timeout: testTimeoutMs }).status === 0)
 }
 
 async function seededFault(root: string, selection: NonNullable<KitPlan['selection']>, problems: Problem[]) {

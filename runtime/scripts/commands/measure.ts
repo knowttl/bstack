@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { resolveTarget } from '../lib/repo.ts'
-import { excludedDirectories, readGit } from '../lib/discovery.ts'
+import { excludedDirectories, readGit, readGitBuffer } from '../lib/discovery.ts'
 import { validateData } from '../lib/schema.ts'
 import { pathGlob, matchesPath } from '../lib/glob.ts'
 import { CommandError } from '../lib/result.ts'
@@ -41,6 +41,43 @@ function blobMode(mode: string) {
   return mode.startsWith('100') || mode === '120000'
 }
 
+function countLines(content: Buffer): number | null {
+  if (content.length === 0) return 0
+  if (content.includes(0)) return null
+  let newlines = 0
+  for (let index = 0; index < content.length; index++) {
+    if (content[index] === 0x0a) newlines++
+  }
+  return content[content.length - 1] === 0x0a ? newlines : newlines + 1
+}
+
+function blobLineCounts(root: string, hashes: string[]): Map<string, number | null> {
+  const counts = new Map<string, number | null>()
+  if (!hashes.length) return counts
+  const unique = [...new Set(hashes)]
+  const result = readGitBuffer(root, ['cat-file', '--batch'], `${unique.join('\n')}\n`)
+  if (result.error || result.status !== 0) {
+    throw new CommandError('blocked', [{ code: 'history-unreadable', message: 'Requested Git blob objects could not be read.', fix: 'Supply locally available commit revisions and complete history.' }])
+  }
+  const output = result.stdout
+  let offset = 0
+  for (const expected of unique) {
+    const lineEnd = output.indexOf(0x0a, offset)
+    if (lineEnd === -1) break
+    const header = output.subarray(offset, lineEnd).toString('utf8')
+    const [, type, sizeText] = header.split(' ')
+    offset = lineEnd + 1
+    if (type === 'missing') {
+      counts.set(expected, null)
+      continue
+    }
+    const size = Number(sizeText)
+    counts.set(expected, countLines(output.subarray(offset, offset + size)))
+    offset += size + 1
+  }
+  return counts
+}
+
 export async function run(options: Options<'range' | 'exclusions'>) {
   if (!options.range) throw new CommandError('usage-error', [{ code: 'missing-range', message: '--range is required.', fix: 'Supply --range <base>..<head> or --range <head> for all reachable history.' }])
   const target = await resolveTarget(options)
@@ -77,17 +114,21 @@ export async function run(options: Options<'range' | 'exclusions'>) {
     return Boolean(rule)
   }
   const files = new Map()
+  const blobHashes = new Map<string, string>()
   const headNames = new Map()
   const shallow = git(['rev-parse', '--is-shallow-repository']).trim() === 'true'
   for (const entry of git(['ls-tree', '-r', '-z', '-l', head]).split('\0').filter(Boolean)) {
     const tab = entry.indexOf('\t')
-    const [, type, , size] = entry.slice(0, tab).trim().split(/\s+/u)
+    const [, type, hash, size] = entry.slice(0, tab).trim().split(/\s+/u)
     const path = entry.slice(tab + 1)
     if (exclusion(path)) continue
     if (type !== 'blob') { excluded.set(path, { path, reason: 'non-blob' }); continue }
-    files.set(path, { path, bytes: Number(size), commits: [] })
+    files.set(path, { path, bytes: Number(size), lines: null as number | null, commits: [] })
+    blobHashes.set(path, hash)
     headNames.set(path, new Set([path]))
   }
+  const lineCounts = blobLineCounts(target.root, [...blobHashes.values()])
+  for (const [path, hash] of blobHashes) files.get(path).lines = lineCounts.get(hash) ?? null
   const log = git(['log', '--format=%x00%H %P%x00', '--raw', '-r', '-z', '--root', '--find-renames=50%', '--diff-merges=first-parent', '--topo-order', range, '--'])
   const commits: CommitRecord[] = []
   let record: CommitRecord | undefined
@@ -148,7 +189,7 @@ export async function run(options: Options<'range' | 'exclusions'>) {
     exclusions: { rules: rules.map(({ reason, pattern }) => ({ reason, pattern })), files: [...excluded.values()].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0), formattingCommits: [...formatting].sort() },
     files: [...files.values()].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0).map(file => ({ ...file, changeCount: file.commits.length })),
     coChangePairs: [...pairs.values()].map(pair => ({ ...pair, changeCount: pair.commits.length })),
-    limitations: ['Only eligible blob files present at the resolved head are measured, with byte sizes from that revision. Detected lineage follows renames and stops at addition or blob/gitlink type boundaries. Deleted paths do not create rows; working-tree edits are not measured.', 'History and co-change are advisory evidence, never violations, import analysis or observed merge conflicts. Formatting exclusions are explicitly declared, not inferred from commit messages.', 'Merge signals use their first-parent diff; lineage follows every selected parent edge. Shared ancestry may support multiple surviving names, without inferring co-change from one historical path. Rename lineage is bounded by the selected range. Shallow history may omit ancestors.', 'If a path is deleted on one line of history and reused by an unrelated file, then merged with a branch that edited the old file, old-lifetime commits, rename evidence and co-change pairs can be attributed to the new file. This limitation does not change what counts as a file change.',
+    limitations: ['Only eligible blob files present at the resolved head are measured, with byte sizes and line counts (null for binary blobs) from that revision. Detected lineage follows renames and stops at addition or blob/gitlink type boundaries. Deleted paths do not create rows; working-tree edits are not measured.', 'History and co-change are advisory evidence, never violations, import analysis or observed merge conflicts. Formatting exclusions are explicitly declared, not inferred from commit messages.', 'Merge signals use their first-parent diff; lineage follows every selected parent edge. Shared ancestry may support multiple surviving names, without inferring co-change from one historical path. Rename lineage is bounded by the selected range. Shallow history may omit ancestors.', 'If a path is deleted on one line of history and reused by an unrelated file, then merged with a branch that edited the old file, old-lifetime commits, rename evidence and co-change pairs can be attributed to the new file. This limitation does not change what counts as a file change.',
       ...(pairSkips.length ? [`Co-change pairs skip ${pairSkips.length} commits that each changed more than ${mechanicalCommitPathLimit} measured paths, which still count toward each file's change frequency: ${pairSkips.join(', ')}. Declare a mechanical one in formattingCommits, or its generated paths in generatedPaths, to exclude it entirely.`] : [])]
   } } satisfies CommandReturn
 }

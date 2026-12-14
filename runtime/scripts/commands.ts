@@ -124,12 +124,12 @@ export const commands: Record<string, { module: string; options: string[]; help:
   measure: {
     module: './commands/measure.ts',
     options: ['range', 'exclusions'],
-    help: 'Collect endpoint file sizes and current-lifetime history signals without writes.\nUsage: {entry} measure --repo <path> --range <base>..<head>|<head> [--exclusions <file>] [--json]\nA single revision selects its reachable history. Only files present at the endpoint are measured, following renames back to their addition. Exclusions follow schemas/measure-exclusions.json. A commit that changes more than 100 measured paths adds no co-change pairs and is named in the limitations. Signals do not establish violations or merge conflicts.'
+    help: 'Collect endpoint file sizes, line counts and current-lifetime history signals without writes.\nUsage: {entry} measure --repo <path> --range <base>..<head>|<head> [--exclusions <file>] [--json]\nA single revision selects its reachable history. Only files present at the endpoint are measured, following renames back to their addition. Exclusions follow schemas/measure-exclusions.json. A commit that changes more than 100 measured paths adds no co-change pairs and is named in the limitations. Signals do not establish violations or merge conflicts.'
   },
   overlap: {
     module: './commands/overlap.ts',
     options: ['plans'],
-    help: 'Compare declared write paths and changing contracts without writes.\nUsage: {entry} overlap --repo <path> --plans <file> <file> [--json]\nPlans follow schemas/overlap-plan.json. Paths are case-sensitive and repo-relative, using /, * and ? within segments, and ** for zero or more segments. Unsupported glob syntax fails. Intersections include planned new files. Disjoint paths do not prove independence.'
+    help: 'Compare declared write paths and changing contracts without writes.\nUsage: {entry} overlap --repo <path>|--workspace <path> --plans <file> <file> [--json]\nPlans follow schemas/overlap-plan.json. Paths are case-sensitive and repo-relative, using /, * and ? within segments, and ** for zero or more segments. Unsupported glob syntax fails. Intersections include planned new files. Disjoint paths do not prove independence.'
   },
   'cite-check': {
     module: './commands/cite-check.ts',
@@ -174,12 +174,12 @@ export const commands: Record<string, { module: string; options: string[]; help:
   'kit check': {
     module: './commands/kit-check.ts',
     options: ['app'],
-    help: 'Check an applied verification kit for drift and its test map without running the product or writing to the repo.\nUsage: {entry} kit check --repo <path> --app <name> [--json]\nFails with one problem per drifted file, missing file, orphan feature file, missing AGENTS.md pointer or feature source path that matches no file: file-drift, file-missing, orphan-feature-file, pointer-missing, source-path-missing. It compares the kit with what kit.json renders and with the repo, and does not judge whether the feature files are true; drive them with kit prove. A kit with a selection of 5 minutes or more also fails with map-gap for each source file no map entry covers, and runs the tests selected for the seeded-fault file in a scratch copy: they must pass clean and fail with the fault (seeded-fault-control-failed, seeded-fault-missed, seeded-fault-invalid).'
+    help: 'Check an applied verification kit for drift and its test map without running the product or writing to the repo.\nUsage: {entry} kit check --repo <path> --app <name> [--json]\nFails with one problem per drifted file, missing file, orphan feature file, missing AGENTS.md pointer or feature source path that matches no file: file-drift, file-missing, orphan-feature-file, pointer-missing, source-path-missing. It compares the kit with what kit.json renders and with the repo, and does not judge whether the feature files are true; drive them with kit prove. A kit with a selective test map (required at 5 minutes or more, optional below) also fails with map-gap for each source file no map entry covers, and runs the tests selected for the seeded-fault file in a scratch copy: they must pass clean and fail with the fault (seeded-fault-control-failed, seeded-fault-missed, seeded-fault-invalid).'
   },
   'kit select': {
     module: './commands/kit-select.ts',
     options: ['app', 'base'],
-    help: 'List the test commands a change needs from the kit\'s test map, without running them or writing.\nUsage: {entry} kit select --repo <path> --app <name> --base <ref> [--json]\nChanged files are those since the merge base with --base, including uncommitted and untracked files. Returns the core suite plus the tests mapped to the changed source files, or the full suite when any changed source file is unmapped or the full suite takes under 5 minutes.'
+    help: 'List the test commands a change needs from the kit\'s test map, without running them or writing.\nUsage: {entry} kit select --repo <path> --app <name> --base <ref> [--json]\nChanged files are those since the merge base with --base, including uncommitted and untracked files. Supports {feature} segment templates in map sources and test commands so new feature folders map automatically without editing kit.json. Returns the core suite plus the tests mapped to the changed source files, or the full suite when any changed source file is unmapped or the kit has no selective map.'
   },
   'kit prove': {
     module: './commands/kit-prove.ts',

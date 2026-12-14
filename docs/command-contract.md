@@ -432,12 +432,13 @@ Staged, unstaged and untracked content is included; history may order the review
 
 ```sh
 node skills/architecture/scripts/architecture.mjs measure --repo <path> --range <base>..<head> [--exclusions <file>] --json
-node skills/architecture/scripts/architecture.mjs overlap --repo <path> --plans <file> <file> --json
+node skills/architecture/scripts/architecture.mjs overlap --repo <path>|--workspace <path> --plans <file> <file> --json
 ```
 
 Both commands ship in the [architecture skill](../skills/architecture/SKILL.md), which also runs `rule-proof`, `baseline check`, `findings validate`, `apply`, `state show` and `cite-check` from the shared runtime with those same contracts.
-`measure`, `overlap`, `rule-proof` and `baseline check` accept only `--repo`; `--workspace` is a usage error for them.
-Both commands require a Git repo, accept optional `--json`, and make no writes or scratch files.
+`measure`, `rule-proof` and `baseline check` accept only `--repo`; `--workspace` is a usage error for them.
+`overlap` accepts either `--repo` or `--workspace` and requires no Git repo.
+Both commands accept optional `--json`, and make no writes or scratch files.
 Input JSON filenames resolve from the caller's working directory.
 Missing options and unsupported arguments are usage errors, malformed inputs fail with named problems, and unavailable Git objects block measurement.
 The schemas reject unknown fields and use `schemaVersion: 1`.
@@ -451,8 +452,8 @@ Three-dot and omitted endpoints are usage errors.
 `data.shallow` identifies locally truncated history.
 The command never fetches missing history.
 
-`data.files` reports eligible blob files present at the resolved head: repo-relative paths, `bytes` at that revision, `changeCount` and supporting `commits` in reverse topological order.
-Sizes come from Git blobs, so working-tree changes and untracked files cannot alter measurement.
+`data.files` reports eligible blob files present at the resolved head: repo-relative paths, `bytes` and `lines` (`null` for binary blobs containing a NUL byte) at that revision, `changeCount` and supporting `commits` in reverse topological order.
+Sizes and line counts come from Git blobs, so working-tree changes and untracked files cannot alter measurement.
 The resolved head is the size evidence revision, including for files unchanged in the selected history range.
 Deleted paths do not create file rows.
 In linear history, earlier lifetimes of reused endpoint paths contribute no supporting commits, rename evidence or co-change pairs.
@@ -497,6 +498,7 @@ No formatting commits are excluded when none are declared.
 
 ### Declared overlap plans and glob semantics
 
+`overlap` accepts `--repo` or `--workspace` (requiring no Git history), so greenfield designs and existing repos can both check declared plan intersections before writing code.
 Each file follows the [overlap plan schema](../skills/architecture/schemas/overlap-plan.json):
 
 ```json
@@ -1738,15 +1740,16 @@ A source path matches a file that equals it, lies under it or matches its `*`, `
 A passing check returns `data.app`, `data.features` and the number of files compared.
 An unreadable kit blocks with `kit-unavailable`.
 It compares the kit with its own plan and the repo; source reading and live proof establish whether a feature file is true.
-A plan `selection` whose `fullSuiteMinutes` is 5 or more also gets two map self-checks, and passing data carries `data.selection` with the mode, the number of source files and the seeded-fault outcome.
-Each repo file under the selection's `sources` that no `map` entry covers fails with `map-gap`.
-The core suite and the tests mapped to `seededFault.path` run without a shell in a scratch copy of the repo without `.git`: they must pass on the unchanged copy (`seeded-fault-control-failed`) and fail once the first `find` text in that file is replaced (`seeded-fault-missed`); a file without the `find` text fails with `seeded-fault-invalid`.
-A selection under 5 minutes is exempt, keeps no map and reports `data.selection.mode` `exempt`.
+A plan `selection` with a map (required when `fullSuiteMinutes` is 5 or more, optional below) also gets two map self-checks, and passing data carries `data.selection` with the mode, the number of source files and the seeded-fault outcome.
+Each repo file under the selection's `sources` that no `map` entry covers (including `{feature}` segment templates) fails with `map-gap`.
+The core suite and the tests mapped to `seededFault.path` (with any `{feature}` placeholder expanded) run without a shell in a scratch copy of the repo without `.git`: they must pass on the unchanged copy (`seeded-fault-control-failed`) and fail once the first `find` text in that file is replaced (`seeded-fault-missed`). A file without the `find` text fails with `seeded-fault-invalid`.
+A selection under 5 minutes without an opt-in map is exempt and reports `data.selection.mode` `exempt`.
 
 `kit select --repo <path> --app <name> --base <ref>` reads the kit plan's `selection` and the files changed since the merge base of `--base` and `HEAD`, including staged, unstaged and untracked files, without running tests or writing.
 It returns `data.mode`, `data.reason`, the sorted `data.changed` paths, the `data.unmapped` source paths and the `data.commands` to run.
-A selection under 5 minutes always returns the full suite with reason `exempt`.
+A selection under 5 minutes without an opt-in map returns the full suite with reason `exempt`.
 Any changed file under the selection's `sources` that no `map` entry covers returns the full suite with reason `unmapped`.
+Map entries may use a whole-segment `{feature}` placeholder in `sources` (such as `src/features/{feature}/**` or mirrored source and test trees like `lib/{feature}/**` and `test/{feature}/**`) and substitute `{feature}` in `tests` commands, `cwd` and `env`, so newly added features scope to their feature-owned tests automatically without editing `kit.json`.
 Otherwise it returns mode `selective` with the core suite followed by the tests of each map entry covering a changed source file, without duplicates.
 A kit plan without a selection fails with `selection-missing`, and a missing Git checkout or base ref blocks with `git-unavailable`.
 

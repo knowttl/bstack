@@ -1012,14 +1012,13 @@ test('kit check fails when the selected tests miss a fault seeded in a mapped fi
   assert.deepEqual(checked.problems.map(({ code, path }: NonNullable<typeof checked.problems>[number]) => ({ code, path })), [{ code: 'seeded-fault-missed', path: 'greeter/greeting.py' }])
 })
 
-test('a full suite under five minutes is exempt from the map and always selects the full suite', async t => {
+test('a full suite under five minutes without a map is exempt and rejects an incomplete map', async t => {
   const f = await selectiveKit(t, value => Object.assign(value, { selection: { fullSuite, fullSuiteMinutes: 3, fullSuiteRuns: ['post-merge'] } }))
   assert.deepEqual(f.call('kit check', ['--app', 'greeter']).data.selection, { mode: 'exempt' })
   await appendFile(join(f.repo, 'greeter/greeting.py'), '\n')
   assert.deepEqual(f.select().data, { mode: 'full', reason: 'exempt', changed: ['greeter/greeting.py'], unmapped: [], commands: [fullSuite] })
-  const value = plan() as PlanInput
-  selective(value)
-  Object.assign((value as PlanInput & { selection: { fullSuiteMinutes: number } }).selection, { fullSuiteMinutes: 3 })
-  await writeFile(f.file, JSON.stringify(value))
-  assert.equal(f.call('kit scaffold', ['--plan', f.file, '--update']).problems[0].code, 'selection-exempt')
+  const partial = plan() as PlanInput
+  Object.assign(partial, { selection: { fullSuite, fullSuiteMinutes: 3, fullSuiteRuns: ['post-merge'], sources: ['greeter/**'] } })
+  await writeFile(f.file, JSON.stringify(partial))
+  assert.equal(f.call('kit scaffold', ['--plan', f.file, '--update']).problems[0].code, 'selection-incomplete')
 })

@@ -2,12 +2,13 @@
 
 ```sh
 node skills/architecture/scripts/architecture.mjs measure --repo <path> --range <base>..<head> [--exclusions <file>] --json
-node skills/architecture/scripts/architecture.mjs overlap --repo <path> --plans <file> <file> --json
+node skills/architecture/scripts/architecture.mjs overlap --repo <path>|--workspace <path> --plans <file> <file> --json
 ```
 
 Both commands ship in the [architecture skill](../../../skills/architecture/SKILL.md), which also runs `rule-proof`, `baseline check`, `findings validate`, `apply`, `state show` and `cite-check` from the shared runtime with those same contracts.
-`measure`, `overlap`, `rule-proof` and `baseline check` accept only `--repo`; `--workspace` is a usage error for them.
-Both commands require a Git repo, accept optional `--json`, and make no writes or scratch files.
+`measure`, `rule-proof` and `baseline check` accept only `--repo`; `--workspace` is a usage error for them.
+`overlap` accepts either `--repo` or `--workspace` and requires no Git repo.
+Both commands accept optional `--json`, and make no writes or scratch files.
 Input JSON filenames resolve from the caller's working directory.
 Missing options and unsupported arguments are usage errors, malformed inputs fail with named problems, and unavailable Git objects block measurement.
 The schemas reject unknown fields and use `schemaVersion: 1`.
@@ -21,8 +22,8 @@ Three-dot and omitted endpoints are usage errors.
 `data.shallow` identifies locally truncated history.
 The command never fetches missing history.
 
-`data.files` reports eligible blob files present at the resolved head: repo-relative paths, `bytes` at that revision, `changeCount` and supporting `commits` in reverse topological order.
-Sizes come from Git blobs, so working-tree changes and untracked files cannot alter measurement.
+`data.files` reports eligible blob files present at the resolved head: repo-relative paths, `bytes` and `lines` (`null` for binary blobs containing a NUL byte) at that revision, `changeCount` and supporting `commits` in reverse topological order.
+Sizes and line counts come from Git blobs, so working-tree changes and untracked files cannot alter measurement.
 The resolved head is the size evidence revision, including for files unchanged in the selected history range.
 Deleted paths do not create file rows.
 In linear history, earlier lifetimes of reused endpoint paths contribute no supporting commits, rename evidence or co-change pairs.
