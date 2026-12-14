@@ -49,6 +49,10 @@ Keep security and permission rules in their own small units, with an exhaustive 
 | `dependsOn` | The IDs of units that must be done first, with no cycle |
 | `design` | One or more citations of the design sections the unit implements, `path:line` bound to the SHA-256 of the exact bytes read |
 | `boundary` | The module or boundary the unit touches, named from the project's design document, or from the design when the project has none yet |
+| `estimatedLines` | Optional integer estimate of hand-written product lines added (at most 800) |
+| `filesToTouch` | Optional repo-relative file paths discovered in Step 1 so a coding agent starts at the exact seam |
+| `verifyCommand` | Optional exact runnable command that verifies the unit's evidence |
+| `outOfScope` | Optional boundaries deferred to later units so a coding agent does not over-implement |
 | `doneWhen` | Observable results, each checkable without reading the code |
 | `evidence` | The checks or kit features that prove the unit, as below |
 

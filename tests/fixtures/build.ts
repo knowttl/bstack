@@ -21,7 +21,8 @@ async function buildOne(name: string, fixtures: Record<string, Partial<FixtureFi
   if (fixture.overlay) await cp(join(sources, name, fixture.overlay), path, { recursive: true })
   for (const [file, content] of Object.entries(fixture.seed ?? {})) await writeFile(join(path, file), content)
   if (fixture.kind === 'repo') {
-    const env: NodeJS.ProcessEnv = { ...process.env, GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1',
+    const gitNull = process.platform === 'win32' ? 'NUL' : devNull
+    const env: NodeJS.ProcessEnv = { ...process.env, GIT_CONFIG_GLOBAL: gitNull, GIT_CONFIG_NOSYSTEM: '1',
       GIT_AUTHOR_NAME: 'Fixture Author', GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
       GIT_COMMITTER_NAME: 'Fixture Author', GIT_COMMITTER_EMAIL: 'fixture@example.invalid' }
     const git = (...args: readonly string[]) => execFile('git', args, { cwd: path, env, encoding: 'utf8' })

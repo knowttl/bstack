@@ -10,6 +10,7 @@ Unknown fields, malformed JSON, a unit with no design citation or Done when, and
 A unit with an empty evidence list fails with `unit-no-evidence`.
 A `userFacing` unit with non-empty evidence but no `kit-feature` entry fails with `unit-no-kit-feature` when `.agents/skills` of the target holds a `verify-<app>` directory.
 This kit-feature requirement does not apply when the project has no verification kit; the other checks still apply.
+A `Spike:` unit marked `userFacing: true` fails with `spike-user-facing`, a unit with `estimatedLines` above 800 fails with `unit-too-large`, and a `core: true` unit depending on a `core: false` unit fails with `core-depends-on-non-core`.
 A dependency on an ID that is not a unit fails with `unknown-dependency`, and a dependency cycle, including a unit that depends on itself, fails with `dependency-cycle` naming the units in the cycle.
 Missing `--plan` is a usage error, exit 3.
 Successful JSON output records `units`, `citationsChecked` and `order`, which lists the units with every unit after the units it depends on.

@@ -95,7 +95,7 @@
     "references": ["writing.md"]
   },
   "plan": {
-    "commands": ["plan check", "apply", "state show", "cite-check"],
+    "commands": ["plan check", "plan render", "prepare-apply", "apply", "state show", "cite-check"],
     "schemas": [
       "change-set.schema.json", "evidence.schema.json", "findings.schema.json", "plan.json", "research-report.json",
       "resume-state.schema.json"
@@ -108,7 +108,7 @@
     ]
   },
   "design": {
-    "commands": ["design check", "cite-check", "apply", "state show"],
+    "commands": ["design check", "prepare-apply", "cite-check", "apply", "state show"],
     "schemas": [
       "change-set.schema.json", "evidence.schema.json", "findings.schema.json", "research-report.json", "resume-state.schema.json"
     ],

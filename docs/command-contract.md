@@ -738,10 +738,26 @@ Unknown fields, malformed JSON, a unit with no design citation or Done when, and
 A unit with an empty evidence list fails with `unit-no-evidence`.
 A `userFacing` unit with non-empty evidence but no `kit-feature` entry fails with `unit-no-kit-feature` when `.agents/skills` of the target holds a `verify-<app>` directory.
 This kit-feature requirement does not apply when the project has no verification kit; the other checks still apply.
+A `Spike:` unit marked `userFacing: true` fails with `spike-user-facing`, a unit with `estimatedLines` above 800 fails with `unit-too-large`, and a `core: true` unit depending on a `core: false` unit fails with `core-depends-on-non-core`.
 A dependency on an ID that is not a unit fails with `unknown-dependency`, and a dependency cycle, including a unit that depends on itself, fails with `dependency-cycle` naming the units in the cycle.
 Missing `--plan` is a usage error, exit 3.
 Successful JSON output records `units`, `citationsChecked` and `order`, which lists the units with every unit after the units it depends on.
 The command verifies that a unit names evidence and that its citations resolve; it does not verify that the named check or kit feature exists or passes, that a citation supports its unit, or that every non-functional target is carried by a unit.
+
+## Plan render
+
+`node skills/plan/scripts/plan.mjs plan render --repo <path>|--workspace <path> --plan <file> [--out <scratch-file>] [--json]` runs `plan check` first and renders the structured Markdown plan document in exact dependency order without target writes.
+Every unit emits the exact unformatted `Design:` prefix with backticked `path:line` citations that `sweep` expects, along with `Depends on`, `Boundary`, optional `Estimated lines`, `Files to touch`, `Verify command`, `Out of scope`, `Done when` and `Evidence`.
+When `removalCondition` is set in the plan record, `## How to read this` includes the removal line `Remove this plan when <path> exists.` with the path in backticks.
+When `--out` is given, the rendered UTF-8 Markdown is written to that scratch path; otherwise it is returned in `data.markdown`.
+Any `plan check` failure stops rendering with exit 1 and the same problem codes.
+
+## Prepare apply
+
+`prepare-apply --repo <path>|--workspace <path> --file <target-relative-path> --from <scratch-file> [--pointer <agents-line>] --out <scratch-directory> [--json]` builds a schema-valid `findings.json` and `change-set.json` in scratch with exact canonical-JSON SHA-256 digests (`findingsDigest`, `originalHash`, `proposedHash` and `planDigest`), without target writes.
+Pass the generated `change-set.json` to `apply --dry-run` for exact-byte preview and, after user approval, to `apply`.
+When `--pointer` is supplied, `prepare-apply` also stages one `AGENTS.md` edit (creating `AGENTS.md` or appending the pointer line once).
+Missing `--file`, `--from` or `--out` is a usage error, exit 3; an unreadable `--from` file is blocked with `source-unavailable`, exit 2.
 
 ## Design check
 
@@ -756,14 +772,17 @@ A missing one fails with `missing-section`.
 Section order is not checked, and optional narrative sections may be absent.
 A `<placeholder>` token outside fenced or inline code fails with `placeholder`.
 
-Stories are lines that start `**US-N.`, a following `Release: Core.` line marks a Core story, and acceptance cases are list items that start `**AC-N.M.**`.
+Stories are lines that start `**US-N.`, a following `Release: Core.` line marks a Core story, `User-facing: yes.` or `no.` marks visibility, and acceptance cases are list items that start `**AC-N.M.**`.
+An empty Story map fails with `no-stories`, a Story map with no Core stories fails with `no-core-stories`, and a Core story with no `User-facing:` line fails with `story-no-user-facing`.
 Non-functional requirements are table rows whose first cell is `NFR-N`.
 A repeated `US-N`, `AC-N.M` or `NFR-N` fails with `duplicate-id`.
-A Core story with no acceptance case fails with `story-no-acceptance`, and a Core acceptance case with no `Check:` fails with `acceptance-no-check`.
-An NFR row whose Target or check column is empty, `-`, `none` or `tbd` fails with `nfr-incomplete`, as does a section with no NFR rows that does not say `None`.
+A Core story with no acceptance case fails with `story-no-acceptance`, a Core acceptance case with no `Check:` fails with `acceptance-no-check`, and a `Check:` value other than `assert`, `ask`, `judge` or `manual` fails with `invalid-check`.
+An empty `How it works > Parts` table, `How it works > When it fails` table, `Left to the builder` section or `Out of scope` section fails with `empty-section`.
+An NFR row whose Target, check or Constrains column is empty, `-`, `none` or `tbd` fails with `nfr-incomplete`, as does a section with no NFR rows that does not say `None`.
 In the Build stages table, the row whose Stage cell starts with 1 needs a Live check that is not empty, `-`, `none` or `tbd`, whatever the stage is called, or fails with `stage-one-no-live-check`.
 Each Core acceptance case must appear in the acceptance column of exactly one stage, failing with `acceptance-unstaged` or `acceptance-multi-staged`.
 Any line, including code, with a home path fails with `home-path`, a `.ts.net` host with `internal-host` and a concrete RFC1918 host IP with `private-ip`, while CIDR ranges such as `10.0.0.0/8` pass.
+A `Status: Approved` design with numbered or bulleted items under Open decisions always fails with `open-decisions`.
 `--require-approved` also fails a status other than `Approved` with `not-approved` and any numbered or bulleted item under Open decisions with `open-decisions`.
 Each rule failure exits 1 and names the design line where one applies.
 

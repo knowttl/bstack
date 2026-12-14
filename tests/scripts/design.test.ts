@@ -104,12 +104,45 @@ for (const [name, path, from, to, code, extra = []] of rejections) {
   })
 }
 
-test('open decisions pass without --require-approved and an approved design passes with it', async t => {
-  const open = await mutated(t, full, '\nNothing open.\n', '\n1. Choose a cache lifetime.\n')
-  assert.equal(designCheck('--workspace', open, ['--design', full]).exit, 0)
+test('open decisions pass on a Draft without --require-approved, fail on Status: Approved, and pass when resolved', async t => {
+  const openDraft = await mutated(t, note, '\nNothing open.\n', '\n1. Choose a cache lifetime.\n')
+  assert.equal(designCheck('--workspace', openDraft, ['--design', note]).exit, 0)
+  const openApproved = await mutated(t, full, '\nNothing open.\n', '\n1. Choose a cache lifetime.\n')
+  const rejected = designCheck('--workspace', openApproved, ['--design', full])
+  assert.deepEqual([rejected.exit, codes(rejected)], [1, ['open-decisions']])
   const approved = designCheck('--workspace', await workspace(t), ['--design', full, '--require-approved'])
   assert.equal(approved.exit, 0, JSON.stringify(approved.problems))
   assert.equal(approved.data.approved, true)
+})
+
+test('design check rejects empty stories, missing User-facing, invalid Check enum and empty sections', async t => {
+  const noStories = await mutated(t, note, '**US-1. Count words.** As a note writer, I want a word count, so that I know the note\'s length.\nRelease: Core.\nUser-facing: yes.\n- **AC-1.1.** Given a note with three words, when it is open, then the footer shows 3. Check: assert.\n', '')
+  assert.deepEqual(codes(designCheck('--workspace', noStories, ['--design', note])), ['no-stories'])
+  const noUserFacing = await mutated(t, note, 'User-facing: yes.\n', '')
+  assert.deepEqual(codes(designCheck('--workspace', noUserFacing, ['--design', note])), ['story-no-user-facing'])
+  const badCheck = await mutated(t, note, 'Check: assert.', 'Check: tbd.')
+  assert.deepEqual(codes(designCheck('--workspace', badCheck, ['--design', note])), ['invalid-check'])
+  const emptyParts = await mutated(t, note, '| Footer | Show the count | `renderCount(n)` | Editor | editor |\n', '')
+  assert.deepEqual(codes(designCheck('--workspace', emptyParts, ['--design', note])), ['empty-section'])
+})
+
+test('prepare-apply generates a change-set that apply --dry-run and apply accept without hand-hashing', async t => {
+  const target = await workspace(t)
+  const scratch = await mkdtemp(join(tmpdir(), 'bstack design prepare '))
+  t.after(() => rm(scratch, { recursive: true, force: true }))
+  const draft = join(scratch, 'draft.md')
+  await writeFile(draft, await readFile(join(target, note)))
+  const designEntry = join(root, 'skills/design/scripts/design.mjs')
+  const env = { ...process.env, HOME: scratch, USERPROFILE: scratch, XDG_CACHE_HOME: join(scratch, 'cache'), LOCALAPPDATA: join(scratch, 'cache') }
+  const prepared = spawnSync(process.execPath, [designEntry, 'prepare-apply', '--workspace', target, '--file', 'docs/designs/new-note.md', '--from', draft, '--pointer', 'Use the design in docs/designs/new-note.md as the approved input for /plan.', '--out', scratch, '--json'], { encoding: 'utf8', env })
+  assert.equal(prepared.status, 0, prepared.stderr + prepared.stdout)
+  const { data } = JSON.parse(prepared.stdout)
+  const dryRun = spawnSync(process.execPath, [designEntry, 'apply', '--workspace', target, '--plan', data.changeSet, '--dry-run', '--json'], { encoding: 'utf8', env })
+  assert.equal(dryRun.status, 0, dryRun.stderr + dryRun.stdout)
+  const applied = spawnSync(process.execPath, [designEntry, 'apply', '--workspace', target, '--plan', data.changeSet, '--json'], { encoding: 'utf8', env })
+  assert.equal(applied.status, 0, applied.stderr + applied.stdout)
+  assert.equal(await readFile(join(target, 'docs/designs/new-note.md'), 'utf8'), await readFile(draft, 'utf8'))
+  assert.match(await readFile(join(target, 'AGENTS.md'), 'utf8'), /docs\/designs\/new-note\.md/)
 })
 
 test('design check refuses a missing --design, a traversing design path and an absent design file', async t => {
