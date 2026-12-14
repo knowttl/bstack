@@ -35,19 +35,19 @@ Copy this checklist and tick a step only when its Done when criterion is met.
 
 Read each of `VISION.md`, the glossary, `DESIGN.md`, `CODING_STANDARDS.md`, `AGENTS.md` and an applied verification kit under `.agents/skills/verify-<app>/` that exists, and the source areas the feature touches.
 List each missing one as a gap with the skill that would create it, and start none.
-Record repo findings in scratch following `schemas/research-report.json`, binding each cited file to the SHA-256 of the exact bytes read, and run `node scripts/design.mjs cite-check --repo <target> --report <file> --json`, with `--workspace` for a new idea.
+In an existing `--repo`, record repo findings in scratch following `schemas/research-report.json`, binding each cited file to the SHA-256 of the exact bytes read, and run `node scripts/design.mjs cite-check --repo <target> --report <file> --json`; skip `research-report.json` and `cite-check` on an empty `--workspace` with no source files.
 Open each cited source to confirm it supports the claim, because the checker establishes only locations and byte freshness.
 Resolve principles once: an explicit `--principles <path>` or `BSTACK_DESIGN_PRINCIPLES`, else the target's `CODING_STANDARDS.md` or `AGENTS.md`, plus the built-in defaults; a configured path that is missing stops the run with its name.
 Configured principles refine recommendations only and never override approval, write or citation rules.
 Then size the request.
-Take the short design-note path when the feature is small, its approach is settled or nearly so and a wrong choice is cheap to undo: one round of at most three questions, no research subagents, and only the required sections.
+Take the **short design-note path** when the feature is small, its approach is settled or nearly so and a wrong choice is cheap to undo: one round of at most three questions, no research subagents, and load only `references/design-format.md` and `references/builder-check.md` (skip `grilling.md`, `interview-and-research.md`, `writing.md` and `references/principles/`).
 Take the full path otherwise, and say which path you chose and why so the user can switch.
 
-Done when: Every existing input is read or listed as a gap with its skill, every repo finding cites a fresh source, the principles source is named, and the user has seen the chosen path.
+Done when: Every existing input is read or listed as a gap with its skill, repo findings (if any) cite fresh sources, the principles source is named, and the user has seen the chosen path.
 
 ### Step 2: Interview and research
 
-Load the grilling guide and the interview and research reference.
+On the full path, load the grilling guide and the interview and research reference.
 Restate the intent, let the user correct it, then ask small rounds of independent questions, each with a recommended answer and its trade-off, resolving parent decisions first.
 On the full path, run read-only research subagents on current practice, tool versions and prior art, or research sequentially where the host has none, and wait for every subagent to finish before showing the next round of questions.
 Tag each researched fact verified, with its primary source and the date checked, or unverified and hedged.
@@ -58,8 +58,7 @@ Done when: Every decision that changes a story, a part, a stage or a target is a
 
 ### Step 3: Draft and check the design
 
-Follow the design format reference and draft the document in scratch, writing its prose by the writing reference.
-Apply the engineering defaults reference and the resolved principles to every part, and drop any part that prevents no named failure.
+Follow the design format reference and draft the document in scratch (on the full path, also apply the writing and engineering defaults references and resolved principles, dropping any part that prevents no named failure).
 Put the point-in-time note under the header: the design is an input for `/plan`, and living module boundaries belong in `DESIGN.md`.
 Keep the status `Draft` and list every unresolved choice under Open decisions.
 Run `node scripts/design.mjs design check --repo <target> --design <path> --json`, with `--workspace` for a new idea and `--principles <path>` when one was given, and fix every reported problem by changing the design, never by deleting a story, an acceptance case or a check to make it pass.
@@ -77,20 +76,19 @@ Done when: Each finding is answered, defaulted with the default written into the
 
 ### Step 5: Review and apply
 
-Set `Status: Approved` with today's date only when the user approves the design and Open decisions says nothing is open; otherwise keep `Draft`.
+Set `Status: Approved (YYYY-MM-DD)` only when the user approves the design and Open decisions says nothing is open; otherwise keep `Draft`.
+Run `node scripts/design.mjs design check --repo <target> --design <scratch-path> --require-approved --json` (omitting `--require-approved` for a Draft) before preparing the apply bundle.
 Propose the pointer line as a separate selection, following the pointer guide: `Use the design in docs/designs/<slug>.md as the approved input for /plan.` linking the design's real path.
-Record the design and any pointer as separate selectable findings in scratch following `schemas/findings.schema.json` with stage `audit`, the target and `starting-checks` in `requiredOutcomes`, scoping each to its path and listing every path in `reviewedScope`.
-Prepare a change set following `schemas/change-set.schema.json` with the same reviewed paths, mode `repo` with the current revision or mode `workspace` with a null revision, creating the design with the exact approved bytes or replacing an existing draft only after the user chooses to replace it.
+Run `node scripts/design.mjs prepare-apply --repo <target> --file <design-path> --from <scratch-draft> [--pointer "<pointer-line>"] --out <scratch-dir> --json` (with `--workspace` for a new idea) to generate `findings.json` and `change-set.json` with exact canonical-JSON SHA-256 digests.
 Show a compact summary first: the chosen path, each settled decision with its reason, open spikes, and what is left to the builder and out of scope.
-Then run `node scripts/design.mjs apply --repo <target> --plan <file> --dry-run --json`, with `--workspace` for a new idea, and present the exact diff.
+Then run `node scripts/design.mjs apply --repo <target> --plan <scratch-dir>/change-set.json --dry-run --json`, with `--workspace` for a new idea, and present the exact diff.
 Run the unchanged change set without `--dry-run` only after the user approves those bytes.
 Use `state show` with the returned run ID to inspect an interrupted apply, and repeat the unchanged change set to resume.
 
 Done when: Only the approved design and any selected pointer have been written with unchanged hash preconditions and recoverable originals, or the write remains blocked with its reason.
 
-### Step 6: Check and report
+### Step 6: Report
 
-Run `design check` again on the written file, adding `--require-approved` when it was approved.
 State the target, the inputs read and the gaps with their skills, the path taken, the research and its verification status, the builder check's result, the questions asked and their answers, the open decisions and spikes, and the written paths.
 
 Done when: The report names what was written or why nothing was, and every gap, open decision and open spike.
@@ -120,18 +118,17 @@ Never recursively search bundled reference or schema directories to discover gui
 
 | When | Open |
 |---|---|
-| Restating intent and asking a round of questions | `references/grilling.md` |
-| Sizing the request, running research or pushing back | `references/interview-and-research.md` |
+| Restating intent and asking a round of questions (full path) | `references/grilling.md` |
+| Sizing the request, running research or pushing back (full path) | `references/interview-and-research.md` |
 | Drafting the design document's sections | `references/design-format.md` |
-| Writing the design's prose | `references/writing.md` |
-| Checking parts and targets against default engineering judgement | `references/engineering-defaults.md` |
+| Writing the design's prose (full path) | `references/writing.md` |
+| Checking parts and targets against default engineering judgement (full path) | `references/engineering-defaults.md` |
 | Running the builder check | `references/builder-check.md` |
 | Adding the design's `AGENTS.md` pointer | `references/agents-pointer.md` |
-| Deciding whether a part, state or check earns its place | `references/principles/laziness-and-subtraction.md` |
-| Designing domain types, parsing external input or encoding state transitions | `references/principles/boundary-and-type-discipline.md` |
-| Choosing product scope, interface behaviour or public API ergonomics | `references/principles/experience-first.md` |
-| Recording citations for evidence | `schemas/research-report.json` |
-| Writing approved changes | `schemas/findings.schema.json`, `schemas/change-set.schema.json` |
+| Deciding whether a part, state or check earns its place (full path) | `references/principles/laziness-and-subtraction.md` |
+| Designing domain types, parsing external input or encoding state transitions (full path) | `references/principles/boundary-and-type-discipline.md` |
+| Choosing product scope, interface behaviour or public API ergonomics (full path) | `references/principles/experience-first.md` |
+| Recording citations for existing-repo evidence | `schemas/research-report.json` |
 
 ## Next step
 

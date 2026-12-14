@@ -11,14 +11,17 @@ A missing one fails with `missing-section`.
 Section order is not checked, and optional narrative sections may be absent.
 A `<placeholder>` token outside fenced or inline code fails with `placeholder`.
 
-Stories are lines that start `**US-N.`, a following `Release: Core.` line marks a Core story, and acceptance cases are list items that start `**AC-N.M.**`.
+Stories are lines that start `**US-N.`, a following `Release: Core.` line marks a Core story, `User-facing: yes.` or `no.` marks visibility, and acceptance cases are list items that start `**AC-N.M.**`.
+An empty Story map fails with `no-stories`, a Story map with no Core stories fails with `no-core-stories`, and a Core story with no `User-facing:` line fails with `story-no-user-facing`.
 Non-functional requirements are table rows whose first cell is `NFR-N`.
 A repeated `US-N`, `AC-N.M` or `NFR-N` fails with `duplicate-id`.
-A Core story with no acceptance case fails with `story-no-acceptance`, and a Core acceptance case with no `Check:` fails with `acceptance-no-check`.
-An NFR row whose Target or check column is empty, `-`, `none` or `tbd` fails with `nfr-incomplete`, as does a section with no NFR rows that does not say `None`.
+A Core story with no acceptance case fails with `story-no-acceptance`, a Core acceptance case with no `Check:` fails with `acceptance-no-check`, and a `Check:` value other than `assert`, `ask`, `judge` or `manual` fails with `invalid-check`.
+An empty `How it works > Parts` table, `How it works > When it fails` table, `Left to the builder` section or `Out of scope` section fails with `empty-section`.
+An NFR row whose Target, check or Constrains column is empty, `-`, `none` or `tbd` fails with `nfr-incomplete`, as does a section with no NFR rows that does not say `None`.
 In the Build stages table, the row whose Stage cell starts with 1 needs a Live check that is not empty, `-`, `none` or `tbd`, whatever the stage is called, or fails with `stage-one-no-live-check`.
 Each Core acceptance case must appear in the acceptance column of exactly one stage, failing with `acceptance-unstaged` or `acceptance-multi-staged`.
 Any line, including code, with a home path fails with `home-path`, a `.ts.net` host with `internal-host` and a concrete RFC1918 host IP with `private-ip`, while CIDR ranges such as `10.0.0.0/8` pass.
+A `Status: Approved` design with numbered or bulleted items under Open decisions always fails with `open-decisions`.
 `--require-approved` also fails a status other than `Approved` with `not-approved` and any numbered or bulleted item under Open decisions with `open-decisions`.
 Each rule failure exits 1 and names the design line where one applies.
 

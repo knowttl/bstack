@@ -103,34 +103,57 @@ export async function run(options: Options<'design' | 'principles' | 'require-ap
     if (seen.has(id)) add('duplicate-id', `${id} is defined more than once.`, 'Give each story, acceptance case and NFR a unique ID.', line)
     seen.add(id)
   }
-  const stories: { id: string; line: number; core: boolean; cases: { id: string; line: number; check: boolean }[] }[] = []
+  const stories: { id: string; line: number; core: boolean; userFacing: boolean; cases: { id: string; line: number; check: string | null }[] }[] = []
   for (const line of sections.get('story map')?.lines ?? []) {
     const story = /^\*\*(US-\d+)\./.exec(line.text)
     const acceptance = /^\s*[-*]\s+\*\*(AC-\d+\.\d+)\.\*\*(.*)$/.exec(line.text)
     if (story) {
       define(story[1], line.number)
-      stories.push({ id: story[1], line: line.number, core: false, cases: [] })
+      stories.push({ id: story[1], line: line.number, core: false, userFacing: false, cases: [] })
     } else if (/^\s*(?:[-*]\s+)?Release:\s*Core\b/i.test(line.text) && stories.length) stories.at(-1)!.core = true
+    else if (/^\s*(?:[-*]\s+)?User-facing:\s*(?:yes|no)\b/i.test(line.text) && stories.length) stories.at(-1)!.userFacing = true
     else if (acceptance && stories.length) {
       define(acceptance[1], line.number)
-      stories.at(-1)!.cases.push({ id: acceptance[1], line: line.number, check: /\bCheck:\s*\S/.test(acceptance[2]) })
+      const match = /\bCheck:\s*([A-Za-z-]+)/.exec(acceptance[2])
+      stories.at(-1)!.cases.push({ id: acceptance[1], line: line.number, check: match ? match[1].toLowerCase() : null })
     }
   }
-  const coreCases = stories.filter(story => story.core).flatMap(story => {
+  const validChecks = new Set(['assert', 'ask', 'judge', 'manual'])
+  if (sections.has('story map') && !stories.length) add('no-stories', 'The Story map section lists no US-N stories.', 'Add at least one Core story formatted as **US-1. Name.** with acceptance cases.')
+  const coreStories = stories.filter(story => story.core)
+  if (stories.length && !coreStories.length) add('no-core-stories', 'The Story map section has no Core stories.', 'Mark at least one story with Release: Core.')
+  const coreCases = coreStories.flatMap(story => {
+    if (!story.userFacing) add('story-no-user-facing', `Core story ${story.id} has no User-facing: yes or no line.`, 'Add User-facing: yes. or User-facing: no. under the story.', story.line)
     if (!story.cases.length) add('story-no-acceptance', `Core story ${story.id} has no acceptance case.`, 'Add at least one Given, when, then acceptance case under the story.', story.line)
     return story.cases
   })
-  for (const acceptance of coreCases.filter(acceptance => !acceptance.check)) {
-    add('acceptance-no-check', `Core acceptance case ${acceptance.id} has no Check: line.`, 'End the case with Check: assert, ask, judge or manual.', acceptance.line)
+  for (const acceptance of coreCases) {
+    if (!acceptance.check) add('acceptance-no-check', `Core acceptance case ${acceptance.id} has no Check: line.`, 'End the case with Check: assert, ask, judge or manual.', acceptance.line)
+    else if (!validChecks.has(acceptance.check)) add('invalid-check', `Core acceptance case ${acceptance.id} has unsupported Check: ${acceptance.check}.`, 'Use Check: assert, ask, judge or manual.', acceptance.line)
+  }
+
+  const hasContent = (sectionLines: Line[] | undefined) => (sectionLines ?? []).some(line => line.text.trim().length > 0)
+  const how = sections.get('how it works')
+  if (how?.subsections.has('parts') && !table(how.subsections.get('parts') ?? []).rows.length) {
+    add('empty-section', 'How it works > Parts has no table rows.', 'List at least one part with its responsibility and interface.')
+  }
+  if (how?.subsections.has('when it fails') && !table(how.subsections.get('when it fails') ?? []).rows.length) {
+    add('empty-section', 'How it works > When it fails has no table rows.', 'List at least one caller-visible failure and what happens next.')
+  }
+  for (const name of ['Left to the builder', 'Out of scope']) {
+    if (sections.has(name.toLowerCase()) && !hasContent(sections.get(name.toLowerCase())?.lines)) {
+      add('empty-section', `The ${name} section is empty.`, `Add at least one item or explicit boundary under ${name}.`)
+    }
   }
 
   const nfrSection = sections.get('non-functional requirements')
   const nfr = table(nfrSection?.lines ?? [])
   const nfrRows = nfr.rows.filter(row => /^NFR-\d+$/.test(row.cells[0]))
+  const constrainsCol = nfr.column(/constrains/i)
   for (const row of nfrRows) {
     define(row.cells[0], row.number)
-    if (blank(row.cells[nfr.column(/target/i)]) || blank(row.cells[nfr.column(/check/i)])) {
-      add('nfr-incomplete', `${row.cells[0]} has an empty target or check.`, 'Give the NFR a measurable target and the check that measures it.', row.number)
+    if (blank(row.cells[nfr.column(/target/i)]) || blank(row.cells[nfr.column(/check/i)]) || (constrainsCol >= 0 && blank(row.cells[constrainsCol]))) {
+      add('nfr-incomplete', `${row.cells[0]} has an empty target, check or constrains cell.`, 'Give the NFR a measurable target, the check that measures it and what it constrains.', row.number)
     }
   }
   if (nfrSection && !nfrRows.length && !nfrSection.lines.some(line => /^None\b/i.test(line.text.trim()))) {
@@ -151,10 +174,11 @@ export async function run(options: Options<'design' | 'principles' | 'require-ap
   }
 
   const approved = /^\s*(?:[-*]\s+)?Status:\s*Approved\b/i.test(status?.text ?? '')
+  const open = sections.get('summary')?.subsections.get('open decisions')?.filter(line => /^\s*(?:\d+[.)]|[-*])\s+\S/.test(line.text)) ?? []
+  if (approved && open.length) add('open-decisions', `${open.length} open decision(s) remain on a Status: Approved design.`, 'Resolve each open decision and write Nothing open, or set Status: Draft.', open[0].number)
   if (options['require-approved']) {
     if (!approved) add('not-approved', 'The design is not Status: Approved.', 'Get the owner\'s approval, then set Status: Approved (YYYY-MM-DD).', status?.number)
-    const open = sections.get('summary')?.subsections.get('open decisions')?.filter(line => /^\s*(?:\d+[.)]|[-*])\s+\S/.test(line.text)) ?? []
-    if (open.length) add('open-decisions', `${open.length} open decision(s) remain.`, 'Resolve each open decision and write Nothing open.', open[0].number)
+    if (!approved && open.length) add('open-decisions', `${open.length} open decision(s) remain.`, 'Resolve each open decision and write Nothing open.', open[0].number)
   }
   if (problems.length) throw new CommandError('failed', problems)
   return { inputs: { target, design: options.design }, data: { design: options.design, approved, stories: stories.length,

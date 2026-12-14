@@ -43,7 +43,7 @@ async function pantryPlan(t: import('node:test').TestContext) {
 test('the plan skill ships only the commands its procedure runs', () => {
   const result = spawnSync(process.execPath, [entry, '--help'], { encoding: 'utf8' })
   assert.equal(result.status, 0, result.stderr)
-  assert.deepEqual(result.stdout.match(/^ {2}\S.*$/gm)!.map(line => line.trim()).sort(), ['apply', 'cite-check', 'plan check', 'state show'])
+  assert.deepEqual(result.stdout.match(/^ {2}\S.*$/gm)!.map(line => line.trim()).sort(), ['apply', 'cite-check', 'plan check', 'plan render', 'prepare-apply', 'state show'])
 })
 
 test('a valid plan for a design-only idea lists its units dependencies first and writes nothing', async t => {
@@ -129,4 +129,66 @@ test('plan check without a plan is a usage error', () => {
   const result = spawnSync(process.execPath, [entry, 'plan', 'check', '--workspace', tmpdir(), '--json'], { encoding: 'utf8' })
   assert.equal(result.status, 3)
   assert.equal(JSON.parse(result.stdout).problems[0].code, 'missing-plan')
+})
+
+test('plan check enforces core-on-core, spike userFacing false, estimatedLines ceiling, and accepts migration metadata', async t => {
+  const { target, bytes } = await pantryPlan(t)
+  const cite = citation(bytes, 'design.md', '### S1')
+  const invalid = {
+    schemaVersion: 1,
+    title: 'Bad plan',
+    units: [
+      { ...unit('U1', 'Spike: check speed', [], cite, [{ kind: 'check', ref: 'bench' }]), core: false, userFacing: true },
+      { ...unit('U2', 'Core build', ['U1'], cite, [{ kind: 'check', ref: 'unit test' }]), core: true, estimatedLines: 950 }
+    ]
+  }
+  const rejected = await planCheck(t, '--workspace', target, invalid)
+  assert.equal(rejected.exit, 1, JSON.stringify(rejected))
+  assert.deepEqual(rejected.problems.map((p: { code: string }) => p.code).sort(), ['core-depends-on-non-core', 'spike-user-facing', 'unit-too-large'])
+
+  const migration = {
+    schemaVersion: 1,
+    title: 'Migration plan',
+    removalCondition: 'src/done.ts',
+    temporaryBreakage: 'Internal helpers may fail between U1 and U2.',
+    boundaryChecks: ['npm run typecheck'],
+    completionChecks: ['npm test'],
+    units: [
+      { ...unit('U1', 'Add schema', [], cite, [{ kind: 'check', ref: 'schema test' }]), estimatedLines: 120, filesToTouch: ['src/schema.ts'], verifyCommand: 'npm test -- schema', outOfScope: ['UI updates'] }
+    ]
+  }
+  const accepted = await planCheck(t, '--workspace', target, migration)
+  assert.equal(accepted.exit, 0, JSON.stringify(accepted))
+})
+
+test('plan render outputs sweep-compatible Markdown with handoff fields and feeds prepare-apply cleanly', async t => {
+  const { target, bytes } = await pantryPlan(t)
+  const cite = citation(bytes, 'design.md', '### S1')
+  const scratch = await mkdtemp(join(tmpdir(), 'bstack plan render '))
+  t.after(() => rm(scratch, { recursive: true, force: true }))
+  const planFile = join(scratch, 'plan.json')
+  const renderedMd = join(scratch, 'plan.md')
+  await writeFile(planFile, JSON.stringify({
+    schemaVersion: 1,
+    title: 'Pantry plan',
+    purpose: 'Build pantry tracking.',
+    removalCondition: 'src/pantry.ts',
+    units: [
+      { ...unit('U1', 'Record item', [], cite, [{ kind: 'check', ref: 'unit test' }]), estimatedLines: 180, filesToTouch: ['src/pantry.ts'], verifyCommand: 'npm test -- pantry', outOfScope: ['export'] }
+    ]
+  }))
+  const env = { ...process.env, HOME: scratch, USERPROFILE: scratch, XDG_CACHE_HOME: join(scratch, 'cache'), LOCALAPPDATA: join(scratch, 'cache') }
+  const rendered = spawnSync(process.execPath, [entry, 'plan', 'render', '--workspace', target, '--plan', planFile, '--out', renderedMd, '--json'], { encoding: 'utf8', env })
+  assert.equal(rendered.status, 0, rendered.stderr + rendered.stdout)
+  const md = await readFile(renderedMd, 'utf8')
+  assert.match(md, /^Design: `design\.md:\d+`$/m)
+  assert.match(md, /Remove this plan when `src\/pantry\.ts` exists\./)
+  assert.match(md, /Files to touch: `src\/pantry\.ts`/)
+  assert.match(md, /Verify command: `npm test -- pantry`/)
+  const prepared = spawnSync(process.execPath, [entry, 'prepare-apply', '--workspace', target, '--file', 'docs/plan.md', '--from', renderedMd, '--out', scratch, '--json'], { encoding: 'utf8', env })
+  assert.equal(prepared.status, 0, prepared.stderr + prepared.stdout)
+  const { data } = JSON.parse(prepared.stdout)
+  const applied = spawnSync(process.execPath, [entry, 'apply', '--workspace', target, '--plan', data.changeSet, '--json'], { encoding: 'utf8', env })
+  assert.equal(applied.status, 0, applied.stderr + applied.stdout)
+  assert.equal(await readFile(join(target, 'docs/plan.md'), 'utf8'), md)
 })
