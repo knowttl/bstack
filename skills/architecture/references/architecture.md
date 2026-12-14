@@ -13,11 +13,30 @@ Length alone does not establish that problem.
 
 ## Contents
 
+- [Constraint ladder and trust tiers](#constraint-ladder-and-trust-tiers)
 - [Principles to consider](#principles-to-consider)
 - [Domain-triggered structural lenses](#domain-triggered-structural-lenses)
 - [What the audit inspects](#what-the-audit-inspects)
 - [Signals that are not violations](#signals-that-are-not-violations)
 - [Boundary rules](#boundary-rules)
+
+## Constraint ladder and trust tiers
+
+Place every boundary and design constraint on the highest rung that can express it, and move down only after stating why every higher rung fails.
+
+1. **Eliminate (Architecture, then Types):** reshape the folder layout, visibility, module seam, or type and schema definition so the invalid dependency, shared write target, or illegal state cannot be expressed.
+2. **Detect (Static, import-graph or formal checks, then Automated tests and runtime assertions):** fail the maintained check command with a diagnostic that names the replacement (`path:line: rule-id: what is wrong. Use <replacement>.`), or verify the public contract with fast tests and startup assertions.
+3. **Encode (Docs or skills):** keep written guidance only for rules no higher rung can express. Once a proven check enforces a written rule, delete the duplicated prose and link to the check configuration.
+4. **Review:** leave only genuine design judgement calls (such as DRY and KISS) to human or reviewer judgement.
+
+Pair every boundary with one **trust tier** so contributors know which areas are ready for autonomous parallel work (go deep on trust before scaling wide):
+
+| Trust tier | Meaning | Parallel-work posture |
+|---|---|---|
+| `eliminated` | Invalid structure or state cannot be expressed (auto-discovered folders, unimportable internals, strict domain types) | Safe for parallel agents without extra gating |
+| `proven-check` | Enforced by a native check proven with `rule-proof` and zero new violations | Safe for parallel agents under the maintained check command |
+| `baselined-debt` | Proven check active, with legacy violations or oversized files pinned in a shrinking baseline or high-water-mark ratchet | Safe for new code, while refactors to baselined files stay scoped and sequenced |
+| `review-only` | Unproven check, coverage limit, or judgement-only standard | Requires human or independent review and should not rely on silent parallel merges |
 
 ## Principles to consider
 
@@ -88,11 +107,11 @@ Use a lens only when the relevant domain is present and the cited risk makes the
   Inspect entry points, configuration loaders and registry builders, and cite a fix-up commit or review comment where a bad entry surfaced late.
 - The same business rule, algorithm or documented policy maintained independently in several places, with a concrete change that would require coordinated updates.
 - Abstractions, forwarding layers and configuration options without a current requirement, compared with a simpler design that still meets the approved requirements.
-- Frequently changed files and pairs that repeatedly change together.
-- Central registries, broad utilities, shared type collections and wiring files that unrelated work repeatedly edits.
-- Tests requiring unrelated modules or asserting implementation details rather than a public contract.
+- Frequently changed files and pairs that repeatedly change together, plus non-test code files over 500 lines (matching `/garden`'s investigation signal) and extreme files over 1000 code lines (sanctioned hard cap) that mix unrelated responsibilities.
+- Parallel conflict magnets that unrelated work repeatedly edits: central registries (including committed generated registries when build-time or runtime discovery is viable), root workspace or build manifests that enumerate every module explicitly when the build system supports directory or workspace globs, root barrel or umbrella re-export files (such as a root index, package facade or aggregate header re-exporting every module), central router or command switch tables, broad utilities, shared type collections, wiring files, monolithic shared fixtures or snapshots, append-only logs, and sequentially numbered files.
+- Tests requiring unrelated modules or asserting implementation details rather than a public contract, plus monolithic shared test helpers (such as a global helper module, shared test config, shared base test class or global fixture bag) and cross-feature test imports that pull unrelated features into one change's test scope.
   Ask which storage, data structure or algorithm swaps would preserve the contract and which callers or tests would still break.
-- Two representative planned changes, their write paths and the shared contracts they would modify.
+- Two representative planned changes (including two independent new features added in parallel), their write paths, their test scope and the shared contracts they would modify.
 
 Collect dependency edges through the native analysis that the boundary checks reference's language research selects.
 Resolve aliases, re-exports and package entry points.
@@ -121,14 +140,14 @@ Do not infer conflicts or prescribe services from these signals.
 ## Boundary rules
 
 Name each module's responsibility, owned knowledge, public contract and private implementation.
-Record each module's source paths, dependencies and reverse dependents in the existing design document.
-Include its build, lint and test commands, linking to their existing authoritative definitions rather than duplicating them.
-Identify cross-module protocols such as shared schemas, message types, API contracts and fixture contracts.
-Recommend a separately owned protocol module when the contract changes independently of its producers and consumers; do not split merely to create another layer.
-Declare each protocol module's paths and all dependent modules, including indirect consumers whose behaviour depends on the contract.
-Keep these declarations authoritative for validation selection, with unresolved or dynamic edges recorded as limits rather than assumed independence.
-Review two representative changes for validation scope as well as write scope: a local implementation change should build, lint and test its affected module and dependents; a protocol change must include every dependent's tests.
-Hand the declarations to `/verification` for a changed-area selector and proof, without starting that skill or adding a second dependency map.
+Declare architectural policy, module and feature roots, allowed dependency directions, and convention-driven build, lint and test scopes in the design document, linking to existing authoritative commands rather than duplicating them.
+Do not hand-maintain a parallel list of every module's reverse dependents in Markdown prose when the stack's native package or import graph can derive them, because hand-synced dependency tables drift and become shared edit targets.
+Identify cross-module protocols such as shared schemas, message types, API contracts and fixture contracts, and record only the explicit protocol boundaries and dynamic or indirect edges that static import analysis cannot see.
+Recommend a separately owned protocol module when the contract changes independently of its producers and consumers, and do not split merely to create another layer.
+Keep module roots, feature-owned test conventions, and protocol declarations authoritative for validation selection, with unresolved or dynamic edges recorded as limits rather than assumed independence.
+Structure tests to mirror module boundaries: keep each feature's tests owned by that feature (colocated inside its folder or package, or in a matching mirrored test root or sibling test target where the stack separates production and test code), separate fast per-feature suites from slow cross-cutting integration or end-to-end suites, and isolate shared test helpers behind narrow contracts so a change in one feature runs only that feature's tests and its real dependents.
+Review two representative changes (including two independent new features added in parallel) for validation scope as well as write scope: a new feature should run its own feature-owned tests without editing a central test map, a local implementation change should validate its owning module and real dependents, and a protocol change must include every dependent's tests.
+Hand the module roots, feature conventions and protocol boundaries to `/verification` for convention-driven test selection and proof, without starting that skill or maintaining a second hand-synced dependency map.
 Define allowed dependency direction and the scope of forbidden imports and cycles.
 Where shared state or duplicate values create drift, ask what minimum state must cross each boundary or survive each execution point.
 Where equivalent paths, identifiers, URLs, configs or keys cause inconsistent behaviour, normalise once at entry and use one canonical form internally.
@@ -139,19 +158,21 @@ Callers use the public interface and do not depend on private storage or represe
 Private implementation may span files without exposing additional public entry points.
 Keep startup focused on assembly and put behaviour with its domain owner.
 Remove unnecessary shared write targets before serializing work.
-Where the shared target is a registry or a hand-synced list, propose the boundary checks reference's layout convention: one folder per feature, discovered by path, with any registry generated from the tree.
+For greenfield projects, technical-layer repos (such as `controllers/`/`services/`/`models/`, `components/`/`utils/` or `handlers/`/`repositories/`), or any shared registry, workspace manifest list or hand-synced list, propose the boundary checks reference's layout convention: self-contained feature folders or packages with feature-owned tests, one public entry point enforced by compiler visibility or import rules, cross-feature isolation, and zero-conflict compile-time, build-time or runtime discovery (falling back to a committed generated registry only when the stack requires checked-in generated files).
 Where sharing is real, enforce one writer and sequence unavoidable shared edits.
+When a proven check replaces a written boundary rule, delete the duplicated prose and replace it with a link to the enforcing check configuration.
+For an existing oversized mixed-responsibility file (over 500 lines as an investigation signal, or above the 1000-code-line cap), propose both the mechanical length cap with a per-file high-water-mark ratchet and a concrete split blueprint (target private files or modules, narrow public contract, caller migration order, and removal condition) for the user to select as a separate refactor.
 Startup validation is a candidate where the audit cites configuration or a registry read without validation: the product validates both when it starts, and the failure names the owner of the bad entry.
 Report it as a product change for the user to select, because no skill writes product code.
 
-Review two representative changes against proposed boundaries.
-For example, a pricing-policy change and a notification-template change should remain inside their owners when the public contracts still suffice.
-Check whether either also changes a shared type, registry or data representation.
+Review two representative changes against proposed boundaries, including two independent new features added in parallel.
+For example, a pricing-policy change and a notification-template change should remain inside their owners when the public contracts still suffice, and adding two new features should touch zero existing tracked files outside unavoidable protocol contracts.
+Check whether either also changes a shared type, workspace manifest, root barrel or umbrella module, registry, test map or data representation.
 Compare declared paths and contract changes, then review semantic dependencies even when paths are disjoint.
 A script reports overlap evidence but cannot prove independence or predict every conflict.
 Fewer unrelated shared edits are an expected benefit, not a measured reduction until actual evidence exists.
 
-Record each proposed boundary's project-specific reason, source, scope, enforcement and exception policy.
+Record each proposed boundary's project-specific reason, rung, trust tier, source, scope, enforcement and exception policy.
 For an execution context, identify its roots and the work reserved for it before proposing an import-graph restriction.
 For a bypassed wrapper, prefer eliminating the footgun; when detection is the highest workable rung, propose a native restricted-API rule whose diagnostic names the sanctioned wrapper.
 If no wrapper exists, report the Eliminate-rung product change instead of building it.

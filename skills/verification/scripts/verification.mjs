@@ -4191,24 +4191,77 @@ function validateKitPlan(plan, { forUpdate = false } = {}) {
   if (plan.selection) validateSelection(plan.selection);
   return plan;
 }
+var featureToken = "{feature}";
+function commandHasFeatureToken(spec) {
+  return spec.command.some((arg) => arg.includes(featureToken)) || (spec.cwd?.includes(featureToken) ?? false) || Object.values(spec.env ?? {}).some((value) => value.includes(featureToken));
+}
+function parseSelectionPattern(pattern, path) {
+  relativePath(pattern, path);
+  if (!pattern.includes("{") && !pattern.includes("}")) {
+    return { kind: "glob", glob: pathGlob(pattern) };
+  }
+  const segments = pattern.split("/");
+  const tokenIndices = segments.flatMap((segment, index) => segment === featureToken ? [index] : []);
+  const invalidTokenSegment = segments.some((segment) => (segment.includes("{") || segment.includes("}")) && segment !== featureToken);
+  if (tokenIndices.length !== 1 || invalidTokenSegment) {
+    invalid2("invalid-feature-template", `Expected at most one whole-segment ${featureToken} placeholder in ${pattern}.`, path);
+  }
+  const tokenIndex = tokenIndices[0];
+  const prefixSegments = segments.slice(0, tokenIndex);
+  const suffixSegments = segments.slice(tokenIndex + 1);
+  if (prefixSegments.includes("**")) {
+    invalid2("invalid-feature-template", `Cannot place ** before ${featureToken} in ${pattern}.`, path);
+  }
+  const prefix = prefixSegments.length ? pathGlob(prefixSegments.join("/")) : null;
+  const suffix = suffixSegments.length ? pathGlob(suffixSegments.join("/")) : null;
+  return { kind: "feature", prefixDepth: prefixSegments.length, prefix, suffix };
+}
+function matchSelectionPattern(pattern, filePath, validationPath = "$/selection") {
+  const parsed = parseSelectionPattern(pattern, validationPath);
+  if (parsed.kind === "glob") {
+    const parts = filePath.split("/");
+    return { matched: parts.some((_2, index) => matchesPath(parsed.glob, parts.slice(0, index + 1).join("/"))) };
+  }
+  const segments = filePath.split("/");
+  if (segments.length <= parsed.prefixDepth) return { matched: false };
+  if (parsed.prefix && !matchesPath(parsed.prefix, segments.slice(0, parsed.prefixDepth).join("/"))) return { matched: false };
+  const feature = segments[parsed.prefixDepth];
+  if (!feature || feature === "." || feature === "..") return { matched: false };
+  const remainder = segments.slice(parsed.prefixDepth + 1);
+  if (!parsed.suffix) return { matched: remainder.length === 0, feature };
+  if (!remainder.length) return { matched: false };
+  const matched = remainder.some((_2, index) => matchesPath(parsed.suffix, remainder.slice(0, index + 1).join("/")));
+  return matched ? { matched: true, feature } : { matched: false };
+}
+function expandCommandFeature(spec, feature) {
+  return {
+    command: spec.command.map((arg) => arg.replaceAll(featureToken, feature)),
+    ...spec.cwd !== void 0 ? { cwd: spec.cwd.replaceAll(featureToken, feature) } : {},
+    ...spec.env !== void 0 ? { env: Object.fromEntries(Object.entries(spec.env).map(([key, value]) => [key, value.replaceAll(featureToken, feature)])) } : {}
+  };
+}
 function validateSelection(selection) {
   const { fullSuiteMinutes, sources, core, map, seededFault: seededFault2 } = selection;
   if (!(fullSuiteMinutes > 0)) invalid2("invalid-full-suite-minutes", "fullSuiteMinutes must be the measured full-suite time in minutes, above 0.", "$/selection/fullSuiteMinutes");
   const parts = [sources, core, map, seededFault2];
-  if (fullSuiteMinutes < exemptMinutes) {
-    if (parts.some(Boolean)) invalid2("selection-exempt", `A full suite under ${exemptMinutes} minutes runs in full on every change; remove sources, core, map and seededFault.`, "$/selection");
-    return;
-  }
-  if (!sources || !core || !map || !seededFault2) return invalid2("selection-incomplete", `A full suite of ${exemptMinutes} minutes or more needs sources, core, map and seededFault.`, "$/selection");
-  for (const path of [...sources, ...map.flatMap((entry) => entry.sources), seededFault2.path]) {
+  if (fullSuiteMinutes < exemptMinutes && !parts.some(Boolean)) return;
+  if (!sources || !core || !map || !seededFault2) return invalid2("selection-incomplete", `A selective test map (required at ${exemptMinutes} minutes or more, optional below) needs sources, core, map and seededFault.`, "$/selection");
+  for (const path of [...sources, seededFault2.path]) {
     relativePath(path, "$/selection");
     pathGlob(path);
+  }
+  for (const [index, entry] of map.entries()) {
+    const entryPath = `$/selection/map/${index}`;
+    const parsedSources = entry.sources.map((source) => parseSelectionPattern(source, `${entryPath}/sources`));
+    const hasFeatureCommand = entry.tests.some(commandHasFeatureToken);
+    if (hasFeatureCommand && parsedSources.some((parsed) => parsed.kind !== "feature")) {
+      invalid2("invalid-feature-template", `Every source pattern in a map entry whose test commands use ${featureToken} must declare a ${featureToken} segment.`, `${entryPath}/sources`);
+    }
   }
   if (!covers(sources, seededFault2.path) || !map.some((entry) => covers(entry.sources, seededFault2.path))) invalid2("seeded-fault-unmapped", `seededFault.path ${seededFault2.path} must be a source file a map entry covers.`, "$/selection/seededFault/path");
 }
 function covers(globs, path) {
-  const parts = path.split("/");
-  return parts.some((_2, index) => globs.some((glob) => matchesPath(pathGlob(glob), parts.slice(0, index + 1).join("/"))));
+  return globs.some((glob) => matchSelectionPattern(glob, path).matched);
 }
 function selectTests(selection, changed) {
   const full = (reason, unmapped2) => ({ mode: "full", reason, changed, unmapped: unmapped2, commands: [selection.fullSuite] });
@@ -4216,8 +4269,25 @@ function selectTests(selection, changed) {
   const sources = changed.filter((path) => covers(selection.sources, path));
   const unmapped = sources.filter((path) => !selection.map.some((entry) => covers(entry.sources, path)));
   if (unmapped.length) return full("unmapped", unmapped);
-  const commands = [...selection.core, ...selection.map.filter((entry) => sources.some((path) => covers(entry.sources, path))).flatMap((entry) => entry.tests)];
-  return { mode: "selective", reason: "mapped", changed, unmapped, commands: [...new Map(commands.map((spec) => [JSON.stringify(spec), spec])).values()] };
+  const selectedCommands = [...selection.core];
+  for (const entry of selection.map) {
+    const usesFeature = entry.tests.some(commandHasFeatureToken);
+    if (usesFeature) {
+      const features = /* @__PURE__ */ new Set();
+      for (const path of sources) {
+        for (const pattern of entry.sources) {
+          const result = matchSelectionPattern(pattern, path);
+          if (result.matched && result.feature) features.add(result.feature);
+        }
+      }
+      for (const feature of [...features].sort()) {
+        for (const spec of entry.tests) selectedCommands.push(expandCommandFeature(spec, feature));
+      }
+    } else if (sources.some((path) => covers(entry.sources, path))) {
+      selectedCommands.push(...entry.tests);
+    }
+  }
+  return { mode: "selective", reason: "mapped", changed, unmapped, commands: [...new Map(selectedCommands.map((spec) => [JSON.stringify(spec), spec])).values()] };
 }
 function selectionLines(plan) {
   const selection = plan.selection;
@@ -4240,7 +4310,7 @@ function selectionLines(plan) {
       "Full run: <failing command and output>",
       "Fix: map the changed paths to the failing test in kit.json, run kit scaffold --update, then kit check.",
       "```"
-    ] : [`Under ${exemptMinutes} minutes, every change runs the full suite and the kit keeps no test map.`],
+    ] : [`Under ${exemptMinutes} minutes without an opt-in map, every change runs the full suite.`],
     ""
   ];
 }
@@ -4573,7 +4643,7 @@ function firstDifference(expected, actual) {
   return wanted.findIndex((line, index) => line !== found[index]) + 1 || wanted.length + 1;
 }
 function passes(root, commands) {
-  return commands.every((spec) => spawnSync6(spec.command[0], spec.command.slice(1), { cwd: resolve10(root, spec.cwd ?? "."), env: { ...process.env, ...spec.env }, stdio: "ignore", timeout: testTimeoutMs }).status === 0);
+  return commands.every((spec) => spawnSync6(spec.command[0], spec.command.slice(1), { cwd: resolve10(root, spec.cwd ?? "."), env: { ...process.env, NODE_TEST_CONTEXT: void 0, ...spec.env }, stdio: "ignore", timeout: testTimeoutMs }).status === 0);
 }
 async function seededFault(root, selection, problems) {
   const fault = selection.seededFault;
@@ -5669,8 +5739,8 @@ var skillCommands = {
   "state show": { options: ["run"], help: "Inspect actual pending, applied and conflicting edits without writes.\nUsage: verification.mjs state show --repo <path>|--workspace <path> --run <id> [--json]", run: run7 },
   "findings validate": { options: ["findings"], help: "Validate findings and assess current readiness without writes.\nUsage: verification.mjs findings validate --repo <path>|--workspace <path> --findings <file> [--json]", run: run2 },
   "kit scaffold": { options: ["plan", "update"], help: "Render the selected verification kit as a reviewable change set in scratch.\nUsage: verification.mjs kit scaffold --repo <path> --plan <file> [--update] [--json]\nPlan follows schemas/kit-plan.json. Returns the change set path, its planDigest and the exact diff. Without --update, existing kit files are never overwritten. With --update, the change set also replaces kit files that differ from the plan, creates missing ones and deletes feature files the plan no longer lists; when nothing differs it returns no change set. Review with apply --dry-run, then apply the unchanged change set.", run: run8 },
-  "kit check": { options: ["app"], help: "Check an applied verification kit for drift and its test map without running the product or writing to the repo.\nUsage: verification.mjs kit check --repo <path> --app <name> [--json]\nFails with one problem per drifted file, missing file, orphan feature file, missing AGENTS.md pointer or feature source path that matches no file: file-drift, file-missing, orphan-feature-file, pointer-missing, source-path-missing. It compares the kit with what kit.json renders and with the repo, and does not judge whether the feature files are true; drive them with kit prove. A kit with a selection of 5 minutes or more also fails with map-gap for each source file no map entry covers, and runs the tests selected for the seeded-fault file in a scratch copy: they must pass clean and fail with the fault (seeded-fault-control-failed, seeded-fault-missed, seeded-fault-invalid).", run: run9 },
-  "kit select": { options: ["app", "base"], help: "List the test commands a change needs from the kit's test map, without running them or writing.\nUsage: verification.mjs kit select --repo <path> --app <name> --base <ref> [--json]\nChanged files are those since the merge base with --base, including uncommitted and untracked files. Returns the core suite plus the tests mapped to the changed source files, or the full suite when any changed source file is unmapped or the full suite takes under 5 minutes.", run: run10 },
+  "kit check": { options: ["app"], help: "Check an applied verification kit for drift and its test map without running the product or writing to the repo.\nUsage: verification.mjs kit check --repo <path> --app <name> [--json]\nFails with one problem per drifted file, missing file, orphan feature file, missing AGENTS.md pointer or feature source path that matches no file: file-drift, file-missing, orphan-feature-file, pointer-missing, source-path-missing. It compares the kit with what kit.json renders and with the repo, and does not judge whether the feature files are true; drive them with kit prove. A kit with a selective test map (required at 5 minutes or more, optional below) also fails with map-gap for each source file no map entry covers, and runs the tests selected for the seeded-fault file in a scratch copy: they must pass clean and fail with the fault (seeded-fault-control-failed, seeded-fault-missed, seeded-fault-invalid).", run: run9 },
+  "kit select": { options: ["app", "base"], help: "List the test commands a change needs from the kit's test map, without running them or writing.\nUsage: verification.mjs kit select --repo <path> --app <name> --base <ref> [--json]\nChanged files are those since the merge base with --base, including uncommitted and untracked files. Supports {feature} segment templates in map sources and test commands so new feature folders map automatically without editing kit.json. Returns the core suite plus the tests mapped to the changed source files, or the full suite when any changed source file is unmapped or the kit has no selective map.", run: run10 },
   "kit prove": { options: ["app", "feature"], help: "Run the applied kit end to end once: launch, doctor, drive one feature, capture evidence, clean up and confirm the evidence survived.\nUsage: verification.mjs kit prove --repo <path> --app <name> --feature <id> [--json]\nReads .agents/skills/verify-<name>/kit.json. Cleanup stops only the process the proof started. A failed proof still cleans up and keeps its evidence.", run: run11 },
   "comment-check generate": { options: ["language", "strict"], help: "Generate a comment-ban checker that uses the target language's own tokenizer, in scratch.\nUsage: verification.mjs comment-check generate --repo <path> --language python|go|typescript [--strict] [--json]\nThe checker is self-contained, runs without bstack and fails on every prose comment. Rule-specific machine directives and license headers are exempt; pass --strict to also reject public API doc comments and linked external constraints (the no-comments policy). --baseline <file> accepts temporary debt entries and --list prints the current violations as rule/path/key objects. Propose it as a selected create edit and wire it into the maintained check command.", run: run12 }
 };

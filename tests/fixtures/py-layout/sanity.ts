@@ -10,3 +10,5 @@ function run(args: readonly string[]) {
 }
 assert.equal(run(['layout.py']), '')
 assert.equal(run(['-m', 'app.main']).trim(), 'Paid 24')
+run(['-m', 'unittest', 'discover', '-s', 'app/features/cart', '-p', 'test_*.py'])
+run(['-m', 'unittest', 'discover', '-s', 'app/features/checkout', '-p', 'test_*.py'])

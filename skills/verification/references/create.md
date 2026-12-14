@@ -66,7 +66,7 @@ In any command, `{port}` is replaced by a free port, `{runDir}` by a disposable 
 | `cleanup` | An optional command and notes. Cleanup removes what the run started, never the evidence |
 | `helpers` | Scripts the kit ships, with the invocation shown |
 | `coverageGate` | Optional `true` renders the feature-map [coverage gate](#the-coverage-gate) into the kit's scripts; omit it when the user does not want the gate |
-| `selection` | Optional scoped test kit: the `fullSuite` command, its measured `fullSuiteMinutes` and the `fullSuiteRuns` (`post-merge`, `nightly`, `pre-release`) that still run it in full. At 5 minutes or more it also holds the source `sources` globs, a small always-run `core` suite, a `map` from source globs to tests and a `seededFault` in a mapped file; see [Scoped test selection](#scoped-test-selection) |
+| `selection` | Optional scoped test kit: the `fullSuite` command, its measured `fullSuiteMinutes` and the `fullSuiteRuns` (`post-merge`, `nightly`, `pre-release`) that still run it in full. Required at 5 minutes or more (and optional below 5 minutes when teams want faster feature iteration), it also holds `sources` globs, a small always-run `core` suite, a `map` from source globs or `{feature}` templates to tests, and a `seededFault` in a mapped file. See [Scoped test selection](#scoped-test-selection) |
 | `features` | One entry per user-facing feature |
 
 A snapshot seed is optional.
@@ -78,10 +78,11 @@ Never kill by process name; stop what the run started.
 
 ## Scoped test selection
 
-A full suite under 5 minutes runs on every change, so declare only `fullSuite`, `fullSuiteMinutes` and `fullSuiteRuns`, and keep no test map.
-At 5 minutes or more, map every source file to the tests that exercise it, preferring commands that follow the native dependency or import graph, such as one package's tests, over hand-picked lists.
+A full suite under 5 minutes may declare only `fullSuite`, `fullSuiteMinutes` and `fullSuiteRuns` (keeping no test map), or opt into a complete selective map (`sources`, `core`, `map`, `seededFault`) when scoping feature iteration saves real time.
+At 5 minutes or more, a selective map is required.
+Map every source file to the tests that exercise it, preferring convention-driven `{feature}` templates (such as `src/features/{feature}/**`, `crates/{feature}/**`, or paired mirrored trees like `src/main/{feature}/**` and `src/test/{feature}/**`) and native dependency-graph commands over hand-picked lists so adding a new feature scopes to its feature-owned tests automatically without editing `kit.json`.
 Put the checks that must never be skipped, such as safety paths, in `core`.
-`kit select` returns the core suite plus the mapped tests for a change, or the full suite when any changed source file is unmapped.
+`kit select` returns the core suite plus the mapped tests for a change (expanding `{feature}` per touched feature), or the full suite when any changed source file is unmapped.
 `kit check` fails on each unmapped source file and proves the map by replacing `seededFault.find` with `seededFault.replace` in a scratch copy, where the selected tests must pass before the fault and fail after it.
 The rendered kit skill holds the map-gap task template to file when a full run catches a failure the selected run missed.
 

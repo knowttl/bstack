@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -85,17 +85,21 @@ for (const { stack, command, violations } of [
   { stack: 'ts', command: { executable: 'npm', args: ['run', 'check'], cwd: '.', versionArgs: ['--version'] }, violations: [
     { path: 'src/discount.ts', source: 'export const discount = 1\n',
       expect: 'src/discount.ts:1: layout-convention: ', replacement: 'src/features/<feature>/discount.ts' },
+    { path: 'src/features/checkout/index.ts', source: 'import { cart } from "../cart/index.ts"\nexport function checkout(total: number): string {\n  return `Paid ${cart(total)}`\n}\n',
+      expect: 'src/features/checkout/index.ts:1: cross-feature-import: ', replacement: 'src/protocol/index.ts' },
     { path: 'src/features/refund/index.ts', source: 'export function refund(): number {\n  return 0\n}\n',
       expect: 'src/registry.ts:1: registry-stale: ', replacement: 'node layout.ts --write' }
   ] },
   { stack: 'py', command: { executable: 'python3', args: ['-B', 'layout.py'], cwd: '.', versionArgs: ['--version'] }, violations: [
     { path: 'app/discount.py', source: 'DISCOUNT = 1\n',
       expect: 'app/discount.py:1: layout-convention: ', replacement: 'app/features/<feature>/discount.py' },
+    { path: 'app/features/checkout/__init__.py', source: 'from app.features.cart import total\n\ndef receipt(quantity: int) -> str:\n    return f"Paid {total(quantity)}"\n',
+      expect: 'app/features/checkout/__init__.py:1: cross-feature-import: ', replacement: 'app/protocol/__init__.py' },
     { path: 'app/features/refund/__init__.py', source: 'def refund() -> int:\n    return 0\n',
       expect: 'app/registry.py:1: registry-stale: ', replacement: 'python3 layout.py --write' }
   ] }
 ]) {
-  test(`${stack} layout convention passes the feature folders and rejects a misplaced file and an unregistered feature folder`, async t => {
+  test(`${stack} layout convention passes the feature folders and rejects a misplaced file, a cross-feature import and an unregistered feature folder`, async t => {
     const directory = await mkdtemp(join(tmpdir(), 'bstack layout convention '))
     t.after(() => rm(directory, { recursive: true, force: true }))
     const env = { ...process.env, XDG_CACHE_HOME: join(directory, 'cache'), LOCALAPPDATA: join(directory, 'cache') }
@@ -103,7 +107,7 @@ for (const { stack, command, violations } of [
     const plan = join(directory, 'plan.json')
     await writeFile(plan, JSON.stringify({ schemaVersion: 1, changeKind: 'feature',
       acceptanceSources: [{ id: 'design', path: 'DESIGN.md', contentHash: '0'.repeat(64) }],
-      acceptanceCases: [{ id: 'layout', sourceId: 'design', pointer: 'layout', outcome: 'Each feature lives in its own folder and the registry is generated.', userJourney: false }],
+      acceptanceCases: [{ id: 'layout', sourceId: 'design', pointer: 'layout', outcome: 'Each feature lives in its own isolated folder with colocated tests and a fresh registry.', userJourney: false }],
       checks: [{ id: 'layout', role: 'outcome', required: true, acceptanceCases: ['layout'], inputScopes: ['**'], command }] }))
     for (const [index, { path, source, expect, replacement }] of violations.entries()) {
       const violation = join(directory, `violation ${index}`)
@@ -117,3 +121,50 @@ for (const { stack, command, violations } of [
     }
   })
 }
+
+test('architecture proves a 1000-code-line ceiling and pins existing oversized files in a shrinking baseline', async t => {
+  const { directory, repo } = await emptyRepo(t)
+  const env = { ...process.env, XDG_CACHE_HOME: join(directory, 'cache'), LOCALAPPDATA: join(directory, 'cache') }
+  await writeFile(join(repo, 'DESIGN.md'), '# Design\n')
+  commit(repo, 'seed design')
+  const valid = join(directory, 'valid-lines')
+  const violation = join(directory, 'violation-lines')
+  await mkdir(valid)
+  await mkdir(violation)
+  const codeLines = (count: number) => Array.from({ length: count }, (_, index) => `export const v${index} = ${index}`).join('\n') + '\n'
+  await writeFile(join(valid, 'module.mjs'), `\n${codeLines(1000)}\n`)
+  await writeFile(join(violation, 'module.mjs'), codeLines(1001))
+  const checker = 'const lines = require("node:fs").readFileSync("module.mjs", "utf8").split(/\\r?\\n/).filter(l => l.trim() && !l.trim().startsWith("//")); if (lines.length > 1000) { console.error("module.mjs:1: max-lines: file has " + lines.length + " code lines (limit 1000). Use smaller feature modules."); process.exit(1) }'
+  const checkPlan = join(directory, 'lines-plan.json')
+  await writeFile(checkPlan, JSON.stringify({ schemaVersion: 1, changeKind: 'feature', acceptanceSources: [{ id: 'design', path: 'DESIGN.md', contentHash: '0'.repeat(64) }],
+    acceptanceCases: [{ id: 'max-lines', sourceId: 'design', pointer: 'god-files', outcome: 'Code files stay at or below 1000 code lines.', userJourney: false }],
+    checks: [{ id: 'max-lines', role: 'outcome', required: true, acceptanceCases: ['max-lines'], inputScopes: ['**'],
+      command: { executable: 'node', args: ['-e', checker], cwd: '.', versionArgs: ['--version'] } }] }))
+  const proof = runArchitecture('rule-proof', repo, env, ['--check-plan', checkPlan, '--check-id', 'max-lines', '--valid', valid, '--violation', violation, '--expect', 'max-lines', '--replacement', 'smaller feature modules'])
+  assert.equal(proof.exit, 0, JSON.stringify(proof))
+  assert.deepEqual(proof.data.cases.map((item: NonNullable<typeof proof.data.cases>[number]) => item.execution.exitCode), [0, 1])
+
+  const entryDebt = { rule: 'max-lines', path: 'src/legacy.mjs', key: 'high-water:1240', reason: 'Legacy god file awaiting split blueprint.', removalCondition: 'Split into billing and ledger feature folders under 1000 lines.' }
+  await writeFile(join(repo, 'baseline.json'), JSON.stringify({ schemaVersion: 1, entries: [entryDebt] }))
+  const violations = join(directory, 'line-violations.json')
+  await writeFile(violations, JSON.stringify([{ rule: entryDebt.rule, path: entryDebt.path, key: entryDebt.key }]))
+  assert.equal(runArchitecture('baseline check', repo, env, ['--baseline', 'baseline.json', '--violations', violations]).exit, 0)
+  await writeFile(violations, JSON.stringify([{ rule: entryDebt.rule, path: entryDebt.path, key: 'high-water:1255' }]))
+  const grown = runArchitecture('baseline check', repo, env, ['--baseline', 'baseline.json', '--violations', violations])
+  assert.equal(grown.exit, 1)
+  assert.ok(grown.problems.some((problem: NonNullable<typeof grown.problems>[number]) => problem.code === 'new-debt'))
+})
+
+test('architecture bundles boundary-and-type-discipline and separate-before-serializing-shared-state and defines the constraint ladder', async () => {
+  const skillRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../skills/architecture')
+  const [archRef, boundaryRef, typePrinciple, sharedStatePrinciple] = await Promise.all([
+    readFile(join(skillRoot, 'references/architecture.md'), 'utf8'),
+    readFile(join(skillRoot, 'references/boundary-checks.md'), 'utf8'),
+    readFile(join(skillRoot, 'references/principles/boundary-and-type-discipline.md'), 'utf8'),
+    readFile(join(skillRoot, 'references/principles/separate-before-serializing-shared-state.md'), 'utf8')
+  ])
+  assert.match(archRef, /^## Constraint ladder and trust tiers$/m)
+  assert.match(boundaryRef, /^## Maximum code file length and god-file ratchet$/m)
+  assert.match(typePrinciple, /^# Boundary and type discipline$/m)
+  assert.match(sharedStatePrinciple, /^# Separate before serializing shared state$/m)
+})

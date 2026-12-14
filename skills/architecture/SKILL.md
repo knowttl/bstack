@@ -41,11 +41,12 @@ Copy this checklist and tick a step only when its Done when criterion is met.
 
 Start with the reported area, the stated next change, the approved design and the relevant history, and expand only where evidence leads.
 Read the design or architecture document, decision records, contribution guidance, scoped agent instructions and the native checks before proposing anything.
-An existing repo gets the full boundary audit from the [architecture reference](references/architecture.md): inspect what it lists, collect dependency edges with the project's native analysis, and run `node scripts/architecture.mjs measure --repo <target> --range <base>..<head> --json` for revision-bound sizes, change frequency and co-change signals, adding `--exclusions <file>` for generated paths and broad formatting commits as the [boundary checks reference](references/boundary-checks.md#collect-the-evidence) describes.
+An existing repo gets the full boundary audit from the [architecture reference](references/architecture.md): inspect what it lists, collect dependency edges with the project's native analysis, and run `node scripts/architecture.mjs measure --repo <target> --range <base>..<head> --json` for revision-bound sizes, line counts, change frequency and co-change signals, adding `--exclusions <file>` for generated paths and broad formatting commits as the [boundary checks reference](references/boundary-checks.md#collect-the-evidence) describes.
 A new idea has no history, so list the expected changes from the user's explanation and any approved `VISION.md`, and review them against the proposed boundaries.
 A design document the user names counts as the user's explanation, so summarise it and ask only about gaps.
-Choose two representative changes and record each as a declared plan following `schemas/overlap-plan.json`.
-In a Git repo, run `node scripts/architecture.mjs overlap --repo <target> --plans <file> <file> --json` on them; `measure`, `overlap`, `rule-proof` and `baseline check` accept only `--repo`, so a new idea in a non-Git workspace reviews the two plans by reading and reports that the commands did not run.
+Choose two representative changes (including two independent new features added in parallel when the project will grow by features) and record each as a declared plan following `schemas/overlap-plan.json`.
+Run `node scripts/architecture.mjs overlap --repo <target> --plans <file> <file> --json` on them, passing `--workspace <target>` in place of `--repo` for a new idea in a non-Git workspace.
+`measure`, `rule-proof` and `baseline check` accept only `--repo`, so a new idea in a non-Git workspace reports that those three commands did not run.
 Where the host supports subagents, give each independent area one read-only reader; otherwise read the areas one at a time.
 Each reader reports findings with file and line citations, without editing or asking the user.
 Record the citations in scratch following `schemas/research-report.json`, binding each cited file to the SHA-256 of the exact bytes read with state kind `sha256`, and run `node scripts/architecture.mjs cite-check --repo <target> --report <file> --json`, with `--workspace` for a new idea.
@@ -71,11 +72,13 @@ Done when: Each boundary or decision to propose is confirmed or named as an open
 Present evidenced candidates and their alternatives for selection, and do not apply anything unselected.
 Write the proposed design sections, decision records and standards by the [writing reference](references/writing.md).
 Name each module's responsibility, owned knowledge, public contract and private implementation, then the allowed dependency direction and the scope of forbidden imports and cycles.
-Declare source paths, protocol modules and reverse dependents with links to module build, lint and test commands as the architecture reference describes, so `/verification` can select affected validation.
+Place every proposed boundary on the highest workable rung of the [constraint ladder](references/architecture.md#constraint-ladder-and-trust-tiers) (`Eliminate` before `Detect` before `Encode` before `Review`), state why every higher rung cannot hold, and label each boundary's trust tier so contributors know which areas are safe for autonomous parallel work.
+Declare architectural policy, module and feature roots, protocol modules, and convention-driven build, lint and test scopes (linking to existing authoritative commands) so `/verification` can scope tests per feature automatically without maintaining a hand-synced reverse-dependent list in Markdown.
 Write two or three caller call sites before each proposed public contract, taken from existing callers or the stated next changes, and derive the contract from them.
-Offer at least two structurally distinct boundary candidates, meaning different whole module shapes rather than point fixes inside one shape, and recommend the one that hides more complexity behind a smaller public contract.
+Offer at least two structurally distinct boundary candidates, meaning different whole module shapes rather than point fixes inside one shape (including self-contained feature folders or packages with feature-owned tests and zero-conflict discovery on greenfield designs and technical-layer repos), and recommend the one that hides more complexity behind a smaller public contract.
+Stress-test the recommended shape with the two-parallel-new-features check using `overlap`: verify that two agents adding independent new features touch zero shared tracked files, or name every unavoidable shared file with its owner and sequencing rule.
 When the user asks for a visual comparison of complex boundary trade-offs, you may also write a local HTML review summary in scratch outside the target alongside the terminal proposal.
-Record each boundary's project-specific reason, source, scope, enforcement and exception policy, and reuse existing decisions and standards instead of duplicating their rules.
+Record each boundary's project-specific reason, rung, trust tier, source, scope, enforcement and exception policy, and reuse existing decisions and standards instead of duplicating their rules.
 Draft the design sections in the project's existing design document, or `DESIGN.md` when it has none, and keep the design to structure and links to the enforcing checks.
 Offer a decision record only for a choice that is hard to reverse, surprising without context and the result of a real trade-off, following the decisions guide, and never one per setup choice.
 Load the [design standards reference](references/design-standards.md) to recommend DRY, KISS and other judgement rules only where evidence supports them, and to decide whether `CODING_STANDARDS.md` is needed.
@@ -83,14 +86,17 @@ Keep proposed new principles separate from existing requirements and avoid unive
 Read [Laziness and subtraction](references/principles/laziness-and-subtraction.md) when removing dead weight or deciding whether a new layer is justified.
 Read [Migrate callers then delete legacy APIs](references/principles/migrate-callers-then-delete-legacy-apis.md) when all callers of an internal contract can migrate together.
 Read [Experience first](references/principles/experience-first.md) when choosing public API ergonomics.
+Read [Boundary and type discipline](references/principles/boundary-and-type-discipline.md) when designing domain types, boundary parsing or explicit state models.
+Read [Separate before serializing shared state](references/principles/separate-before-serializing-shared-state.md) when removing shared write targets or preventing parallel merge conflicts.
 
-Done when: Every proposal has a project-specific reason, evidence, consequence, scope and verification method, each public contract shows its call sites beside at least two structurally distinct candidates, each rule has exactly one authoritative home, and unresolved decisions are visible.
+Done when: Every proposal has a project-specific reason, rung, trust tier, evidence, consequence, scope and verification method, each public contract shows its call sites beside at least two structurally distinct candidates, the two-parallel-new-features overlap check is recorded, each rule has exactly one authoritative home, and unresolved decisions are visible.
 
 ### Step 4: Prove the rules
 
 Write each selected rule or test first and prove with `rule-proof` that it fails on a seeded or real past mistake; the passing `proof.json` is its rule-proof artifact, and only then is constraint documentation edited.
 Prove every selected import-boundary rule with `node scripts/architecture.mjs rule-proof` using a clean control that includes a public import, and independent violations for each private, alias or equivalent-resolution bypass and each forbidden cycle, as the boundary checks reference describes.
-Prove a selected [layout convention](references/boundary-checks.md#layout-convention) the same way, with a clean control that follows it, a seeded misplaced file and a feature folder the registry does not list.
+Prove a selected [layout convention](references/boundary-checks.md#layout-convention) the same way, with a clean control that follows it, a seeded misplaced file, any registry-freshness violation, a seeded cross-feature or private-import violation, and any selected test-helper isolation violation.
+When the project selects the [1000-code-line ceiling and god-file ratchet](references/boundary-checks.md#maximum-code-file-length-and-god-file-ratchet), prove it with a 1000-code-line valid control and a 1001-code-line violation, and baseline existing oversized files at their current high-water mark so they cannot grow while splits wait.
 Put existing violations into a visible baseline with `baseline check` instead of weakening the rule, and keep unproven rules and coverage limits next to their evidence.
 Declare the selected command path of each integrating edit in its `checkIntegration` according to the reference.
 A rule that cannot run for lack of a native tool or dependencies, or because the target is a non-Git workspace with no code to check yet, is reported unproven, never assumed.
@@ -105,6 +111,7 @@ Bind its execution evidence to that record's scope and inputs, and run `node scr
 Use this apply findings record, its selected IDs, matching reviewed scope and digest in the change set; if no independent proposal remains, report the blocked decisions without preparing an apply plan.
 Keep each design section, rule configuration, baseline, decision record and standards proposal independently selectable.
 Edit constraint documentation last: a design section or standard that adds a constraint enters the change set only with its rule and a passing rule-proof artifact from Step 4, and is otherwise reported unproven.
+When a proven check replaces an existing prose rule, delete the duplicated prose and replace it with a link to the enforcing check configuration.
 After selection, consolidate all selected changes to the same resolved file into one complete edit following `schemas/change-set.schema.json`, with the exact reviewed UTF-8 bytes and their hashes; use `create` for a new file and `replace-file` for multiple changes to an existing file.
 Include `starting-checks` in the findings' `requiredOutcomes`, as required by stage `audit`.
 A new idea uses mode `workspace` with a null revision, and an existing repo uses mode `repo` with its current revision.
@@ -225,6 +232,8 @@ Never recursively search bundled reference or schema directories to discover gui
 | Replacing an internal API whose callers can migrate together | `references/principles/migrate-callers-then-delete-legacy-apis.md` |
 | Choosing a measure or relying on a measured difference | `references/principles/explain-the-number.md` |
 | Choosing public API ergonomics | `references/principles/experience-first.md` |
+| Designing domain types, boundary parsing or explicit state models | `references/principles/boundary-and-type-discipline.md` |
+| Removing shared write targets or preventing parallel merge conflicts | `references/principles/separate-before-serializing-shared-state.md` |
 
 ## Next step
 

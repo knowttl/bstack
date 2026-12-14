@@ -8,7 +8,7 @@ import type { CommandReturn } from '../lib/result.ts'
 
 export async function run(options: Options<'plans'>) {
   if (!options.plans) throw new CommandError('usage-error', [{ code: 'missing-plans', message: '--plans requires two files.', fix: 'Supply --plans <file> <file>.' }])
-  const target = await resolveTarget(options)
+  const target = await resolveTarget(options, { draftOnly: true })
   const schema = JSON.parse(await readFile(new URL('../../schemas/overlap-plan.json', import.meta.url), 'utf8'))
   const plans = []
   for (const file of options.plans) {
@@ -36,7 +36,7 @@ export async function run(options: Options<'plans'>) {
     const files = compare(a.globs, b.globs)
     if (a.id === b.id || files.length) sharedContracts.push({ leftId: a.id, rightId: b.id, sameId: a.id === b.id, files })
   }
-  return { inputs: { repo: target.root, plans: options.plans }, data: { planIds: plans.map(plan => plan.id),
+  return { inputs: { ...(target.mode === 'repo' ? { repo: target.root } : { workspace: target.root }), plans: options.plans }, data: { planIds: plans.map(plan => plan.id),
     sharedPaths: compare(writes[0], writes[1]), sharedContracts,
     limitations: ['Declared path intersections and changing contracts are signals. Disjoint declarations do not prove semantic independence or predict merge conflicts.'] } } satisfies CommandReturn
 }

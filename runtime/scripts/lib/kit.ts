@@ -112,25 +112,85 @@ export function validateKitPlan(plan: KitPlan, { forUpdate = false } = {}) {
   return plan
 }
 
+const featureToken = '{feature}'
+
+function commandHasFeatureToken(spec: CommandSpec) {
+  return spec.command.some(arg => arg.includes(featureToken)) ||
+    (spec.cwd?.includes(featureToken) ?? false) ||
+    Object.values(spec.env ?? {}).some(value => value.includes(featureToken))
+}
+
+function parseSelectionPattern(pattern: string, path: string) {
+  relativePath(pattern, path)
+  if (!pattern.includes('{') && !pattern.includes('}')) {
+    return { kind: 'glob' as const, glob: pathGlob(pattern) }
+  }
+  const segments = pattern.split('/')
+  const tokenIndices = segments.flatMap((segment, index) => segment === featureToken ? [index] : [])
+  const invalidTokenSegment = segments.some(segment => (segment.includes('{') || segment.includes('}')) && segment !== featureToken)
+  if (tokenIndices.length !== 1 || invalidTokenSegment) {
+    invalid('invalid-feature-template', `Expected at most one whole-segment ${featureToken} placeholder in ${pattern}.`, path)
+  }
+  const tokenIndex = tokenIndices[0]
+  const prefixSegments = segments.slice(0, tokenIndex)
+  const suffixSegments = segments.slice(tokenIndex + 1)
+  if (prefixSegments.includes('**')) {
+    invalid('invalid-feature-template', `Cannot place ** before ${featureToken} in ${pattern}.`, path)
+  }
+  const prefix = prefixSegments.length ? pathGlob(prefixSegments.join('/')) : null
+  const suffix = suffixSegments.length ? pathGlob(suffixSegments.join('/')) : null
+  return { kind: 'feature' as const, prefixDepth: prefixSegments.length, prefix, suffix }
+}
+
+function matchSelectionPattern(pattern: string, filePath: string, validationPath = '$/selection'): { matched: boolean; feature?: string } {
+  const parsed = parseSelectionPattern(pattern, validationPath)
+  if (parsed.kind === 'glob') {
+    const parts = filePath.split('/')
+    return { matched: parts.some((_, index) => matchesPath(parsed.glob, parts.slice(0, index + 1).join('/'))) }
+  }
+  const segments = filePath.split('/')
+  if (segments.length <= parsed.prefixDepth) return { matched: false }
+  if (parsed.prefix && !matchesPath(parsed.prefix, segments.slice(0, parsed.prefixDepth).join('/'))) return { matched: false }
+  const feature = segments[parsed.prefixDepth]
+  if (!feature || feature === '.' || feature === '..') return { matched: false }
+  const remainder = segments.slice(parsed.prefixDepth + 1)
+  if (!parsed.suffix) return { matched: remainder.length === 0, feature }
+  if (!remainder.length) return { matched: false }
+  const matched = remainder.some((_, index) => matchesPath(parsed.suffix!, remainder.slice(0, index + 1).join('/')))
+  return matched ? { matched: true, feature } : { matched: false }
+}
+
+function expandCommandFeature(spec: CommandSpec, feature: string): CommandSpec {
+  return {
+    command: spec.command.map(arg => arg.replaceAll(featureToken, feature)),
+    ...(spec.cwd !== undefined ? { cwd: spec.cwd.replaceAll(featureToken, feature) } : {}),
+    ...(spec.env !== undefined ? { env: Object.fromEntries(Object.entries(spec.env).map(([key, value]) => [key, value.replaceAll(featureToken, feature)])) } : {})
+  }
+}
+
 function validateSelection(selection: Selection) {
   const { fullSuiteMinutes, sources, core, map, seededFault } = selection
   if (!(fullSuiteMinutes > 0)) invalid('invalid-full-suite-minutes', 'fullSuiteMinutes must be the measured full-suite time in minutes, above 0.', '$/selection/fullSuiteMinutes')
   const parts = [sources, core, map, seededFault]
-  if (fullSuiteMinutes < exemptMinutes) {
-    if (parts.some(Boolean)) invalid('selection-exempt', `A full suite under ${exemptMinutes} minutes runs in full on every change; remove sources, core, map and seededFault.`, '$/selection')
-    return
-  }
-  if (!sources || !core || !map || !seededFault) return invalid('selection-incomplete', `A full suite of ${exemptMinutes} minutes or more needs sources, core, map and seededFault.`, '$/selection')
-  for (const path of [...sources, ...map.flatMap(entry => entry.sources), seededFault.path]) {
+  if (fullSuiteMinutes < exemptMinutes && !parts.some(Boolean)) return
+  if (!sources || !core || !map || !seededFault) return invalid('selection-incomplete', `A selective test map (required at ${exemptMinutes} minutes or more, optional below) needs sources, core, map and seededFault.`, '$/selection')
+  for (const path of [...sources, seededFault.path]) {
     relativePath(path, '$/selection')
     pathGlob(path)
+  }
+  for (const [index, entry] of map.entries()) {
+    const entryPath = `$/selection/map/${index}`
+    const parsedSources = entry.sources.map(source => parseSelectionPattern(source, `${entryPath}/sources`))
+    const hasFeatureCommand = entry.tests.some(commandHasFeatureToken)
+    if (hasFeatureCommand && parsedSources.some(parsed => parsed.kind !== 'feature')) {
+      invalid('invalid-feature-template', `Every source pattern in a map entry whose test commands use ${featureToken} must declare a ${featureToken} segment.`, `${entryPath}/sources`)
+    }
   }
   if (!covers(sources, seededFault.path) || !map.some(entry => covers(entry.sources, seededFault.path))) invalid('seeded-fault-unmapped', `seededFault.path ${seededFault.path} must be a source file a map entry covers.`, '$/selection/seededFault/path')
 }
 
 export function covers(globs: string[], path: string) {
-  const parts = path.split('/')
-  return parts.some((_, index) => globs.some(glob => matchesPath(pathGlob(glob), parts.slice(0, index + 1).join('/'))))
+  return globs.some(glob => matchSelectionPattern(glob, path).matched)
 }
 
 export function selectTests(selection: Selection, changed: string[]) {
@@ -139,8 +199,25 @@ export function selectTests(selection: Selection, changed: string[]) {
   const sources = changed.filter(path => covers(selection.sources!, path))
   const unmapped = sources.filter(path => !selection.map!.some(entry => covers(entry.sources, path)))
   if (unmapped.length) return full('unmapped', unmapped)
-  const commands = [...selection.core!, ...selection.map.filter(entry => sources.some(path => covers(entry.sources, path))).flatMap(entry => entry.tests)]
-  return { mode: 'selective', reason: 'mapped', changed, unmapped, commands: [...new Map(commands.map(spec => [JSON.stringify(spec), spec])).values()] }
+  const selectedCommands: CommandSpec[] = [...selection.core!]
+  for (const entry of selection.map) {
+    const usesFeature = entry.tests.some(commandHasFeatureToken)
+    if (usesFeature) {
+      const features = new Set<string>()
+      for (const path of sources) {
+        for (const pattern of entry.sources) {
+          const result = matchSelectionPattern(pattern, path)
+          if (result.matched && result.feature) features.add(result.feature)
+        }
+      }
+      for (const feature of [...features].sort()) {
+        for (const spec of entry.tests) selectedCommands.push(expandCommandFeature(spec, feature))
+      }
+    } else if (sources.some(path => covers(entry.sources, path))) {
+      selectedCommands.push(...entry.tests)
+    }
+  }
+  return { mode: 'selective', reason: 'mapped', changed, unmapped, commands: [...new Map(selectedCommands.map(spec => [JSON.stringify(spec), spec])).values()] }
 }
 
 function selectionLines(plan: KitPlan) {
@@ -156,7 +233,7 @@ function selectionLines(plan: KitPlan) {
       'When a full run fails a test the selected run passed, file a map-gap task:', '',
       '```text', 'Map gap: <failing test> missed for <changed paths>', 'Selected run: <kit select output and its passing result>', 'Full run: <failing command and output>',
       'Fix: map the changed paths to the failing test in kit.json, run kit scaffold --update, then kit check.', '```'
-    ] : [`Under ${exemptMinutes} minutes, every change runs the full suite and the kit keeps no test map.`]), ''
+    ] : [`Under ${exemptMinutes} minutes without an opt-in map, every change runs the full suite.`]), ''
   ]
 }
 

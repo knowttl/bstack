@@ -78,8 +78,9 @@ A selected run never replaces the full run before the gate, and a project whose 
 
 ## Change-scoped selection
 
-When full validation is slow, propose a changed-area selector for the project's test command using the module declarations in the project's existing design document.
-Reuse an existing selector and runner before adding a script; keep one path-to-module map and one full offline validation command.
+When full validation is slow, or when feature-folder conventions allow fast scoped iteration, propose a changed-area selector for the project's test command using the module roots, feature conventions and protocol boundaries declared in the project's existing design document.
+Reuse an existing selector, native package or import-graph tool, and `{feature}` convention templates (supporting both colocated folders and mirrored source/test trees) before adding a hand-maintained per-feature map, so adding a new feature scopes to its feature-owned tests automatically without editing a shared file.
+Keep one full offline validation command alongside it.
 This is a selected configuration change, not permission to narrow the suite silently.
 The selector runs locally and needs no hosted CI.
 

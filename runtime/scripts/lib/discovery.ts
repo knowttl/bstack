@@ -21,3 +21,8 @@ export function readGit(root: string, args: string[]) {
   return spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: Infinity,
     env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_COMMON_DIR: undefined, GIT_INDEX_FILE: undefined } })
 }
+
+export function readGitBuffer(root: string, args: string[], input?: string | Buffer) {
+  return spawnSync('git', ['-C', root, ...args], { input, maxBuffer: Infinity,
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_COMMON_DIR: undefined, GIT_INDEX_FILE: undefined } })
+}

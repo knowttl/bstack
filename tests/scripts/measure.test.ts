@@ -43,9 +43,10 @@ test('py-ledger cohesive module and startup remain signals without a violation c
   const head = git(repo, 'rev-parse', 'HEAD')
   const result = run('measure', repo, process.env, ['--range', 'HEAD'])
   assert.equal(result.exit, 0)
-  assert.deepEqual(Object.keys(result.data.files.find((file: NonNullable<typeof result.data.files>[number]) => file.path === 'startup.py')).sort(), ['bytes', 'changeCount', 'commits', 'path'])
+  assert.deepEqual(Object.keys(result.data.files.find((file: NonNullable<typeof result.data.files>[number]) => file.path === 'startup.py')).sort(), ['bytes', 'changeCount', 'commits', 'lines', 'path'])
   assert.deepEqual(result.data.files.find((file: NonNullable<typeof result.data.files>[number]) => file.path === 'ledger/book.py').commits, [head])
   assert.ok(result.data.files.find((file: NonNullable<typeof result.data.files>[number]) => file.path === 'startup.py').bytes > 0)
+  assert.ok(result.data.files.find((file: NonNullable<typeof result.data.files>[number]) => file.path === 'startup.py').lines > 0)
   assert.deepEqual(result.data.exclusions.files, [{ path: 'uv.lock', reason: 'lockfile', pattern: '**/uv.lock' }])
   assert.equal(result.status, 'passed')
 })
@@ -73,7 +74,7 @@ test('measure joins chained renames, excludes declared formatting and generated 
   const before = await snapshot(repo)
   const result = run('measure', repo, process.env, ['--range', 'HEAD', '--exclusions', policy])
   assert.equal(result.exit, 0)
-  assert.deepEqual(result.data.files.find((file: NonNullable<typeof result.data.files>[number]) => file.path === 'new ü & 😀.txt'), { path: 'new ü & 😀.txt', bytes: 14, commits: [second, first, seed], changeCount: 3 })
+  assert.deepEqual(result.data.files.find((file: NonNullable<typeof result.data.files>[number]) => file.path === 'new ü & 😀.txt'), { path: 'new ü & 😀.txt', bytes: 14, lines: 2, commits: [second, first, seed], changeCount: 3 })
   assert.deepEqual(result.data.files.find((file: NonNullable<typeof result.data.files>[number]) => file.path === 'peer.txt').commits, [seed])
   assert.equal(result.data.files.length, 2)
   assert.deepEqual(result.data.coChangePairs, [{ paths: ['new ü & 😀.txt', 'peer.txt'], commits: [seed], changeCount: 1 }])
@@ -103,7 +104,7 @@ for (const scenario of [
     const result = run('measure', repo, process.env, ['--range', 'HEAD', '--exclusions', policy])
     assert.equal(result.exit, 0)
     assert.deepEqual(result.data.renames, [])
-    assert.deepEqual(result.data.files.find((file: NonNullable<typeof result.data.files>[number]) => file.path === 'source.txt'), { path: 'source.txt', bytes: 7, commits: [], changeCount: 0 })
+    assert.deepEqual(result.data.files.find((file: NonNullable<typeof result.data.files>[number]) => file.path === 'source.txt'), { path: 'source.txt', bytes: 7, lines: 1, commits: [], changeCount: 0 })
     assert.deepEqual(result.data.files.find((file: NonNullable<typeof result.data.files>[number]) => file.path === 'peer.txt').commits, [renamed, seed])
     assert.deepEqual(result.data.coChangePairs, [])
   })
@@ -312,8 +313,8 @@ test('measure limits a reused endpoint path to its replacement lifetime', async 
   const result = run('measure', repo, process.env, ['--range', 'HEAD'])
   assert.equal(result.exit, 0)
   assert.deepEqual(result.data.files, [
-    { path: 'peer.txt', bytes: 5, commits: [seed], changeCount: 1 },
-    { path: 'reused.txt', bytes: 18, commits: [replacement], changeCount: 1 }
+    { path: 'peer.txt', bytes: 5, lines: 1, commits: [seed], changeCount: 1 },
+    { path: 'reused.txt', bytes: 18, lines: 1, commits: [replacement], changeCount: 1 }
   ])
   assert.deepEqual(result.data.coChangePairs, [])
   assert.deepEqual(result.data.renames, [])
@@ -387,6 +388,23 @@ for (const platform of ['win32', 'darwin']) {
     const head = commit(repo, 'seed')
     const result = run('measure', repo, process.env, ['--range', 'HEAD'], platform)
     assert.equal(result.exit, 0)
-    assert.deepEqual(result.data.files, [{ path: 'literal ü & [notes]; 😀.txt', bytes: 6, commits: [head], changeCount: 1 }])
+    assert.deepEqual(result.data.files, [{ path: 'literal ü & [notes]; 😀.txt', bytes: 6, lines: 1, commits: [head], changeCount: 1 }])
   })
 }
+
+test('measure reports revision-bound line counts and null for binary blobs', async t => {
+  const { repo } = await emptyRepo(t)
+  await writeFile(join(repo, 'empty.txt'), '')
+  await writeFile(join(repo, 'no-newline.txt'), 'a\nb')
+  await writeFile(join(repo, 'crlf.txt'), 'one\r\ntwo\r\nthree\r\n')
+  await writeFile(join(repo, 'blob.bin'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x0a]))
+  commit(repo, 'seed line count cases')
+  await writeFile(join(repo, 'no-newline.txt'), 'mutated\nin\nworking\ntree\n')
+  const result = run('measure', repo, process.env, ['--range', 'HEAD'])
+  assert.equal(result.exit, 0)
+  const byPath = new Map(result.data.files.map((file: { path: string; lines: number | null }) => [file.path, file.lines]))
+  assert.equal(byPath.get('empty.txt'), 0)
+  assert.equal(byPath.get('no-newline.txt'), 2)
+  assert.equal(byPath.get('crlf.txt'), 3)
+  assert.equal(byPath.get('blob.bin'), null)
+})

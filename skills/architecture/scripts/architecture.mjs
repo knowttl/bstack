@@ -303,6 +303,13 @@ function readGit(root, args) {
     env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_DIR: void 0, GIT_WORK_TREE: void 0, GIT_COMMON_DIR: void 0, GIT_INDEX_FILE: void 0 }
   });
 }
+function readGitBuffer(root, args, input2) {
+  return spawnSync2("git", ["-C", root, ...args], {
+    input: input2,
+    maxBuffer: Infinity,
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_DIR: void 0, GIT_WORK_TREE: void 0, GIT_COMMON_DIR: void 0, GIT_INDEX_FILE: void 0 }
+  });
+}
 
 // runtime/scripts/lib/fingerprint.ts
 function hashBytes(bytes) {
@@ -3433,6 +3440,42 @@ function gitRecords(output) {
 function blobMode(mode) {
   return mode.startsWith("100") || mode === "120000";
 }
+function countLines(content) {
+  if (content.length === 0) return 0;
+  if (content.includes(0)) return null;
+  let newlines = 0;
+  for (let index = 0; index < content.length; index++) {
+    if (content[index] === 10) newlines++;
+  }
+  return content[content.length - 1] === 10 ? newlines : newlines + 1;
+}
+function blobLineCounts(root, hashes) {
+  const counts = /* @__PURE__ */ new Map();
+  if (!hashes.length) return counts;
+  const unique = [...new Set(hashes)];
+  const result = readGitBuffer(root, ["cat-file", "--batch"], `${unique.join("\n")}
+`);
+  if (result.error || result.status !== 0) {
+    throw new CommandError("blocked", [{ code: "history-unreadable", message: "Requested Git blob objects could not be read.", fix: "Supply locally available commit revisions and complete history." }]);
+  }
+  const output = result.stdout;
+  let offset = 0;
+  for (const expected of unique) {
+    const lineEnd = output.indexOf(10, offset);
+    if (lineEnd === -1) break;
+    const header = output.subarray(offset, lineEnd).toString("utf8");
+    const [, type, sizeText] = header.split(" ");
+    offset = lineEnd + 1;
+    if (type === "missing") {
+      counts.set(expected, null);
+      continue;
+    }
+    const size = Number(sizeText);
+    counts.set(expected, countLines(output.subarray(offset, offset + size)));
+    offset += size + 1;
+  }
+  return counts;
+}
 async function run6(options) {
   if (!options.range) throw new CommandError("usage-error", [{ code: "missing-range", message: "--range is required.", fix: "Supply --range <base>..<head> or --range <head> for all reachable history." }]);
   const target = await resolveTarget(options);
@@ -3471,20 +3514,24 @@ async function run6(options) {
     return Boolean(rule);
   }
   const files = /* @__PURE__ */ new Map();
+  const blobHashes = /* @__PURE__ */ new Map();
   const headNames = /* @__PURE__ */ new Map();
   const shallow = git(["rev-parse", "--is-shallow-repository"]).trim() === "true";
   for (const entry of git(["ls-tree", "-r", "-z", "-l", head]).split("\0").filter(Boolean)) {
     const tab = entry.indexOf("	");
-    const [, type, , size] = entry.slice(0, tab).trim().split(/\s+/u);
+    const [, type, hash, size] = entry.slice(0, tab).trim().split(/\s+/u);
     const path = entry.slice(tab + 1);
     if (exclusion(path)) continue;
     if (type !== "blob") {
       excluded.set(path, { path, reason: "non-blob" });
       continue;
     }
-    files.set(path, { path, bytes: Number(size), commits: [] });
+    files.set(path, { path, bytes: Number(size), lines: null, commits: [] });
+    blobHashes.set(path, hash);
     headNames.set(path, /* @__PURE__ */ new Set([path]));
   }
+  const lineCounts = blobLineCounts(target.root, [...blobHashes.values()]);
+  for (const [path, hash] of blobHashes) files.get(path).lines = lineCounts.get(hash) ?? null;
   const log = git(["log", "--format=%x00%H %P%x00", "--raw", "-r", "-z", "--root", "--find-renames=50%", "--diff-merges=first-parent", "--topo-order", range, "--"]);
   const commits = [];
   let record;
@@ -3549,7 +3596,7 @@ async function run6(options) {
     files: [...files.values()].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0).map((file) => ({ ...file, changeCount: file.commits.length })),
     coChangePairs: [...pairs.values()].map((pair) => ({ ...pair, changeCount: pair.commits.length })),
     limitations: [
-      "Only eligible blob files present at the resolved head are measured, with byte sizes from that revision. Detected lineage follows renames and stops at addition or blob/gitlink type boundaries. Deleted paths do not create rows; working-tree edits are not measured.",
+      "Only eligible blob files present at the resolved head are measured, with byte sizes and line counts (null for binary blobs) from that revision. Detected lineage follows renames and stops at addition or blob/gitlink type boundaries. Deleted paths do not create rows; working-tree edits are not measured.",
       "History and co-change are advisory evidence, never violations, import analysis or observed merge conflicts. Formatting exclusions are explicitly declared, not inferred from commit messages.",
       "Merge signals use their first-parent diff; lineage follows every selected parent edge. Shared ancestry may support multiple surviving names, without inferring co-change from one historical path. Rename lineage is bounded by the selected range. Shallow history may omit ancestors.",
       "If a path is deleted on one line of history and reused by an unrelated file, then merged with a branch that edited the old file, old-lifetime commits, rename evidence and co-change pairs can be attributed to the new file. This limitation does not change what counts as a file change.",
@@ -3562,7 +3609,7 @@ async function run6(options) {
 import { readFile as readFile9 } from "node:fs/promises";
 async function run7(options) {
   if (!options.plans) throw new CommandError("usage-error", [{ code: "missing-plans", message: "--plans requires two files.", fix: "Supply --plans <file> <file>." }]);
-  const target = await resolveTarget(options);
+  const target = await resolveTarget(options, { draftOnly: true });
   const schema = JSON.parse(await readFile9(new URL("../schemas/overlap-plan.json", import.meta.url), "utf8"));
   const plans = [];
   for (const file of options.plans) {
@@ -3592,7 +3639,7 @@ async function run7(options) {
     const files = compare(a.globs, b.globs);
     if (a.id === b.id || files.length) sharedContracts.push({ leftId: a.id, rightId: b.id, sameId: a.id === b.id, files });
   }
-  return { inputs: { repo: target.root, plans: options.plans }, data: {
+  return { inputs: { ...target.mode === "repo" ? { repo: target.root } : { workspace: target.root }, plans: options.plans }, data: {
     planIds: plans.map((plan) => plan.id),
     sharedPaths: compare(writes[0], writes[1]),
     sharedContracts,
@@ -3678,8 +3725,8 @@ var skillCommands = {
   "apply": { options: ["plan", "dry-run", "approved-fingerprint"], help: "Apply or resume a reviewed change set with recoverable originals.\nUsage: architecture.mjs apply --repo <path>|--workspace <path> --plan <file> [--dry-run] [--approved-fingerprint <planDigest>] [--json]\nPlan follows schemas/change-set.schema.json. --dry-run previews exact bytes without writes. Assessment writes require --approved-fingerprint matching the preview planDigest; that value must come from the owner's approval reply for the exact preview, never from the agent's own approval. Repeating a plan resumes its digest-bound run and still requires the approved fingerprint for assessment writes.\nDigests use SHA-256 of UTF-8 JSON: recursively sort object keys, preserve array order, encode keys and primitive values with JSON.stringify and omit whitespace between tokens. Hash the complete findings object for findingsDigest; omit only the top-level planDigest when hashing each plan. Creation changeSetDigest equals the referenced change set's planDigest.", run: run4 },
   "state show": { options: ["run"], help: "Inspect actual pending, applied and conflicting edits without writes.\nUsage: architecture.mjs state show --repo <path>|--workspace <path> --run <id> [--json]", run: run5 },
   "findings validate": { options: ["findings"], help: "Validate findings and assess current readiness without writes.\nUsage: architecture.mjs findings validate --repo <path>|--workspace <path> --findings <file> [--json]", run: run2 },
-  "measure": { options: ["range", "exclusions"], help: "Collect endpoint file sizes and current-lifetime history signals without writes.\nUsage: architecture.mjs measure --repo <path> --range <base>..<head>|<head> [--exclusions <file>] [--json]\nA single revision selects its reachable history. Only files present at the endpoint are measured, following renames back to their addition. Exclusions follow schemas/measure-exclusions.json. A commit that changes more than 100 measured paths adds no co-change pairs and is named in the limitations. Signals do not establish violations or merge conflicts.", run: run6 },
-  "overlap": { options: ["plans"], help: "Compare declared write paths and changing contracts without writes.\nUsage: architecture.mjs overlap --repo <path> --plans <file> <file> [--json]\nPlans follow schemas/overlap-plan.json. Paths are case-sensitive and repo-relative, using /, * and ? within segments, and ** for zero or more segments. Unsupported glob syntax fails. Intersections include planned new files. Disjoint paths do not prove independence.", run: run7 },
+  "measure": { options: ["range", "exclusions"], help: "Collect endpoint file sizes, line counts and current-lifetime history signals without writes.\nUsage: architecture.mjs measure --repo <path> --range <base>..<head>|<head> [--exclusions <file>] [--json]\nA single revision selects its reachable history. Only files present at the endpoint are measured, following renames back to their addition. Exclusions follow schemas/measure-exclusions.json. A commit that changes more than 100 measured paths adds no co-change pairs and is named in the limitations. Signals do not establish violations or merge conflicts.", run: run6 },
+  "overlap": { options: ["plans"], help: "Compare declared write paths and changing contracts without writes.\nUsage: architecture.mjs overlap --repo <path>|--workspace <path> --plans <file> <file> [--json]\nPlans follow schemas/overlap-plan.json. Paths are case-sensitive and repo-relative, using /, * and ? within segments, and ** for zero or more segments. Unsupported glob syntax fails. Intersections include planned new files. Disjoint paths do not prove independence.", run: run7 },
   "cite-check": { options: ["report"], help: "Check file citation locations and exact-byte freshness without writes.\nUsage: architecture.mjs cite-check --repo <path>|--workspace <path> --report <file> [--json]\nReport follows schemas/research-report.json. Web URL/date records are validated without fetching sources.", run: run8 }
 };
 async function main(argv = process.argv.slice(2)) {

@@ -40,12 +40,13 @@ Recommend a native duplication linter only when language research supports its s
 Clone detection supplies review candidates, not proof that similar code represents the same knowledge, and neither duplication nor complexity scores establish DRY or KISS compliance.
 Use a debt baseline, as the boundary checks reference describes, for accepted exceptions instead of silently weakening either rule.
 Avoid arbitrary file, function or rule-count limits without a project-specific reason.
-The one sanctioned limit is the 1000-code-line file maximum from the foundation checks reference, kept because a file that large exceeds what a reader or agent can hold in mind, and the ceiling is high enough to flag only extreme files without judging design.
+The one sanctioned limit is the 1000-code-line file maximum (with a per-file high-water-mark baseline ratchet for existing oversized files) in the boundary checks reference, kept because a file that large exceeds what a reader or agent can hold in mind, while 500 lines serves as `/garden`'s investigation signal for mixed responsibilities without judging design on size alone.
 
 ## One authoritative source per rule
 
 Preserve an existing standards source that already serves reviewers.
 Tool configurations own formatting values and executable constraints, so standards link to those checks instead of copying settings.
+When a proven check replaces a written rule in `DESIGN.md` or `CODING_STANDARDS.md`, delete the duplicated prose and replace it with a link to the enforcing check configuration.
 Design documents explain the structural decision without maintaining a second copy of a standard.
 If a selected edit moves a review rule, replace its old text with a link to the new authority.
 Read the relevant existing decisions before proposing a conflicting rule.

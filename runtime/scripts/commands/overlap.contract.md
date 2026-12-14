@@ -1,5 +1,6 @@
 ### Declared overlap plans and glob semantics
 
+`overlap` accepts `--repo` or `--workspace` (requiring no Git history), so greenfield designs and existing repos can both check declared plan intersections before writing code.
 Each file follows the [overlap plan schema](../../../skills/architecture/schemas/overlap-plan.json):
 
 ```json
