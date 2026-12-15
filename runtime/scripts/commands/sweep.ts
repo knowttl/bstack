@@ -98,12 +98,15 @@ async function contractItems(target: Target, options: Options<'contract'>, cover
   return items
 }
 
-async function kitItems(target: Target) {
+async function kitItems(target: Target, coverageLimits: CoverageLimit[]) {
   const items = []
   const entries = await readdir(join(target.root, '.agents/skills')).catch(error => error.code === 'ENOENT' ? [] : Promise.reject(error))
   for (const name of entries.filter(name => name.startsWith('verify-')).sort()) {
     try { await checkKit({ repo: target.root, app: name.slice('verify-'.length) }) } catch (error) {
-      items.push(...problemsOf(error).map(problem => ({ ...problem, fix: 'Run /verification maintain.' })))
+      for (const problem of problemsOf(error)) {
+        if (problem.code === 'validation-required') coverageLimits.push({ path: problem.path, reason: problem.message })
+        else items.push({ ...problem, fix: 'Run /verification maintain.' })
+      }
     }
   }
   return items
@@ -143,7 +146,7 @@ async function pointerItems(target: Target, coverageLimits: CoverageLimit[]) {
 export async function run(options: Options<'contract'>) {
   const target = await resolveTarget(options)
   const coverageLimits: CoverageLimit[] = []
-  const problems = [...await contractItems(target, options, coverageLimits), ...await kitItems(target), ...await formalItems(target, coverageLimits),
+  const problems = [...await contractItems(target, options, coverageLimits), ...await kitItems(target, coverageLimits), ...await formalItems(target, coverageLimits),
     ...await pointerItems(target, coverageLimits)]
   return { inputs: { repo: target.root, contract: options.contract ?? '.bstack/project.json' }, status: problems.length ? 'failed' : 'passed', problems,
     data: { coverageLimits } } satisfies CommandReturn
