@@ -423,6 +423,8 @@ Sweep fixes neither: the user approves deleting the plan together with its `AGEN
 For registered documents, code changes or document age alone never produce a repair item or fail the command.
 Formal suites follow the [formal check contract](#formal-verification-skill-commands), including source drift since a property's sync commit.
 Each applied verification kit under `.agents/skills/verify-*/` is checked with the `kit check` rules and fixed by `/verification maintain`, each applied formal verification suite under `.agents/skills/formal-*/` is checked with the `formal check` rules and fixed by `/formal-verification maintain`, and a link in the root `AGENTS.md` that does not resolve is fixed by `/agents-md`.
+Sweep reports missing independent native validation observations in `data.coverageLimits` because it cannot attest to runner execution.
+Run `kit check` with the trusted input to establish conformance.
 A suite whose pinned tool file is missing is unproven and not drifted, so it appears in `data.coverageLimits` with the tool's path and never fails sweep by itself.
 The two prefixes are distinct, so a `verify-` kit is never read as a suite.
 The skill judges every registered document against the whole current repo by reading, including glossary terms, design boundaries, README instructions and facts, vision claims and other registered content, as its sweep guide describes.
@@ -1813,6 +1815,41 @@ A plan `selection` with a map (required when `fullSuiteMinutes` is 5 or more, op
 Each repo file under the selection's `sources` that no `map` entry covers (including `{feature}` segment templates) fails with `map-gap`.
 The core suite and the tests mapped to `seededFault.path` (with any `{feature}` placeholder expanded) run without a shell in a scratch copy of the repo without `.git`: they must pass on the unchanged copy (`seeded-fault-control-failed`) and fail once the first `find` text in that file is replaced (`seeded-fault-missed`). A file without the `find` text fails with `seeded-fault-invalid`.
 A selection under 5 minutes without an opt-in map is exempt and reports `data.selection.mode` `exempt`.
+
+### Native validation conformance
+
+For a kit declaring [native validation](#native-validation-version-1), use `kit check --repo <path> --app <name> --input <observations.json>` on a clean checkout.
+Always supply the trusted input when the approved base declares validation, even if the candidate removed it.
+Without either declaration or input the command retains legacy behaviour.
+A declaration without observations fails with `validation-required`.
+The checker reads executable locations, common interpreter paths, npm scripts and Makefile targets without launching native validation.
+It checks direct and nested aliases for selective calls and relies on runner traces for dynamic behaviour.
+
+Supply a JSON object from the authorized runner outside the target repository.
+The caller must authenticate this input and collect observations independently of repository evidence.
+A location outside the checkout alone cannot establish trust.
+Use these fields.
+
+- `base_sha` and `head_sha` identify the trusted comparison and `validation` is the exact approved base declaration.
+  A mismatch or removal fails with `validation-policy`.
+- `suite` lists every check ID in the complete suite, `core` lists always-required IDs and `sources` lists source path patterns.
+  Each list is nonempty and contains unique strings.
+- `runs` contains the following probes against the comparison, using isolated copies for mutations.
+  Each has a `kind`, the actual entry `command`, an ordered `trace` of nested commands, a `filtered` boolean indicating change filtering within the executed suite, the observed `executed` check IDs, integer `exit` status and the repository's version 1 `evidence` object.
+  Record commands by their declared names and include the full invocation in fallback traces.
+  Record `filtered: false` for every complete run, including fallback.
+
+| Kind | Required observation |
+|---|---|
+| `full` | Direct clean full run covering the entire independent suite without filtering. |
+| `source` | For each source in a selective project, supply its `path` and the independently resolved `affected` check IDs including transitive consumers. Native graph output such as `go list` can supply this closure without a second map. |
+| `unknown`, `unresolved`, `protected` | For selective projects, exercise an unknown path, an unresolvable base and a protected change separately. Each must delegate to trusted full validation. |
+| `fault` | Introduce a defect at a covered `path` after its clean control. Record the affected check ID in `failed`, a nonzero exit and failed evidence. Use the selective entry if declared. |
+
+Every selected check must actually execute and match the observed record.
+The checker rejects missing probes, incomplete coverage, stale evidence, skipped selections, failed controls and faults that escape detection.
+A pass reports `data.validation` with the observed head, source count and probe count.
+The [CLI fixture](../tests/scripts/validation-kit.test.ts) constructs a complete capture and exercises the failure cases.
 
 `kit select --repo <path> --app <name> --base <ref>` reads the kit plan's `selection` and the files changed since the merge base of `--base` and `HEAD`, including staged, unstaged and untracked files, without running tests or writing.
 It returns `data.mode`, `data.reason`, the sorted `data.changed` paths, the `data.unmapped` source paths and the `data.commands` to run.

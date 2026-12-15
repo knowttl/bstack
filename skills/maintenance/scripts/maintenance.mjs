@@ -10,8 +10,8 @@ var __esm = (fn2, res, err) => function __init() {
   }
 };
 var __export = (target, all) => {
-  for (var name in all)
-    __defProp(target, name, { get: all[name], enumerable: true });
+  for (var name2 in all)
+    __defProp(target, name2, { get: all[name2], enumerable: true });
 };
 
 // node_modules/yaml/browser/dist/nodes/identity.js
@@ -214,8 +214,8 @@ var init_directives = __esm({
           this.atNextDocument = false;
         }
         const parts = line.trim().split(/[ \t]+/);
-        const name = parts.shift();
-        switch (name) {
+        const name2 = parts.shift();
+        switch (name2) {
           case "%TAG": {
             if (parts.length !== 2) {
               onError(0, "%TAG directive should contain exactly two parts");
@@ -242,7 +242,7 @@ var init_directives = __esm({
             }
           }
           default:
-            onError(0, `Unknown directive ${name}`, true);
+            onError(0, `Unknown directive ${name2}`, true);
             return false;
         }
       }
@@ -323,8 +323,8 @@ function anchorNames(root) {
 }
 function findNewAnchor(prefix, exclude) {
   for (let i = 1; true; ++i) {
-    const name = `${prefix}${i}`;
-    if (!exclude.has(name)) return name;
+    const name2 = `${prefix}${i}`;
+    if (!exclude.has(name2)) return name2;
   }
 }
 function createNodeAnchors(doc, prefix) {
@@ -598,7 +598,7 @@ function createNode(value, tagName, ctx) {
   if (value instanceof String || value instanceof Number || value instanceof Boolean || typeof BigInt !== "undefined" && value instanceof BigInt) {
     value = value.valueOf();
   }
-  const { aliasDuplicateObjects, onAnchor, onTagObj, schema: schema5, sourceObjects } = ctx;
+  const { aliasDuplicateObjects, onAnchor, onTagObj, schema: schema6, sourceObjects } = ctx;
   let ref = void 0;
   if (aliasDuplicateObjects && value && typeof value === "object") {
     ref = sourceObjects.get(value);
@@ -611,7 +611,7 @@ function createNode(value, tagName, ctx) {
     }
   }
   if (tagName?.startsWith("!!")) tagName = defaultTagPrefix + tagName.slice(2);
-  let tagObj = findTagObject(value, tagName, schema5.tags);
+  let tagObj = findTagObject(value, tagName, schema6.tags);
   if (!tagObj) {
     if (value && typeof value.toJSON === "function") {
       value = value.toJSON();
@@ -621,7 +621,7 @@ function createNode(value, tagName, ctx) {
       if (ref) ref.node = node2;
       return node2;
     }
-    tagObj = value instanceof Map ? schema5[MAP] : Symbol.iterator in Object(value) ? schema5[SEQ] : schema5[MAP];
+    tagObj = value instanceof Map ? schema6[MAP] : Symbol.iterator in Object(value) ? schema6[SEQ] : schema6[MAP];
   }
   if (onTagObj) {
     onTagObj(tagObj);
@@ -644,7 +644,7 @@ var init_createNode = __esm({
 });
 
 // node_modules/yaml/browser/dist/nodes/Collection.js
-function collectionFromPath(schema5, path, value) {
+function collectionFromPath(schema6, path, value) {
   let v = value;
   for (let i = path.length - 1; i >= 0; --i) {
     const k2 = path[i];
@@ -658,7 +658,7 @@ function collectionFromPath(schema5, path, value) {
   }
   return createNode(v, void 0, { aliasDuplicateObjects: false, keepUndefined: false, onAnchor: () => {
     throw new Error("This should not happen, please report a bug.");
-  }, schema: schema5, sourceObjects: /* @__PURE__ */ new Map() });
+  }, schema: schema6, sourceObjects: /* @__PURE__ */ new Map() });
 }
 var isEmptyPath, Collection;
 var init_Collection = __esm({
@@ -668,14 +668,14 @@ var init_Collection = __esm({
     init_Node();
     isEmptyPath = (path) => path == null || typeof path === "object" && !!path[Symbol.iterator]().next().done;
     Collection = class extends NodeBase {
-      constructor(type, schema5) {
+      constructor(type, schema6) {
         super(type);
-        Object.defineProperty(this, "schema", { value: schema5, configurable: true, enumerable: false, writable: true });
+        Object.defineProperty(this, "schema", { value: schema6, configurable: true, enumerable: false, writable: true });
       }
-      clone(schema5) {
+      clone(schema6) {
         const copy = Object.create(Object.getPrototypeOf(this), Object.getOwnPropertyDescriptors(this));
-        if (schema5) copy.schema = schema5;
-        copy.items = copy.items.map((it2) => isNode(it2) || isPair(it2) ? it2.clone(schema5) : it2);
+        if (schema6) copy.schema = schema6;
+        copy.items = copy.items.map((it2) => isNode(it2) || isPair(it2) ? it2.clone(schema6) : it2);
         if (this.range) copy.range = this.range.slice();
         return copy;
       }
@@ -1148,8 +1148,8 @@ function getTagObject(tags, item) {
     tagObj = tags.find((t) => t.nodeClass && obj instanceof t.nodeClass);
   }
   if (!tagObj) {
-    const name = obj?.constructor?.name ?? (obj === null ? "null" : typeof obj);
-    throw new Error(`Tag not resolved for ${name} value`);
+    const name2 = obj?.constructor?.name ?? (obj === null ? "null" : typeof obj);
+    throw new Error(`Tag not resolved for ${name2} value`);
   }
   return tagObj;
 }
@@ -1426,10 +1426,10 @@ var init_Pair = __esm({
         this.key = key;
         this.value = value;
       }
-      clone(schema5) {
+      clone(schema6) {
         let { key, value } = this;
-        if (isNode(key)) key = key.clone(schema5);
-        if (isNode(value)) value = value.clone(schema5);
+        if (isNode(key)) key = key.clone(schema6);
+        if (isNode(value)) value = value.clone(schema6);
         return new _Pair(key, value);
       }
       toJSON(_2, ctx) {
@@ -1595,13 +1595,13 @@ var init_YAMLMap = __esm({
       static get tagName() {
         return "tag:yaml.org,2002:map";
       }
-      constructor(schema5) {
-        super(MAP, schema5);
+      constructor(schema6) {
+        super(MAP, schema6);
         this.items = [];
       }
-      static from(schema5, obj, ctx) {
+      static from(schema6, obj, ctx) {
         const { keepUndefined, replacer } = ctx;
-        const map2 = new this(schema5);
+        const map2 = new this(schema6);
         const add = (key, value) => {
           if (typeof replacer === "function") value = replacer.call(obj, key, value);
           else if (Array.isArray(replacer) && !replacer.includes(key)) return;
@@ -1612,8 +1612,8 @@ var init_YAMLMap = __esm({
         } else if (obj && typeof obj === "object") {
           for (const key of Object.keys(obj)) add(key, obj[key]);
         }
-        if (typeof schema5.sortMapEntries === "function") {
-          map2.items.sort(schema5.sortMapEntries);
+        if (typeof schema6.sortMapEntries === "function") {
+          map2.items.sort(schema6.sortMapEntries);
         }
         return map2;
       }
@@ -1681,7 +1681,7 @@ var init_map = __esm({
     map = { collection: "map", default: true, nodeClass: YAMLMap, tag: "tag:yaml.org,2002:map", resolve(map2, onError) {
       if (!isMap(map2)) onError("Expected a mapping for this tag");
       return map2;
-    }, createNode: (schema5, obj, ctx) => YAMLMap.from(schema5, obj, ctx) };
+    }, createNode: (schema6, obj, ctx) => YAMLMap.from(schema6, obj, ctx) };
   }
 });
 
@@ -1704,8 +1704,8 @@ var init_YAMLSeq = __esm({
       static get tagName() {
         return "tag:yaml.org,2002:seq";
       }
-      constructor(schema5) {
-        super(SEQ, schema5);
+      constructor(schema6) {
+        super(SEQ, schema6);
         this.items = [];
       }
       add(value) {
@@ -1745,9 +1745,9 @@ var init_YAMLSeq = __esm({
         if (!ctx) return JSON.stringify(this);
         return stringifyCollection(this, ctx, { blockItemPrefix: "- ", flowChars: { start: "[", end: "]" }, itemIndent: (ctx.indent || "") + "  ", onChompKeep, onComment });
       }
-      static from(schema5, obj, ctx) {
+      static from(schema6, obj, ctx) {
         const { replacer } = ctx;
-        const seq2 = new this(schema5);
+        const seq2 = new this(schema6);
         if (obj && Symbol.iterator in Object(obj)) {
           let i = 0;
           for (let it2 of obj) {
@@ -1773,7 +1773,7 @@ var init_seq = __esm({
     seq = { collection: "seq", default: true, nodeClass: YAMLSeq, tag: "tag:yaml.org,2002:seq", resolve(seq2, onError) {
       if (!isSeq(seq2)) onError("Expected a sequence for this tag");
       return seq2;
-    }, createNode: (schema5, obj, ctx) => YAMLSeq.from(schema5, obj, ctx) };
+    }, createNode: (schema6, obj, ctx) => YAMLSeq.from(schema6, obj, ctx) };
   }
 });
 
@@ -1874,7 +1874,7 @@ var init_int = __esm({
 });
 
 // node_modules/yaml/browser/dist/schema/core/schema.js
-var schema2;
+var schema3;
 var init_schema = __esm({
   "node_modules/yaml/browser/dist/schema/core/schema.js"() {
     init_map();
@@ -1884,7 +1884,7 @@ var init_schema = __esm({
     init_bool();
     init_float();
     init_int();
-    schema2 = [map, seq, string, nullTag, boolTag, intOct, int, intHex, floatNaN, floatExp, float];
+    schema3 = [map, seq, string, nullTag, boolTag, intOct, int, intHex, floatNaN, floatExp, float];
   }
 });
 
@@ -1892,7 +1892,7 @@ var init_schema = __esm({
 function intIdentify2(value) {
   return typeof value === "bigint" || Number.isInteger(value);
 }
-var stringifyJSON, jsonScalars, jsonError, schema3;
+var stringifyJSON, jsonScalars, jsonError, schema4;
 var init_schema2 = __esm({
   "node_modules/yaml/browser/dist/schema/json/schema.js"() {
     init_Scalar();
@@ -1904,7 +1904,7 @@ var init_schema2 = __esm({
       onError(`Unresolved plain scalar ${JSON.stringify(str)}`);
       return str;
     } };
-    schema3 = [map, seq].concat(jsonScalars, jsonError);
+    schema4 = [map, seq].concat(jsonScalars, jsonError);
   }
 });
 
@@ -1973,9 +1973,9 @@ ${cn.comment}` : item.comment;
   } else onError("Expected a sequence for this tag");
   return seq2;
 }
-function createPairs(schema5, iterable, ctx) {
+function createPairs(schema6, iterable, ctx) {
   const { replacer } = ctx;
-  const pairs2 = new YAMLSeq(schema5);
+  const pairs2 = new YAMLSeq(schema6);
   pairs2.tag = "tag:yaml.org,2002:pairs";
   let i = 0;
   if (iterable && Symbol.iterator in Object(iterable)) for (let it2 of iterable) {
@@ -2048,8 +2048,8 @@ var init_omap = __esm({
         }
         return map2;
       }
-      static from(schema5, iterable, ctx) {
-        const pairs2 = createPairs(schema5, iterable, ctx);
+      static from(schema6, iterable, ctx) {
+        const pairs2 = createPairs(schema6, iterable, ctx);
         const omap2 = new this();
         omap2.items = pairs2.items;
         return omap2;
@@ -2069,7 +2069,7 @@ var init_omap = __esm({
         }
       }
       return Object.assign(new YAMLOMap(), pairs2);
-    }, createNode: (schema5, iterable, ctx) => YAMLOMap.from(schema5, iterable, ctx) };
+    }, createNode: (schema6, iterable, ctx) => YAMLOMap.from(schema6, iterable, ctx) };
   }
 });
 
@@ -2162,8 +2162,8 @@ var init_set = __esm({
     init_Pair();
     init_YAMLMap();
     YAMLSet = class _YAMLSet extends YAMLMap {
-      constructor(schema5) {
-        super(schema5);
+      constructor(schema6) {
+        super(schema6);
         this.tag = _YAMLSet.tag;
       }
       add(key) {
@@ -2195,9 +2195,9 @@ var init_set = __esm({
         if (this.hasAllNullValues(true)) return super.toString(Object.assign({}, ctx, { allNullValues: true }), onComment, onChompKeep);
         else throw new Error("Set items must all have null values");
       }
-      static from(schema5, iterable, ctx) {
+      static from(schema6, iterable, ctx) {
         const { replacer } = ctx;
-        const set2 = new this(schema5);
+        const set2 = new this(schema6);
         if (iterable && Symbol.iterator in Object(iterable)) for (let value of iterable) {
           if (typeof replacer === "function") value = replacer.call(iterable, value, value);
           set2.items.push(createPair(value, null, ctx));
@@ -2206,7 +2206,7 @@ var init_set = __esm({
       }
     };
     YAMLSet.tag = "tag:yaml.org,2002:set";
-    set = { collection: "map", identify: (value) => value instanceof Set, nodeClass: YAMLSet, default: false, tag: "tag:yaml.org,2002:set", createNode: (schema5, iterable, ctx) => YAMLSet.from(schema5, iterable, ctx), resolve(map2, onError) {
+    set = { collection: "map", identify: (value) => value instanceof Set, nodeClass: YAMLSet, default: false, tag: "tag:yaml.org,2002:set", createNode: (schema6, iterable, ctx) => YAMLSet.from(schema6, iterable, ctx), resolve(map2, onError) {
       if (isMap(map2)) {
         if (map2.hasAllNullValues(true)) return Object.assign(new YAMLSet(), map2);
         else onError("Set items must all have null values");
@@ -2272,7 +2272,7 @@ var init_timestamp = __esm({
 });
 
 // node_modules/yaml/browser/dist/schema/yaml-1.1/schema.js
-var schema4;
+var schema5;
 var init_schema3 = __esm({
   "node_modules/yaml/browser/dist/schema/yaml-1.1/schema.js"() {
     init_map();
@@ -2288,7 +2288,7 @@ var init_schema3 = __esm({
     init_pairs();
     init_set();
     init_timestamp();
-    schema4 = [map, seq, string, nullTag, trueTag, falseTag, intBin, intOct2, int2, intHex2, floatNaN2, floatExp2, float2, binary, merge, omap, pairs, set, intTime, floatTime, timestamp];
+    schema5 = [map, seq, string, nullTag, trueTag, falseTag, intBin, intOct2, int2, intHex2, floatNaN2, floatExp2, float2, binary, merge, omap, pairs, set, intTime, floatTime, timestamp];
   }
 });
 
@@ -2342,7 +2342,7 @@ var init_tags = __esm({
     init_schema3();
     init_set();
     init_timestamp();
-    schemas2 = /* @__PURE__ */ new Map([["core", schema2], ["failsafe", [map, seq, string]], ["json", schema3], ["yaml11", schema4], ["yaml-1.1", schema4]]);
+    schemas2 = /* @__PURE__ */ new Map([["core", schema3], ["failsafe", [map, seq, string]], ["json", schema4], ["yaml11", schema5], ["yaml-1.1", schema5]]);
     tagsByName = { binary, bool: boolTag, float, floatExp, floatNaN, floatTime, int, intHex, intOct, intTime, map, merge, null: nullTag, omap, pairs, seq, set, timestamp };
     coreKnownTags = { "tag:yaml.org,2002:binary": binary, "tag:yaml.org,2002:merge": merge, "tag:yaml.org,2002:omap": omap, "tag:yaml.org,2002:pairs": pairs, "tag:yaml.org,2002:set": set, "tag:yaml.org,2002:timestamp": timestamp };
   }
@@ -2359,9 +2359,9 @@ var init_Schema = __esm({
     init_tags();
     sortMapEntriesByKey = (a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
     Schema = class _Schema {
-      constructor({ compat, customTags, merge: merge2, resolveKnownTags, schema: schema5, sortMapEntries, toStringDefaults }) {
+      constructor({ compat, customTags, merge: merge2, resolveKnownTags, schema: schema6, sortMapEntries, toStringDefaults }) {
         this.compat = Array.isArray(compat) ? getTags(compat, "compat") : compat ? getTags(null, compat) : null;
-        this.name = typeof schema5 === "string" && schema5 || "core";
+        this.name = typeof schema6 === "string" && schema6 || "core";
         this.knownTags = resolveKnownTags ? coreKnownTags : {};
         this.tags = getTags(customTags, this.name, merge2);
         this.toStringOptions = toStringDefaults ?? null;
@@ -2511,10 +2511,10 @@ var init_Document = __esm({
       addIn(path, value) {
         if (assertCollection(this.contents)) this.contents.addIn(path, value);
       }
-      createAlias(node, name) {
+      createAlias(node, name2) {
         if (!node.anchor) {
           const prev = anchorNames(this);
-          node.anchor = !name || prev.has(name) ? findNewAnchor(name || "a", prev) : name;
+          node.anchor = !name2 || prev.has(name2) ? findNewAnchor(name2 || "a", prev) : name2;
         }
         return new Alias(node.anchor);
       }
@@ -2640,9 +2640,9 @@ var YAMLError, YAMLParseError, YAMLWarning, prettifyError;
 var init_errors = __esm({
   "node_modules/yaml/browser/dist/errors.js"() {
     YAMLError = class extends Error {
-      constructor(name, pos, code2, message) {
+      constructor(name2, pos, code2, message) {
         super();
-        this.name = name;
+        this.name = name2;
         this.code = code2;
         this.message = message;
         this.pos = pos;
@@ -3119,8 +3119,8 @@ function resolveFlowCollection({ composeNode: composeNode2, composeEmptyNode: co
   let cePos = offset;
   if (ce2?.source === expectedEnd) cePos = ce2.offset + ce2.source.length;
   else {
-    const name = fcName[0].toUpperCase() + fcName.substring(1);
-    const msg = atRoot ? `${name} must end with a ${expectedEnd}` : `${name} in block collection must be sufficiently indented and end with a ${expectedEnd}`;
+    const name2 = fcName[0].toUpperCase() + fcName.substring(1);
+    const msg = atRoot ? `${name2} must end with a ${expectedEnd}` : `${name2} in block collection must be sufficiently indented and end with a ${expectedEnd}`;
     onError(offset, atRoot ? "MISSING_CHAR" : "BAD_INDENT", msg);
     if (ce2 && ce2.source.length !== 1) ee2.unshift(ce2);
   }
@@ -3559,28 +3559,28 @@ function composeScalar(ctx, token, tagToken, onError) {
   if (comment) scalar.comment = comment;
   return scalar;
 }
-function findScalarTagByName(schema5, value, tagName, tagToken, onError) {
-  if (tagName === "!") return schema5[SCALAR];
+function findScalarTagByName(schema6, value, tagName, tagToken, onError) {
+  if (tagName === "!") return schema6[SCALAR];
   const matchWithTest = [];
-  for (const tag of schema5.tags) {
+  for (const tag of schema6.tags) {
     if (!tag.collection && tag.tag === tagName) {
       if (tag.default && tag.test) matchWithTest.push(tag);
       else return tag;
     }
   }
   for (const tag of matchWithTest) if (tag.test?.test(value)) return tag;
-  const kt2 = schema5.knownTags[tagName];
+  const kt2 = schema6.knownTags[tagName];
   if (kt2 && !kt2.collection) {
-    schema5.tags.push(Object.assign({}, kt2, { default: false, test: void 0 }));
+    schema6.tags.push(Object.assign({}, kt2, { default: false, test: void 0 }));
     return kt2;
   }
   onError(tagToken, "TAG_RESOLVE_FAILED", `Unresolved tag: ${tagName}`, tagName !== "tag:yaml.org,2002:str");
-  return schema5[SCALAR];
+  return schema6[SCALAR];
 }
-function findScalarTagByTest({ atKey, directives, schema: schema5 }, value, token, onError) {
-  const tag = schema5.tags.find((tag2) => (tag2.default === true || atKey && tag2.default === "key") && tag2.test?.test(value)) || schema5[SCALAR];
-  if (schema5.compat) {
-    const compat = schema5.compat.find((tag2) => tag2.default && tag2.test?.test(value)) ?? schema5[SCALAR];
+function findScalarTagByTest({ atKey, directives, schema: schema6 }, value, token, onError) {
+  const tag = schema6.tags.find((tag2) => (tag2.default === true || atKey && tag2.default === "key") && tag2.test?.test(value)) || schema6[SCALAR];
+  if (schema6.compat) {
+    const compat = schema6.compat.find((tag2) => tag2.default && tag2.test?.test(value)) ?? schema6[SCALAR];
     if (tag.tag !== compat.tag) {
       const ts = directives.tagString(tag.tag);
       const cs = directives.tagString(compat.tag);
@@ -5679,7 +5679,7 @@ var init_browser = __esm({
 
 // runtime/scripts/runtime/scripts/maintenance.mjs
 import { realpathSync } from "node:fs";
-import { resolve as resolve12 } from "node:path";
+import { resolve as resolve13 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // runtime/scripts/lib/result.ts
@@ -5740,22 +5740,22 @@ function parseArgs(argv, valueOptions = []) {
       options.command = argv.slice(index + 1);
       break;
     }
-    const name = token.startsWith("--") ? token.slice(2) : "";
-    if (name === "command" || !["repo", "workspace", "json", ...valueOptions].includes(name)) {
+    const name2 = token.startsWith("--") ? token.slice(2) : "";
+    if (name2 === "command" || !["repo", "workspace", "json", ...valueOptions].includes(name2)) {
       problems.push({ code: "unknown-option", message: `Unknown argument: ${token}`, fix: "Use only documented --options and separate values." });
       continue;
     }
-    if (Object.hasOwn(options, name)) {
+    if (Object.hasOwn(options, name2)) {
       problems.push({ code: "duplicate-option", message: `Repeated option: ${token}`, fix: "Supply each option once." });
     }
-    if (name === "json" || name === "dry-run" || name === "approved-by-user" || name === "refresh" || name === "check" || name === "update" || name === "docs-only" || name === "strict" || name === "require-approved") options[name] = true;
+    if (name2 === "json" || name2 === "dry-run" || name2 === "approved-by-user" || name2 === "refresh" || name2 === "check" || name2 === "update" || name2 === "docs-only" || name2 === "strict" || name2 === "require-approved") options[name2] = true;
     else if (!argv[index + 1] || argv[index + 1].startsWith("--")) {
       problems.push({ code: "missing-value", message: `Missing value for ${token}`, fix: "Supply a nonempty value after the option." });
-    } else if (name === "plans") {
-      options[name] = [argv[++index]];
+    } else if (name2 === "plans") {
+      options[name2] = [argv[++index]];
       if (!argv[index + 1] || argv[index + 1].startsWith("--")) problems.push({ code: "missing-value", message: "--plans requires two files.", fix: "Supply --plans <file> <file>." });
-      else options[name].push(argv[++index]);
-    } else options[name] = argv[++index];
+      else options[name2].push(argv[++index]);
+    } else options[name2] = argv[++index];
   }
   if (options.repo && options.workspace) {
     problems.push({ code: "conflicting-targets", message: "--repo and --workspace are mutually exclusive.", fix: "Select one target mode." });
@@ -5769,12 +5769,12 @@ function parseArgs(argv, valueOptions = []) {
 
 // runtime/scripts/dispatch.ts
 async function dispatch(argv, skill, commands) {
-  const command = Object.keys(commands).find((name) => name.split(" ").every((word, index) => argv[index] === word));
+  const command = Object.keys(commands).find((name2) => name2.split(" ").every((word, index) => argv[index] === word));
   if (!argv.length || argv.length === 1 && argv[0] === "--help") {
     console.log(`Usage: node skills/${skill}/scripts/${skill}.mjs <command> [options]
 
 Available commands:
-${Object.keys(commands).map((name) => `  ${name}`).join("\n")}
+${Object.keys(commands).map((name2) => `  ${name2}`).join("\n")}
 
 Use --help to show this help (exit 0).
 Missing or unsupported arguments are a usage error (exit 3).`);
@@ -7513,49 +7513,49 @@ function matchesType(value, type) {
   if (type === "integer") return Number.isInteger(value);
   return typeof value === type && (type !== "number" || Number.isFinite(value));
 }
-function validateSchema(schema5) {
+function validateSchema(schema6) {
   const problems = [];
   function visit3(node, path) {
-    const invalid4 = (message) => problems.push({ code: "invalid-schema", message, path, fix: "Use the documented schema subset and keyword value types." });
+    const invalid5 = (message) => problems.push({ code: "invalid-schema", message, path, fix: "Use the documented schema subset and keyword value types." });
     if (!object(node)) {
-      invalid4("A schema must be an object.");
+      invalid5("A schema must be an object.");
       return;
     }
     for (const key of Object.keys(node)) {
       if (!keywords.includes(key)) problems.push({ code: "unsupported-keyword", message: `Unsupported schema keyword: ${key}`, path: `${path}/${key}`, fix: `Remove ${key} or extend the tested schema subset in its owning task.` });
     }
     for (const key of ["$schema", "title", "pattern"]) {
-      if (Object.hasOwn(node, key) && typeof node[key] !== "string") invalid4(`${key} must be a string.`);
+      if (Object.hasOwn(node, key) && typeof node[key] !== "string") invalid5(`${key} must be a string.`);
     }
     if (typeof node.pattern === "string") {
       try {
         new RegExp(node.pattern, "u");
       } catch {
-        invalid4(`Invalid pattern: ${node.pattern}`);
+        invalid5(`Invalid pattern: ${node.pattern}`);
       }
     }
     if (Object.hasOwn(node, "type")) {
       const selected = Array.isArray(node.type) ? node.type : [node.type];
-      if (!selected.length || selected.some((type) => !types.includes(type)) || new Set(selected).size !== selected.length) invalid4("type must name unique supported JSON types.");
+      if (!selected.length || selected.some((type) => !types.includes(type)) || new Set(selected).size !== selected.length) invalid5("type must name unique supported JSON types.");
     }
     for (const key of ["minItems", "minLength"]) {
-      if (Object.hasOwn(node, key) && (!Number.isSafeInteger(node[key]) || node[key] < 0)) invalid4(`${key} must be a nonnegative safe integer.`);
+      if (Object.hasOwn(node, key) && (!Number.isSafeInteger(node[key]) || node[key] < 0)) invalid5(`${key} must be a nonnegative safe integer.`);
     }
-    if (Object.hasOwn(node, "enum") && (!Array.isArray(node.enum) || !node.enum.length || new Set(node.enum.map(canonicalJSON)).size !== node.enum.length)) invalid4("enum must be a nonempty array of unique JSON values.");
-    if (Object.hasOwn(node, "required") && (!Array.isArray(node.required) || node.required.some((key) => typeof key !== "string") || new Set(node.required).size !== node.required.length)) invalid4("required must be an array of unique field names.");
+    if (Object.hasOwn(node, "enum") && (!Array.isArray(node.enum) || !node.enum.length || new Set(node.enum.map(canonicalJSON)).size !== node.enum.length)) invalid5("enum must be a nonempty array of unique JSON values.");
+    if (Object.hasOwn(node, "required") && (!Array.isArray(node.required) || node.required.some((key) => typeof key !== "string") || new Set(node.required).size !== node.required.length)) invalid5("required must be an array of unique field names.");
     if (Object.hasOwn(node, "properties")) {
-      if (!object(node.properties)) invalid4("properties must be an object of schemas.");
+      if (!object(node.properties)) invalid5("properties must be an object of schemas.");
       else for (const [key, child] of Object.entries(node.properties)) visit3(child, `${path}/properties/${key}`);
     }
     if (Object.hasOwn(node, "items")) visit3(node.items, `${path}/items`);
-    if (Object.hasOwn(node, "uniqueItems") && typeof node.uniqueItems !== "boolean") invalid4("uniqueItems must be a boolean.");
+    if (Object.hasOwn(node, "uniqueItems") && typeof node.uniqueItems !== "boolean") invalid5("uniqueItems must be a boolean.");
     if (Object.hasOwn(node, "additionalProperties") && typeof node.additionalProperties !== "boolean") visit3(node.additionalProperties, `${path}/additionalProperties`);
   }
-  visit3(schema5, "$");
+  visit3(schema6, "$");
   if (problems.length) throw new CommandError("failed", problems);
 }
-function validateData(schema5, data) {
-  validateSchema(schema5);
+function validateData(schema6, data) {
+  validateSchema(schema6);
   const problems = [];
   function visit3(node, value, path) {
     const problem2 = (code2, message, at2 = path) => problems.push({ code: code2, message, path: at2, fix: "Supply data matching the documented input schema." });
@@ -7585,7 +7585,7 @@ function validateData(schema5, data) {
       }
     }
   }
-  visit3(schema5, data, "$");
+  visit3(schema6, data, "$");
   if (problems.length) throw new CommandError("failed", problems);
 }
 function validateIds(records, path) {
@@ -7692,8 +7692,8 @@ function reject(path) {
     fix: "Review selected command paths and failure-preserving commands, use JSON syntax for marked CI edits, and prove exit codes in disposable controls."
   }]);
 }
-function isIndirectExecutable(executable) {
-  const name = executable.split(/[\\/]/).at(-1).toLowerCase().replace(/\.(exe|cmd|bat)$/, "");
+function isIndirectExecutable(executable2) {
+  const name2 = executable2.split(/[\\/]/).at(-1).toLowerCase().replace(/\.(exe|cmd|bat)$/, "");
   return [
     "set",
     "exit",
@@ -7735,7 +7735,7 @@ function isIndirectExecutable(executable) {
     "pwsh",
     "call",
     "start"
-  ].includes(name);
+  ].includes(name2);
 }
 function integrationCommand(text, path) {
   if (text.includes("\r")) reject(path);
@@ -7794,11 +7794,11 @@ function integrationCommand(text, path) {
     }
     if (first && /^[A-Za-z_][A-Za-z0-9_]*=/.test(word2)) reject(path);
     if (!first) continue;
-    const executable = word2.split(/[\\/]/).at(-1).toLowerCase().replace(/\.(exe|cmd|bat)$/, "");
+    const executable2 = word2.split(/[\\/]/).at(-1).toLowerCase().replace(/\.(exe|cmd|bat)$/, "");
     if (isIndirectExecutable(word2)) reject(path);
     const next = words.indexOf("&&", index + 1);
     const args = words.slice(index + 1, next === -1 ? words.length : next);
-    if ((executable === "npx" || executable === "npm" && args.some((arg) => ["exec", "x"].includes(arg))) && args.some((arg) => /^--call(?:=|$)|^-[^-]*c/.test(arg))) reject(path);
+    if ((executable2 === "npx" || executable2 === "npm" && args.some((arg) => ["exec", "x"].includes(arg))) && args.some((arg) => /^--call(?:=|$)|^-[^-]*c/.test(arg))) reject(path);
     first = false;
   }
   return words;
@@ -7980,12 +7980,12 @@ var project_schema_default = {
 function reject2(code2, path, message, status = "failed") {
   throw new CommandError(status, [{ code: code2, path, message, fix: "Review the version 1 project contract and its authoritative source pointers." }]);
 }
-async function packageManifestPath(root, cwd, name) {
+async function packageManifestPath(root, cwd, name2) {
   let directory = cwd;
-  if (name === "npm" || name === "yarn") {
+  if (name2 === "npm" || name2 === "yarn") {
     while (directory !== root) {
       const entries = await readdir3(directory);
-      if (entries.includes("package.json") || name === "npm" && entries.includes("node_modules")) break;
+      if (entries.includes("package.json") || name2 === "npm" && entries.includes("node_modules")) break;
       directory = dirname3(directory);
     }
   }
@@ -7998,23 +7998,23 @@ async function leafCommand(root, command, stack = [], discovery = false) {
   if (command.timeoutMs !== void 0 && (!Number.isSafeInteger(command.timeoutMs) || command.timeoutMs <= 0)) reject2("invalid-command", command.cwd, "Timeout must be a positive safe integer.");
   const commands = [];
   const configPaths = [];
-  async function visit3(executable, args) {
-    const names = [executable, ...args].map((word) => word.split(/[\\/]/).at(-1).toLowerCase().replace(/\.(exe|cmd|bat)$/, ""));
-    const [name] = names;
-    if (names.includes("bstack-check.mjs") || ["repo-audit.mjs", "maintenance.mjs"].some((entry) => names.includes(entry)) && args.some((arg, i) => arg === "evidence" && args[i + 1] === "validate" || arg === "docs" && ["check", "generate"].includes(args[i + 1]))) {
+  async function visit3(executable2, args) {
+    const names2 = [executable2, ...args].map((word) => word.split(/[\\/]/).at(-1).toLowerCase().replace(/\.(exe|cmd|bat)$/, ""));
+    const [name2] = names2;
+    if (names2.includes("bstack-check.mjs") || ["repo-audit.mjs", "maintenance.mjs"].some((entry) => names2.includes(entry)) && args.some((arg, i) => arg === "evidence" && args[i + 1] === "validate" || arg === "docs" && ["check", "generate"].includes(args[i + 1]))) {
       reject2("recursive-check", command.cwd, "Leaf commands cannot invoke aggregate maintenance validation.");
     }
-    if (isIndirectExecutable(executable)) reject2("unsupported-leaf", executable, "Shell programs and command wrappers cannot declare a verifiable leaf command.");
-    if (!["npm", "pnpm", "yarn"].includes(name)) {
-      commands.push({ executable, args, cwd: relative4(root, cwd) || "." });
+    if (isIndirectExecutable(executable2)) reject2("unsupported-leaf", executable2, "Shell programs and command wrappers cannot declare a verifiable leaf command.");
+    if (!["npm", "pnpm", "yarn"].includes(name2)) {
+      commands.push({ executable: executable2, args, cwd: relative4(root, cwd) || "." });
       return;
     }
     let script;
     if ((args.length === 1 || discovery) && ["test", "start", "stop", "restart"].includes(args[0])) script = args[0];
     else if (args[0] === "run" && (args.length === 2 || discovery && args.length >= 2)) script = args[1];
     else if (args.length === 1 && ["--version", "-v"].includes(args[0])) return;
-    else reject2("unsupported-leaf", executable, "Package script leaves support run <script>, lifecycle aliases and --version only.");
-    const path = await packageManifestPath(root, cwd, name);
+    else reject2("unsupported-leaf", executable2, "Package script leaves support run <script>, lifecycle aliases and --version only.");
+    const path = await packageManifestPath(root, cwd, name2);
     const packageDirectory = dirname3(path);
     configPaths.push(path);
     const scripts = inspectJSON(await readFile3(path, "utf8")).value.scripts ?? {};
@@ -8216,10 +8216,10 @@ async function run2(options) {
       });
       if (!terms.has(context)) terms.set(context, /* @__PURE__ */ new Map());
       for (const entry of entries) {
-        const name = entry.term.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
-        const previous = terms.get(context).get(name);
+        const name2 = entry.term.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+        const previous = terms.get(context).get(name2);
         if (previous) problems.push({ code: "duplicate-term", path, message: `Duplicate term ${entry.term} in context ${context}; first declared in ${previous}.`, fix: "Keep one canonical entry within this context." });
-        else terms.get(context).set(name, path);
+        else terms.get(context).set(name2, path);
       }
     }
   }
@@ -8271,10 +8271,10 @@ import { access, stat as stat6 } from "node:fs/promises";
 import { dirname as dirname4, join as join6 } from "node:path";
 import { performance } from "node:perf_hooks";
 var outputLimit = 65536;
-async function selectCommand(executable, args, { platform = process.platform, env = process.env, node = process.execPath } = {}) {
-  if (executable === "node") return { executable: node, args };
-  if (platform !== "win32") return { executable, args };
-  const manager = /^(npm|pnpm|yarn)(?:\.cmd)?$/i.exec(executable)?.[1].toLowerCase();
+async function selectCommand(executable2, args, { platform = process.platform, env = process.env, node = process.execPath } = {}) {
+  if (executable2 === "node") return { executable: node, args };
+  if (platform !== "win32") return { executable: executable2, args };
+  const manager = /^(npm|pnpm|yarn)(?:\.cmd)?$/i.exec(executable2)?.[1].toLowerCase();
   if (manager) {
     const entry = { npm: "npm-cli.js", pnpm: "pnpm.cjs", yarn: "yarn.js" }[manager];
     const candidates = [
@@ -8292,10 +8292,10 @@ async function selectCommand(executable, args, { platform = process.platform, en
     }
     throw new CommandError("blocked", [{ code: `${manager}-cli-unavailable`, message: `The ${manager} JavaScript CLI could not be resolved.`, fix: manager === "npm" ? "Install npm alongside Node or set npm_execpath to npm-cli.js." : `Install ${manager} alongside Node or make its JavaScript CLI available on PATH.` }]);
   }
-  if (/\.(cmd|bat)$/i.test(executable)) {
+  if (/\.(cmd|bat)$/i.test(executable2)) {
     throw new CommandError("blocked", [{ code: "command-file-unsupported", message: "Command-file launchers cannot run without a shell.", fix: "Select the tool executable or its JavaScript entry point with node." }]);
   }
-  return { executable, args };
+  return { executable: executable2, args };
 }
 async function runCommand(target, command, { signal, env = process.env, outputLimitBytes = outputLimit, exactOutput = false } = {}) {
   const timeoutMs = command.timeoutMs ?? 12e4;
@@ -8335,8 +8335,8 @@ async function capture(command, { cwd, timeoutMs, signal, env, outputLimitBytes,
     error = failure.message;
   });
   let finish;
-  const completion = new Promise((resolve13) => {
-    finish = resolve13;
+  const completion = new Promise((resolve14) => {
+    finish = resolve14;
   });
   child.on("close", (code2, exitSignal2) => finish([code2, exitSignal2]));
   const cleanupFailed = (message) => {
@@ -8349,15 +8349,15 @@ async function capture(command, { cwd, timeoutMs, signal, env, outputLimitBytes,
   const stop = () => {
     if (!child.pid) return;
     if (process.platform === "win32") {
-      cleanup = new Promise((resolve13) => {
+      cleanup = new Promise((resolve14) => {
         const killer = spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { shell: false, stdio: "ignore" });
         killer.on("error", (failure) => {
           cleanupFailed(failure.message);
-          resolve13();
+          resolve14();
         });
         killer.on("close", (code2) => {
           if (code2 !== 0) cleanupFailed("Process-tree cleanup failed.");
-          resolve13();
+          resolve14();
         });
       });
     } else {
@@ -8557,10 +8557,10 @@ async function projectState(root, watchDirectory = () => {
   const records = [];
   async function walk(directory, prefix = "") {
     watchDirectory(directory);
-    for (const name of (await readdir4(directory)).sort()) {
-      if (name === ".git") continue;
-      const path = prefix + name;
-      const file = join7(directory, name);
+    for (const name2 of (await readdir4(directory)).sort()) {
+      if (name2 === ".git") continue;
+      const path = prefix + name2;
+      const file = join7(directory, name2);
       const info = await lstat3(file);
       const content = info.isSymbolicLink() ? await readlink3(file) : info.isFile() ? hashBytes(await readFile5(file)) : null;
       records.push({ path, mode: info.mode, content });
@@ -8791,9 +8791,9 @@ async function previousPolicy(root, base, contractPath2, inventory, priorPath, c
     const tab = raw.indexOf("	");
     if (tab < 0) continue;
     const [mode, kind] = raw.slice(0, tab).split(" ");
-    const name = raw.slice(tab + 1);
-    entries?.set(name, { mode, kind });
-    if (kind !== "tree") paths.push(name);
+    const name2 = raw.slice(tab + 1);
+    entries?.set(name2, { mode, kind });
+    if (kind !== "tree") paths.push(name2);
   }
   if (cache && entries) cache.entries = entries;
   const removed = new Set(inventory.changes.filter((change) => change.status === "D" || change.status.startsWith("R")).map((change) => change.oldPath ?? change.path));
@@ -9014,10 +9014,10 @@ async function checkCommandPaths(target, checks, paths = [], cache) {
   }
   const known = new Set([...paths, ...files, ...lsFiles, ...headTree].filter(Boolean));
   return new Map(await Promise.all(checks.map(async (check) => {
-    const name = check.command.executable.split(/[\\/]/).at(-1).toLowerCase().replace(/\.(exe|cmd|bat)$/, "");
+    const name2 = check.command.executable.split(/[\\/]/).at(-1).toLowerCase().replace(/\.(exe|cmd|bat)$/, "");
     const resolved = { commands: [check.command], configPaths: [] };
-    if (["npm", "pnpm", "yarn"].includes(name)) {
-      resolved.configPaths.push(await packageManifestPath(target.root, await resolvePath(target.root, check.command.cwd), name));
+    if (["npm", "pnpm", "yarn"].includes(name2)) {
+      resolved.configPaths.push(await packageManifestPath(target.root, await resolvePath(target.root, check.command.cwd), name2));
       try {
         const aliases = await leafCommand(target.root, check.command, [], true);
         resolved.commands.push(...aliases.commands);
@@ -9027,9 +9027,9 @@ async function checkCommandPaths(target, checks, paths = [], cache) {
     }
     const named = (await Promise.all(resolved.commands.map(async (command) => {
       const cwd = await resolvePath(target.root, command.cwd);
-      const executable = command.executable.includes("/") || command.executable.includes("\\") ? [command.executable] : [];
+      const executable2 = command.executable.includes("/") || command.executable.includes("\\") ? [command.executable] : [];
       const arguments_ = [...command.args, ...command.versionArgs ?? []].map((arg) => arg.startsWith("-") ? arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : "" : arg);
-      return [...executable, ...arguments_].filter(Boolean).flatMap((input2) => [resolve7(target.root, command.cwd, input2), resolve7(cwd, input2)]);
+      return [...executable2, ...arguments_].filter(Boolean).flatMap((input2) => [resolve7(target.root, command.cwd, input2), resolve7(cwd, input2)]);
     }))).flat();
     const internal = [...resolved.configPaths, ...named].filter((path) => isInside(target.root, path));
     const actual = await Promise.all(internal.map((path) => resolvePath(target.root, relative6(target.root, path) || ".", void 0, true)));
@@ -9067,7 +9067,7 @@ async function run5(options) {
   }
   const target = await resolveTarget(options);
   const phase = options.phase ?? "after";
-  const schema5 = JSON.parse(await readFile6(new URL("../schemas/check-plan.json", import.meta.url), "utf8"));
+  const schema6 = JSON.parse(await readFile6(new URL("../schemas/check-plan.json", import.meta.url), "utf8"));
   let plan;
   let validatedPlanContentHash;
   try {
@@ -9078,7 +9078,7 @@ async function run5(options) {
     if (error instanceof CommandError) throw error;
     throw new CommandError("failed", [{ code: "invalid-check-plan", message: "Check plan must be readable JSON.", fix: "Supply a plan following schemas/check-plan.json." }]);
   }
-  validateData(schema5, plan);
+  validateData(schema6, plan);
   if (options["prior-run"] && !["bug-fix", "refactor"].includes(plan.changeKind)) {
     throw new CommandError("usage-error", [{ code: "unexpected-prior-run", message: "Only bug fixes and refactors use prior runs.", fix: "Omit --prior-run for this change kind." }]);
   }
@@ -9812,13 +9812,13 @@ function meaningful(text, excerpt, path) {
       }
       if (text[i] === "\n" && heredocs.length) {
         let end = i + 1;
-        for (const { delimiter, tabs } of heredocs) {
+        for (const { delimiter: delimiter2, tabs } of heredocs) {
           while (end < text.length) {
             const newline = text.indexOf("\n", end);
             const next = newline < 0 ? text.length : newline + 1;
             const line = text.slice(end, newline < 0 ? text.length : newline).replace(/\r$/, "");
             end = next;
-            if ((tabs ? line.replace(/^\t*/, "") : line) === delimiter) break;
+            if ((tabs ? line.replace(/^\t*/, "") : line) === delimiter2) break;
           }
         }
         protect(i + 1, end);
@@ -9827,11 +9827,11 @@ function meaningful(text, excerpt, path) {
         continue;
       }
       if (!expression && (i === 0 || text[i - 1] === "\n")) {
-        const delimiter = text.slice(i).match(/^[ \t]*(`{3,}|~{3,})([^\r\n]*)/);
-        if (delimiter && (!fence || delimiter[1][0] === fence[0] && delimiter[1].length >= fence.length && !delimiter[2].trim())) {
-          language = fence ? sourceLanguage : delimiter[2].trim().split(/\s+/)[0];
-          fence = fence ? null : delimiter[1];
-          i += delimiter[0].length;
+        const delimiter2 = text.slice(i).match(/^[ \t]*(`{3,}|~{3,})([^\r\n]*)/);
+        if (delimiter2 && (!fence || delimiter2[1][0] === fence[0] && delimiter2[1].length >= fence.length && !delimiter2[2].trim())) {
+          language = fence ? sourceLanguage : delimiter2[2].trim().split(/\s+/)[0];
+          fence = fence ? null : delimiter2[1];
+          i += delimiter2[0].length;
           continue;
         }
       }
@@ -10065,7 +10065,7 @@ async function run6(options) {
   const affectedRules = contracts.flatMap((contract) => contract.rules.filter((rule) => mapping.mappings.some((item) => item.ruleIds.includes(rule.id) || item.path === rule.path)));
   const checkCache = {
     head: assessment.repo === "." ? void 0 : inventory.head,
-    headTree: assessment.repo !== "." && inventory.head === inventory.base.objectId && baseCache.entries ? [...baseCache.entries.entries()].filter(([, entry]) => entry.kind !== "tree").map(([name]) => name) : void 0
+    headTree: assessment.repo !== "." && inventory.head === inventory.base.objectId && baseCache.entries ? [...baseCache.entries.entries()].filter(([, entry]) => entry.kind !== "tree").map(([name2]) => name2) : void 0
   };
   const commandPaths = await checkCommandPaths(target, contracts.flatMap((contract) => contract.checks), inventory.paths, checkCache);
   const requiredChecks = contracts.flatMap((contract) => contract.checks.filter((check) => affectedRules.some((rule) => rule.checkIds.includes(check.id)) || commandPaths.get(check).some((path) => inventory.paths.includes(path)) || inventory.paths.some((path) => check.inputScopes.some((scope) => matchesPath(pathGlob(scope), path))) || inventory.paths.includes(proposed.path) || inventory.paths.includes(previous?.path))).filter((check, i, all) => all.findIndex((item) => equal(item, check)) === i);
@@ -10137,13 +10137,17 @@ async function run6(options) {
 }
 
 // runtime/scripts/commands/sweep.ts
-import { readdir as readdir7, readFile as readFile13, stat as stat8 } from "node:fs/promises";
-import { join as join14 } from "node:path";
+import { readdir as readdir7, readFile as readFile15, stat as stat9 } from "node:fs/promises";
+import { join as join15 } from "node:path";
 
 // runtime/scripts/commands/kit-check.ts
 import { spawnSync as spawnSync4 } from "node:child_process";
-import { cp, readdir as readdir5, readFile as readFile9, rm, writeFile as writeFile4 } from "node:fs/promises";
-import { basename as basename3, join as join12, resolve as resolve9 } from "node:path";
+import { cp, readdir as readdir5, readFile as readFile11, rm, writeFile as writeFile4 } from "node:fs/promises";
+import { basename as basename3, join as join13, resolve as resolve10 } from "node:path";
+
+// runtime/scripts/lib/validation-conformance.ts
+import { readFile as readFile10, realpath as realpath5 } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
 
 // runtime/scripts/lib/kit.ts
 import { readFileSync } from "node:fs";
@@ -10740,11 +10744,326 @@ function managedFiles(plan) {
   return [...kitFiles(plan), { path: `.claude/skills/verify-${plan.app}/SKILL.md`, content: pointerDocument(plan) }];
 }
 
+// runtime/scripts/lib/validation-command.ts
+import { access as access2, constants, readFile as readFile9, stat as stat8 } from "node:fs/promises";
+import { delimiter, join as join12, resolve as resolve9 } from "node:path";
+async function executable(path) {
+  try {
+    await access2(path, constants.X_OK);
+    return (await stat8(path)).isFile();
+  } catch {
+    return false;
+  }
+}
+async function onPath(root, name2, npm) {
+  if (/[\\/]/.test(name2)) return executable(await resolveFilePath(root, name2));
+  const directories = (process.env.PATH ?? "").split(delimiter);
+  if (npm) directories.unshift(join12(root, "node_modules", ".bin"));
+  const extensions = process.platform === "win32" ? ["", ...(process.env.PATHEXT ?? ".EXE;.CMD").split(";")] : [""];
+  for (const directory of directories) {
+    for (const extension of extensions) {
+      if (await executable(resolve9(root, directory, name2 + extension))) return true;
+    }
+  }
+  return false;
+}
+function makeRules(contents) {
+  const rules = /* @__PURE__ */ new Map();
+  let commands = [];
+  for (const line of contents.split(/\r?\n/)) {
+    if (line.startsWith("	")) {
+      if (line.trim() && !line.trim().startsWith("#")) commands.push(line.trim().replace(/^[@+-]+/, "").replaceAll("$(MAKE)", "make"));
+      continue;
+    }
+    const rule = /^([^:#=]+):([^;#]*)(?:;([^#]*))?/.exec(line);
+    if (!rule) continue;
+    commands = rule[2].trim().split(/\s+/).filter(Boolean).map((name2) => `make ${name2}`);
+    if (rule[3]?.trim()) commands.push(rule[3]);
+    for (const target of rule[1].trim().split(/\s+/)) rules.set(target, commands);
+  }
+  return rules;
+}
+async function checkValidationCommands(root, validation) {
+  const selective = validation.selective?.trim().replace(/\s+/g, " ");
+  let rules;
+  let scripts;
+  for (const mode of ["full", "selective"]) {
+    const entry = validation[mode];
+    if (!entry) continue;
+    const path = `$/validation/${mode}`;
+    const invalid5 = (name2) => {
+      throw new CommandError("failed", [{ code: "validation-command", path, message: `Cannot resolve ${name2} for ${mode} validation (${entry}).`, fix: "Install the executable or restore the referenced script or target and rerun kit check." }]);
+    };
+    const filtered = () => {
+      throw new CommandError("failed", [{ code: "filtered-full", path, message: `Full validation invokes the selector ${selective}.`, fix: "Run the complete suite directly, without the selective entry point." }]);
+    };
+    const visiting = /* @__PURE__ */ new Set();
+    const resolved = /* @__PURE__ */ new Set();
+    async function check(command, npm = false) {
+      for (const part of command.split("&&")) {
+        const args = (part.match(/"[^"]*"|'[^']*'|[^\s]+/g) ?? []).map((word) => word.replace(/^(['"])(.*)\1$/, "$2"));
+        const [tool, first, second] = args;
+        const key = args.join(" ");
+        if (mode === "full" && selective && (key === selective || key.startsWith(selective + " "))) filtered();
+        if (resolved.has(key)) continue;
+        if (!tool || visiting.has(key) || !await onPath(root, tool, npm)) invalid5(key || command);
+        visiting.add(key);
+        if (tool === "npm" && ["run", "run-script", "test", "t", "start"].includes(first)) {
+          const id = first.startsWith("run") ? second : first === "t" ? "test" : first;
+          scripts ??= inspectJSON(await readFile9(await resolveFilePath(root, "package.json"), "utf8")).value?.scripts;
+          const body = scripts?.[id];
+          if (typeof body === "string" && body.trim()) await check(body, true);
+          else invalid5(key);
+        } else if (tool === "make") {
+          rules ??= makeRules(await readFile9(await resolveFilePath(root, "Makefile"), "utf8"));
+          const targets = args.slice(1).filter((arg) => !arg.startsWith("-") && !arg.includes("="));
+          if (!targets.length) invalid5(key);
+          for (const target of targets) {
+            if (mode === "full" && selective === `make ${target}`) filtered();
+            const commands = rules.get(target) ?? invalid5(`make ${target}`);
+            for (const recipe of commands) {
+              if (/^(?:make|npm|node|python[\d.]*|bash|sh|ruby|\.\/)\b/.test(recipe)) await check(recipe, npm);
+            }
+          }
+        } else if (/^(?:node|python[\d.]*|bash|sh|ruby)$/.test(tool) && first && !first.startsWith("-")) {
+          if (!(await stat8(await resolveFilePath(root, first))).isFile()) invalid5(first);
+        }
+        visiting.delete(key);
+        resolved.add(key);
+      }
+    }
+    try {
+      await check(entry);
+    } catch (error) {
+      if (error instanceof CommandError && ["filtered-full", "validation-command"].includes(error.problems[0].code)) throw error;
+      invalid5(error instanceof Error ? error.message : String(entry));
+    }
+  }
+}
+
+// runtime/schemas/validation-evidence.schema.json
+var validation_evidence_schema_default = {
+  title: "Repository validation evidence version 1",
+  type: "object",
+  additionalProperties: false,
+  required: ["schema_version", "mode", "base_sha", "head_sha", "selected", "executed", "skipped", "full_fallback", "result"],
+  properties: {
+    schema_version: { const: 1 },
+    mode: { enum: ["full", "selective"] },
+    base_sha: { type: "string", pattern: "^(?!0{40}$)[0-9a-f]{40}$" },
+    head_sha: { type: "string", pattern: "^(?!0{40}$)[0-9a-f]{40}$" },
+    selected: { type: "array", minItems: 1, uniqueItems: true, items: { type: "string", pattern: "\\S" } },
+    executed: { type: "array", uniqueItems: true, items: { type: "string", pattern: "\\S" } },
+    skipped: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "reason"],
+        properties: {
+          name: { type: "string", pattern: "\\S" },
+          reason: { type: "string", pattern: "\\S" }
+        }
+      }
+    },
+    full_fallback: { type: "boolean" },
+    result: { enum: ["passed", "failed", "blocked"] },
+    reports: {
+      type: "array",
+      uniqueItems: true,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["format", "path"],
+        properties: {
+          format: { enum: ["ctrf", "junit", "native"] },
+          path: { type: "string", pattern: "\\S" }
+        }
+      }
+    }
+  }
+};
+
+// runtime/scripts/lib/validation-evidence.ts
+function invalid3(code2, path, message) {
+  throw new CommandError("failed", [{ code: code2, path, message, fix: "Run the required checks for the trusted base and head and record their actual outcomes." }]);
+}
+function validateValidationEvidence(input2, expected) {
+  validateData(validation_evidence_schema_default, input2);
+  const record = input2;
+  if (record.full_fallback && record.mode !== "full") invalid3("invalid-fallback", "$/full_fallback", "Fallback must report full mode.");
+  if (expected) {
+    const requested = record.full_fallback ? "selective" : record.mode;
+    if (requested !== expected.mode) invalid3("unexpected-mode", "$/mode", "Mode and fallback must match the trusted request.");
+    for (const field of ["base_sha", "head_sha"]) {
+      if (record[field] !== expected[field]) invalid3("stale-evidence", `$/${field}`, `Expected ${field} to match the trusted comparison.`);
+    }
+  }
+  const selected = new Set(record.selected);
+  const executed = new Set(record.executed);
+  const skipped = /* @__PURE__ */ new Set();
+  for (const name2 of executed) {
+    if (!selected.has(name2)) invalid3("unselected-execution", "$/executed", `Executed check was not selected: ${name2}.`);
+  }
+  for (const [index, { name: name2 }] of record.skipped.entries()) {
+    if (skipped.has(name2) || executed.has(name2)) invalid3("conflicting-skip", `$/skipped/${index}/name`, `Check already recorded: ${name2}.`);
+    skipped.add(name2);
+  }
+  for (const name2 of selected) {
+    if (!executed.has(name2) && (record.result === "passed" || !skipped.has(name2))) {
+      invalid3("missing-execution", "$/executed", `Selected check did not run: ${name2}. Report a non-passing result and a skip reason.`);
+    }
+  }
+  if (record.result === "passed") {
+    if (record.mode === "full" && skipped.size) invalid3("incomplete-full", "$/skipped", "A full pass cannot skip checks.");
+    for (const name2 of expected?.mandatory ?? []) {
+      if (!executed.has(name2)) invalid3("missing-mandatory", "$/executed", `Mandatory check did not run: ${name2}.`);
+    }
+  }
+  return record;
+}
+
+// runtime/scripts/lib/validation-conformance.ts
+var kinds = ["full", "source", "unknown", "unresolved", "protected", "fault"];
+var name = { type: "string", pattern: "\\S" };
+var names = { type: "array", items: name, uniqueItems: true, minItems: 1 };
+var schema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["base_sha", "head_sha", "validation", "suite", "core", "sources", "runs"],
+  properties: {
+    base_sha: name,
+    head_sha: name,
+    validation: { type: "object" },
+    suite: names,
+    core: names,
+    sources: names,
+    runs: { type: "array", items: {
+      type: "object",
+      additionalProperties: false,
+      required: ["kind", "command", "trace", "filtered", "executed", "exit", "evidence"],
+      properties: {
+        kind: { enum: [...kinds] },
+        path: name,
+        affected: names,
+        command: name,
+        filtered: { type: "boolean" },
+        trace: { type: "array", items: name },
+        executed: { ...names, minItems: 0 },
+        exit: { type: "integer" },
+        failed: name,
+        evidence: { type: "object" }
+      }
+    } }
+  }
+};
+function fail(code2, path, message, fix) {
+  throw new CommandError("failed", [{ code: code2, path, message, fix }]);
+}
+async function observations(root, input2) {
+  const file = await realpath5(input2).catch(() => null);
+  if (!file || isInside(root, file)) fail("validation-required", input2, "Expected trusted observations outside the repository.", "Pass an independent runner capture with --input.");
+  let data;
+  try {
+    data = inspectJSON(await readFile10(file, "utf8")).value;
+  } catch (error) {
+    if (error instanceof CommandError) throw error;
+    fail("invalid-input", input2, "Cannot read validation observations.", "Supply a readable JSON capture from the trusted runner.");
+  }
+  validateData(schema, data);
+  return data;
+}
+function checkRun(run14, trusted, mandatory, affected) {
+  const { validation, suite, base_sha, head_sha } = trusted;
+  const path = run14.path ?? run14.kind;
+  const selective = run14.kind !== "full" && validation.selective;
+  const protectedSource = run14.path && covers(validation.protectedPaths ?? [], run14.path);
+  const fallback = Boolean(selective && (protectedSource || ["unknown", "unresolved", "protected"].includes(run14.kind)));
+  const full = !selective || fallback;
+  const command = selective || validation.full;
+  if (run14.command !== command || [126, 127].includes(run14.exit)) {
+    fail("validation-command", path, `Expected a runnable ${command}, observed ${run14.command} (exit ${run14.exit}).`, "Restore the trusted entry point and rerun the probe.");
+  }
+  const record = validateValidationEvidence(run14.evidence, { base_sha, head_sha, mode: selective ? "selective" : "full", mandatory });
+  if (record.full_fallback !== fallback || fallback && !run14.trace.includes(validation.full)) {
+    fail("validation-fallback", path, `Unexpected fallback for ${run14.kind}.`, "Run and trace the trusted full command for unknown files, unresolved bases and protected changes.");
+  }
+  const fullTrace = fallback ? run14.trace.slice(run14.trace.indexOf(validation.full) + 1) : run14.trace;
+  if (full && (run14.filtered || validation.selective && fullTrace.some((entry) => entry === validation.selective || entry.startsWith(validation.selective + " ")))) {
+    fail("filtered-full", path, "The full suite invoked selective filtering.", "Remove selector calls from the full command and run the complete suite directly.");
+  }
+  if (run14.kind === "fault") {
+    if (run14.exit <= 0 || record.result !== "failed" || !run14.failed || !affected.includes(run14.failed) || !run14.executed.includes(run14.failed)) {
+      fail("seeded-fault-missed", path, "No affected check caught the seeded defect.", "Seed the defect in a covered file and capture the failing check after a passing control.");
+    }
+  } else if (run14.exit !== 0 || run14.failed || record.result !== "passed") {
+    fail("validation-failed", path, `The clean ${run14.kind} probe did not pass.`, "Repair the failing checks and repeat the clean control.");
+  }
+  for (const id of /* @__PURE__ */ new Set([...record.selected, ...run14.executed])) {
+    if (!record.executed.includes(id) || !run14.executed.includes(id)) {
+      fail("missing-execution", path, `Execution of ${id} does not match the selected checks and runner observations.`, "Run every selected check and record the actual execution.");
+    }
+    if (!suite.includes(id)) fail("incomplete-suite", path, `Check ${id} is outside the trusted full suite.`, "Include every validation check in the independent suite inventory.");
+  }
+  for (const id of full ? suite : [...mandatory, ...affected]) {
+    if (run14.executed.includes(id)) continue;
+    const code2 = mandatory.includes(id) ? "missing-mandatory" : full ? "incomplete-suite" : "missing-dependent";
+    fail(code2, path, `${run14.kind} omitted required check ${id}.`, "Run all core and transitively affected tests, or run the complete trusted suite.");
+  }
+}
+async function checkValidation(root, plan, files, input2) {
+  const policy = plan.validation;
+  if (!policy && !input2) return;
+  const trusted = input2 && await observations(root, input2);
+  if (!policy || trusted && !isDeepStrictEqual(trusted.validation, policy)) {
+    fail("validation-policy", kitDirectory(plan.app), "The kit changed or removed the trusted validation policy.", "Restore the approved base policy and run trusted full validation before approving any change.");
+  }
+  await checkValidationCommands(root, policy);
+  if (!trusted) fail("validation-required", kitDirectory(plan.app), "Native validation has no independent observations.", "Supply trusted validation probes from outside the repository with --input.");
+  const head = readGit(root, ["rev-parse", "--verify", "HEAD"]);
+  if (head.status !== 0 || head.stdout.trim() !== trusted.head_sha) {
+    fail("stale-evidence", "head_sha", "The observed head differs from the checkout.", "Capture validation for the current checkout.");
+  }
+  const mandatory = [.../* @__PURE__ */ new Set([...trusted.core, ...policy.mandatory ?? []])];
+  const sources = files.filter((path) => covers(trusted.sources, path));
+  const required = policy.selective ? kinds : ["full", "fault"];
+  for (const kind of required) {
+    if (kind !== "source" && !trusted.runs.some((run14) => run14.kind === kind)) {
+      fail("validation-required", kind, `Missing ${kind} probe.`, `Capture the ${kind} case with the trusted runner.`);
+    }
+  }
+  const dependencies = /* @__PURE__ */ new Map();
+  for (const run14 of trusted.runs) {
+    if (!required.includes(run14.kind)) fail("unexpected-mode", run14.kind, "Unexpected selective probe for a full-only kit.", "Use the approved full command.");
+    if (run14.kind !== "source") continue;
+    if (!run14.path || !sources.includes(run14.path) || dependencies.has(run14.path) || !run14.affected?.length) {
+      fail("uncovered-source", run14.path ?? "source", "Expected one independent affected set per source.", "Resolve the native dependency closure or require full validation.");
+    }
+    dependencies.set(run14.path, run14.affected);
+  }
+  for (const path of sources) {
+    if (policy.selective && !dependencies.has(path)) {
+      fail("uncovered-source", path, `No affected tests established for ${path}.`, "Require full validation until the native selector covers this source.");
+    }
+  }
+  for (const run14 of trusted.runs) {
+    if (run14.kind === "fault" && (!run14.path || !sources.includes(run14.path))) {
+      fail("seeded-fault-invalid", run14.path ?? "fault", "The seeded defect has no covered source.", "Seed a file in the trusted source inventory.");
+    }
+    checkRun(run14, trusted, mandatory, dependencies.get(run14.path ?? "") ?? trusted.suite);
+  }
+  const status = readGit(root, ["status", "--porcelain", "--untracked-files=all"]);
+  if (status.status !== 0 || status.stdout) {
+    fail("stale-evidence", "head_sha", "Working files differ from the observed revision or cannot be verified.", "Check a clean checkout of the captured head.");
+  }
+  return { sources: sources.length, probes: trusted.runs.length, head_sha: trusted.head_sha };
+}
+
 // runtime/scripts/commands/kit-check.ts
 var testTimeoutMs = 18e5;
 var repair = "If the product changed, edit the kit plan and run kit scaffold --update; if the file was edited by hand, restore it the same way, then re-drive the feature with kit prove.";
 async function readIfPresent(root, path) {
-  return readFile9(await resolveFilePath(root, path), "utf8").catch((error) => error.code === "ENOENT" ? null : Promise.reject(error));
+  return readFile11(await resolveFilePath(root, path), "utf8").catch((error) => error.code === "ENOENT" ? null : Promise.reject(error));
 }
 function firstDifference(expected, actual) {
   const wanted = expected.split("\n");
@@ -10752,7 +11071,7 @@ function firstDifference(expected, actual) {
   return wanted.findIndex((line, index) => line !== found[index]) + 1 || wanted.length + 1;
 }
 function passes(root, commands) {
-  return commands.every((spec) => spawnSync4(spec.command[0], spec.command.slice(1), { cwd: resolve9(root, spec.cwd ?? "."), env: { ...process.env, NODE_TEST_CONTEXT: void 0, ...spec.env }, stdio: "ignore", timeout: testTimeoutMs }).status === 0);
+  return commands.every((spec) => spawnSync4(spec.command[0], spec.command.slice(1), { cwd: resolve10(root, spec.cwd ?? "."), env: { ...process.env, NODE_TEST_CONTEXT: void 0, ...spec.env }, stdio: "ignore", timeout: testTimeoutMs }).status === 0);
 }
 async function seededFault(root, selection, problems) {
   const fault = selection.seededFault;
@@ -10764,11 +11083,11 @@ async function seededFault(root, selection, problems) {
   if (!original?.includes(fault.find)) return problem2("seeded-fault-invalid", `${fault.path} does not contain the seeded fault's find text.`, "Point seededFault at text that exists in a mapped source file and run kit scaffold --update.");
   const { commands } = selectTests(selection, [fault.path]);
   const directory = await createScratch({ root });
-  const copy = join12(directory, "repo");
+  const copy = join13(directory, "repo");
   try {
     await cp(root, copy, { recursive: true, verbatimSymlinks: true, filter: (source) => basename3(source) !== ".git" });
     if (!passes(copy, commands)) return problem2("seeded-fault-control-failed", `The tests selected for ${fault.path} fail on the unchanged repo, so the seeded fault proves nothing.`, "Make the core suite and mapped tests pass on a clean copy, then rerun kit check.");
-    await writeFile4(join12(copy, fault.path), original.replace(fault.find, fault.replace));
+    await writeFile4(join13(copy, fault.path), original.replace(fault.find, fault.replace));
     if (passes(copy, commands)) return problem2("seeded-fault-missed", `The tests selected for ${fault.path} still pass with ${JSON.stringify(fault.find)} replaced by ${JSON.stringify(fault.replace)}.`, "Map the file to tests that exercise it, preferring the native dependency graph, and run kit scaffold --update.");
     return "caught";
   } finally {
@@ -10798,9 +11117,9 @@ async function run7(options) {
     }
   }
   const known = new Set(managed.map((file) => file.path));
-  const listed = await readdir5(join12(target.root, kit, "features")).catch((error) => error.code === "ENOENT" ? [] : Promise.reject(error));
-  for (const name of listed.sort()) {
-    if (!known.has(`${kit}/features/${name}`)) problems.push({ code: "orphan-feature-file", path: `${kit}/features/${name}`, message: `${kit}/features/${name} describes no feature in kit.json.`, fix: repair });
+  const listed = await readdir5(join13(target.root, kit, "features")).catch((error) => error.code === "ENOENT" ? [] : Promise.reject(error));
+  for (const name2 of listed.sort()) {
+    if (!known.has(`${kit}/features/${name2}`)) problems.push({ code: "orphan-feature-file", path: `${kit}/features/${name2}`, message: `${kit}/features/${name2} describes no feature in kit.json.`, fix: repair });
   }
   const agents = await readIfPresent(target.root, "AGENTS.md");
   if (!agents?.split(/\r?\n/).includes(agentsPointer(plan))) {
@@ -10821,17 +11140,21 @@ async function run7(options) {
       }
     }
   }
+  const validation = await checkValidation(target.root, plan, files, options.input).catch((error) => {
+    if (!(error instanceof CommandError) || error.problems[0].code !== "validation-required") throw error;
+    problems.push(...error.problems);
+  });
   const selection = plan.selection && await checkSelection(target.root, plan.selection, files, problems);
   if (problems.length) throw new CommandError("failed", problems);
-  return { inputs: { target, app: plan.app }, data: { app: plan.app, features: plan.features.map((feature) => feature.id), files: managed.length, ...selection && { selection } } };
+  return { inputs: { target, app: plan.app }, data: { app: plan.app, features: plan.features.map((feature) => feature.id), files: managed.length, ...validation && { validation }, ...selection && { selection } } };
 }
 
 // runtime/scripts/commands/formal-check.ts
-import { readdir as readdir6, readFile as readFile12 } from "node:fs/promises";
-import { join as join13 } from "node:path";
+import { readdir as readdir6, readFile as readFile14 } from "node:fs/promises";
+import { join as join14 } from "node:path";
 
 // runtime/scripts/lib/citations.ts
-import { readFile as readFile10 } from "node:fs/promises";
+import { readFile as readFile12 } from "node:fs/promises";
 import { spawnSync as spawnSync5 } from "node:child_process";
 async function fileCitationProblems(root, citation) {
   const [, path, number] = citation.location.match(/^(.*):([1-9][0-9]*)$/u);
@@ -10839,7 +11162,7 @@ async function fileCitationProblems(root, citation) {
   const problem2 = (code2, message) => problems.push({ code: code2, message, path: citation.location, fix: "Reopen the cited source and regenerate its location and state." });
   let bytes;
   try {
-    bytes = await readFile10(await resolvePath(root, path));
+    bytes = await readFile12(await resolvePath(root, path));
   } catch (error) {
     if (error instanceof CommandError) return error.problems;
     problem2("citation-file-unavailable", "Cited path must be a readable file.");
@@ -10865,7 +11188,7 @@ async function fileCitationProblems(root, citation) {
 
 // runtime/scripts/lib/formal-suite.ts
 import { readFileSync as readFileSync2 } from "node:fs";
-import { readFile as readFile11 } from "node:fs/promises";
+import { readFile as readFile13 } from "node:fs/promises";
 import { isAbsolute as isAbsolute4, posix as posix4 } from "node:path";
 
 // runtime/schemas/formal-plan.json
@@ -10976,19 +11299,19 @@ var honestLimits = [
   "Atomicity assumptions are trusted from documentation and not verified.",
   "A missing tool or runtime means unproven, never a pass."
 ];
-function invalid3(code2, message, path) {
+function invalid4(code2, message, path) {
   throw new CommandError("failed", [{ code: code2, message, path, fix: "Correct the suite plan and run formal scaffold again." }]);
 }
 function relativePath2(value, path) {
   if (isAbsolute4(value) || /^[A-Za-z]:/.test(value) || value.includes("\0") || value.split(/[\\/]/).includes("..")) {
-    invalid3("unsafe-path", `Expected a repo-relative path without parent traversal: ${value}`, path);
+    invalid4("unsafe-path", `Expected a repo-relative path without parent traversal: ${value}`, path);
   }
 }
 function suiteDirectory(target) {
   return `.agents/skills/formal-${target}`;
 }
-function modelPath(suite, name) {
-  return `${suite}/model/${name}`;
+function modelPath(suite, name2) {
+  return `${suite}/model/${name2}`;
 }
 function coversFile(glob, file) {
   return file.split("/").some((_2, index, parts) => matchesPath(glob, parts.slice(0, index + 1).join("/")));
@@ -11003,35 +11326,35 @@ function validateFormalPlan(plan) {
   relativePath2(plan.tool.path, "$/tool/path");
   relativePath2(plan.evidenceDirectory, "$/evidenceDirectory");
   const evidence = posix4.normalize(plan.evidenceDirectory);
-  if (evidence === suite || evidence.startsWith(`${suite}/`)) invalid3("evidence-inside-suite", "Evidence must not live inside the committed suite directory.", "$/evidenceDirectory");
+  if (evidence === suite || evidence.startsWith(`${suite}/`)) invalid4("evidence-inside-suite", "Evidence must not live inside the committed suite directory.", "$/evidenceDirectory");
   const ids = /* @__PURE__ */ new Set();
   const modelNames = /* @__PURE__ */ new Set();
   for (const [index, property] of plan.properties.entries()) {
     const at2 = `$/properties/${index}`;
-    if (ids.has(property.id)) invalid3("duplicate-property", `Duplicate property ID: ${property.id}`, `${at2}/id`);
+    if (ids.has(property.id)) invalid4("duplicate-property", `Duplicate property ID: ${property.id}`, `${at2}/id`);
     ids.add(property.id);
     for (const field of ["title", "statement", "harm"]) {
-      if (/[\r\n]/u.test(property[field])) invalid3("invalid-property-metadata", `Property ${field} must be one line.`, `${at2}/${field}`);
+      if (/[\r\n]/u.test(property[field])) invalid4("invalid-property-metadata", `Property ${field} must be one line.`, `${at2}/${field}`);
     }
     relativePath2(splitLocation(property.design.location).path, `${at2}/design/location`);
     if (property.check.cwd !== void 0) relativePath2(property.check.cwd, `${at2}/check/cwd`);
     const globs = property.sourcePaths.map((path) => {
-      if (/[`\r\n]/u.test(path)) invalid3("invalid-source-path", "Source paths cannot contain backticks or line breaks.", `${at2}/sourcePaths`);
+      if (/[`\r\n]/u.test(path)) invalid4("invalid-source-path", "Source paths cannot contain backticks or line breaks.", `${at2}/sourcePaths`);
       return pathGlob(path);
     });
     for (const file of property.modelFiles) {
-      const name = modelPath(suite, file.name);
-      if (modelNames.has(name)) invalid3("duplicate-model-file", `Model file ${file.name} is used by more than one entry.`, `${at2}/modelFiles`);
-      modelNames.add(name);
+      const name2 = modelPath(suite, file.name);
+      if (modelNames.has(name2)) invalid4("duplicate-model-file", `Model file ${file.name} is used by more than one entry.`, `${at2}/modelFiles`);
+      modelNames.add(name2);
       if (file.name.endsWith(".tla") && !new RegExp(`^-{4,} MODULE ${file.name.slice(0, -4)} -{4,}\\s*$`, "mu").test(file.content)) {
-        invalid3("module-name-mismatch", `${file.name} has no module header naming ${file.name.slice(0, -4)}.`, `${at2}/modelFiles`);
+        invalid4("module-name-mismatch", `${file.name} has no module header naming ${file.name.slice(0, -4)}.`, `${at2}/modelFiles`);
       }
     }
     for (const step of property.steps) {
       const { path } = splitLocation(step.code);
       relativePath2(path, `${at2}/steps`);
       if (!globs.some((glob) => coversFile(glob, path))) {
-        invalid3("step-outside-source-paths", `Step ${step.action} cites ${step.code}, which no declared source path of ${property.id} covers.`, `${at2}/steps`);
+        invalid4("step-outside-source-paths", `Step ${step.action} cites ${step.code}, which no declared source path of ${property.id} covers.`, `${at2}/steps`);
       }
     }
   }
@@ -11041,7 +11364,7 @@ async function readFormalPlan(root, target) {
   const suite = suiteDirectory(target);
   let plan;
   try {
-    plan = inspectJSON(await readFile11(await resolveFilePath(root, `${suite}/${planPath}`), "utf8")).value;
+    plan = inspectJSON(await readFile13(await resolveFilePath(root, `${suite}/${planPath}`), "utf8")).value;
   } catch (error) {
     if (error instanceof CommandError) throw error;
     throw new CommandError("blocked", [{ code: "suite-unavailable", message: `No readable suite at ${suite}/${planPath}.`, fix: "Apply the scaffolded suite first." }]);
@@ -11057,7 +11380,7 @@ async function stepProblems(root, plan) {
       const { path, line } = splitLocation(step.code);
       let text = null;
       try {
-        text = await readFile11(await resolveFilePath(root, path), "utf8");
+        text = await readFile13(await resolveFilePath(root, path), "utf8");
       } catch (error) {
         if (error instanceof CommandError) throw error;
         if (error.code !== "ENOENT") throw error;
@@ -11252,7 +11575,7 @@ function managedFiles2(plan) {
 // runtime/scripts/commands/formal-check.ts
 var repair2 = "If the code changed, update the model and the suite plan and run formal scaffold --update; if a file was edited by hand, restore it the same way, then rerun every property check.";
 async function readIfPresent2(root, path) {
-  return readFile12(await resolveFilePath(root, path), "utf8").catch((error) => error.code === "ENOENT" ? null : Promise.reject(error));
+  return readFile14(await resolveFilePath(root, path), "utf8").catch((error) => error.code === "ENOENT" ? null : Promise.reject(error));
 }
 function firstDifference2(expected, actual) {
   const wanted = expected.split("\n");
@@ -11291,9 +11614,9 @@ async function run8(options) {
   const problems = managedProblems(managed, actual, plan, suite);
   const known = new Set(managed.map((file) => file.path));
   for (const folder of ["properties", "model"]) {
-    const listed = await readdir6(join13(target.root, suite, folder)).catch((error) => error.code === "ENOENT" ? [] : Promise.reject(error));
-    for (const name of listed.sort()) {
-      if (!known.has(`${suite}/${folder}/${name}`)) problems.push({ code: `orphan-${folder === "model" ? "model" : "property"}-file`, path: `${suite}/${folder}/${name}`, message: `${suite}/${folder}/${name} belongs to no property in suite.json.`, fix: repair2 });
+    const listed = await readdir6(join14(target.root, suite, folder)).catch((error) => error.code === "ENOENT" ? [] : Promise.reject(error));
+    for (const name2 of listed.sort()) {
+      if (!known.has(`${suite}/${folder}/${name2}`)) problems.push({ code: `orphan-${folder === "model" ? "model" : "property"}-file`, path: `${suite}/${folder}/${name2}`, message: `${suite}/${folder}/${name2} belongs to no property in suite.json.`, fix: repair2 });
     }
   }
   const agents = await readIfPresent2(target.root, "AGENTS.md");
@@ -11327,7 +11650,7 @@ async function run8(options) {
   problems.push(...await stepProblems(target.root, plan));
   problems.push(...syncProblems(target.root, plan, options["sync-commit"]));
   const pinned = plan.tool;
-  const bytes = await readFile12(await resolveFilePath(target.root, pinned.path)).catch((error) => error.code === "ENOENT" ? null : Promise.reject(error));
+  const bytes = await readFile14(await resolveFilePath(target.root, pinned.path)).catch((error) => error.code === "ENOENT" ? null : Promise.reject(error));
   if (bytes !== null && hashBytes(bytes) !== pinned.sha256) {
     problems.push({
       code: "tool-hash-mismatch",
@@ -11360,11 +11683,11 @@ function problemsOf(error) {
   return error.problems;
 }
 async function readIfPresent3(root, path) {
-  return readFile13(await resolveFilePath(root, path), "utf8").catch((error) => error.code === "ENOENT" ? null : Promise.reject(error));
+  return readFile15(await resolveFilePath(root, path), "utf8").catch((error) => error.code === "ENOENT" ? null : Promise.reject(error));
 }
 async function pathExists(root, path) {
   try {
-    await stat8(await resolvePath(root, path));
+    await stat9(await resolvePath(root, path));
   } catch (error) {
     if (error instanceof CommandError || error.code === "ENOTDIR") return null;
     if (error.code === "ENOENT") return false;
@@ -11433,24 +11756,27 @@ async function contractItems(target, options, coverageLimits) {
   }
   return items;
 }
-async function kitItems(target) {
+async function kitItems(target, coverageLimits) {
   const items = [];
-  const entries = await readdir7(join14(target.root, ".agents/skills")).catch((error) => error.code === "ENOENT" ? [] : Promise.reject(error));
-  for (const name of entries.filter((name2) => name2.startsWith("verify-")).sort()) {
+  const entries = await readdir7(join15(target.root, ".agents/skills")).catch((error) => error.code === "ENOENT" ? [] : Promise.reject(error));
+  for (const name2 of entries.filter((name3) => name3.startsWith("verify-")).sort()) {
     try {
-      await run7({ repo: target.root, app: name.slice("verify-".length) });
+      await run7({ repo: target.root, app: name2.slice("verify-".length) });
     } catch (error) {
-      items.push(...problemsOf(error).map((problem2) => ({ ...problem2, fix: "Run /verification maintain." })));
+      for (const problem2 of problemsOf(error)) {
+        if (problem2.code === "validation-required") coverageLimits.push({ path: problem2.path, reason: problem2.message });
+        else items.push({ ...problem2, fix: "Run /verification maintain." });
+      }
     }
   }
   return items;
 }
 async function formalItems(target, coverageLimits) {
   const items = [];
-  const entries = await readdir7(join14(target.root, ".agents/skills")).catch((error) => error.code === "ENOENT" ? [] : Promise.reject(error));
-  for (const name of entries.filter((name2) => name2.startsWith("formal-") && name2 !== "formal-verification").sort()) {
+  const entries = await readdir7(join15(target.root, ".agents/skills")).catch((error) => error.code === "ENOENT" ? [] : Promise.reject(error));
+  for (const name2 of entries.filter((name3) => name3.startsWith("formal-") && name3 !== "formal-verification").sort()) {
     try {
-      await run8({ repo: target.root, suite: name.slice("formal-".length) });
+      await run8({ repo: target.root, suite: name2.slice("formal-".length) });
     } catch (error) {
       for (const problem2 of problemsOf(error)) {
         if (problem2.code === "tool-missing") coverageLimits.push({ path: problem2.path, reason: problem2.message });
@@ -11481,7 +11807,7 @@ async function run9(options) {
   const coverageLimits = [];
   const problems = [
     ...await contractItems(target, options, coverageLimits),
-    ...await kitItems(target),
+    ...await kitItems(target, coverageLimits),
     ...await formalItems(target, coverageLimits),
     ...await pointerItems(target, coverageLimits)
   ];
@@ -11494,15 +11820,15 @@ async function run9(options) {
 }
 
 // runtime/scripts/commands/probe.ts
-import { readFile as readFile14, writeFile as writeFile5, stat as stat9 } from "node:fs/promises";
-import { basename as basename4, join as join15, resolve as resolve10 } from "node:path";
+import { readFile as readFile16, writeFile as writeFile5, stat as stat10 } from "node:fs/promises";
+import { basename as basename4, join as join16, resolve as resolve11 } from "node:path";
 var schemas = {
   "probe-spec": new URL("../schemas/probe-spec.json", import.meta.url),
   "probe-record": new URL("../schemas/probe-record.json", import.meta.url),
   "check-plan": new URL("../schemas/check-plan.json", import.meta.url)
 };
-async function schema(name) {
-  return JSON.parse(await readFile14(schemas[name], "utf8"));
+async function schema2(name2) {
+  return JSON.parse(await readFile16(schemas[name2], "utf8"));
 }
 function problem(code2, message) {
   return { code: code2, message, fix: "Capture the required probe against the correct state, using the same call and explicit approval for any side effects." };
@@ -11526,7 +11852,7 @@ async function inputState(target, spec, callDigest, specPath) {
   const head = readGit(target.root, ["rev-parse", "--verify", "HEAD"]);
   let specContentHash = null;
   try {
-    specContentHash = hashBytes(await readFile14(specPath));
+    specContentHash = hashBytes(await readFile16(specPath));
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
   }
@@ -11545,16 +11871,16 @@ async function run10(options, commandName) {
   }
   let spec;
   let validatedSpecHash;
-  const specPath = resolve10(options.spec);
+  const specPath = resolve11(options.spec);
   try {
-    const bytes = await readFile14(specPath);
+    const bytes = await readFile16(specPath);
     spec = inspectJSON(bytes.toString("utf8")).value;
     validatedSpecHash = hashBytes(bytes);
   } catch (error) {
     if (error instanceof CommandError) throw error;
     throw new CommandError("failed", [problem("invalid-probe-spec", "Probe descriptor must be readable JSON.")]);
   }
-  validateData(await schema("probe-spec"), spec);
+  validateData(await schema2("probe-spec"), spec);
   const command = {
     executable: options.command[0],
     args: options.command.slice(1),
@@ -11562,11 +11888,11 @@ async function run10(options, commandName) {
     versionArgs: spec.versionArgs,
     ...spec.timeoutMs === void 0 ? {} : { timeoutMs: spec.timeoutMs }
   };
-  validateData((await schema("check-plan")).properties.checks.items.properties.command, command);
+  validateData((await schema2("check-plan")).properties.checks.items.properties.command, command);
   if (spec.timeoutMs !== void 0 && (!Number.isSafeInteger(spec.timeoutMs) || spec.timeoutMs <= 0)) {
     throw new CommandError("usage-error", [problem("invalid-timeout", "Probe timeout must be a positive safe integer.")]);
   }
-  if (!(await stat9(await resolvePath(target.root, spec.cwd))).isDirectory()) {
+  if (!(await stat10(await resolvePath(target.root, spec.cwd))).isDirectory()) {
     throw new CommandError("failed", [problem("invalid-cwd", "Probe working directory must be a directory.")]);
   }
   if (spec.sideEffects && !options["approved-by-user"]) {
@@ -11621,8 +11947,8 @@ async function run10(options, commandName) {
     status,
     reason
   };
-  validateData(await schema("probe-record"), record);
-  const path = join15(directory, "probe.json");
+  validateData(await schema2("probe-record"), record);
+  const path = join16(directory, "probe.json");
   await writeFile5(path, JSON.stringify(record, null, 2) + "\n", { flag: "wx" });
   return { status: status === "unverified" ? "blocked" : status, problems: reason ? [problem("probe-not-verified", reason)] : [], data: { ...record, path } };
 }
@@ -11632,10 +11958,10 @@ async function compare(target, options) {
   for (const phase of ["before", "after"]) {
     try {
       if (!options[phase]) throw new Error("Missing run ID.");
-      const record = inspectJSON(await readFile14(join15(await scratchDirectory(target, options[phase]), "probe.json"), "utf8")).value;
-      validateData(await schema("probe-record"), record);
-      validateData(await schema("probe-spec"), record.spec);
-      validateData((await schema("check-plan")).properties.checks.items.properties.command, record.command);
+      const record = inspectJSON(await readFile16(join16(await scratchDirectory(target, options[phase]), "probe.json"), "utf8")).value;
+      validateData(await schema2("probe-record"), record);
+      validateData(await schema2("probe-spec"), record.spec);
+      validateData((await schema2("check-plan")).properties.checks.items.properties.command, record.command);
       captures[phase] = record;
       if (record.runId !== options[phase] || record.phase !== phase || record.name !== options.name || canonicalJSON(record.target) !== canonicalJSON(target) || record.callDigest !== callIdentity(record)) {
         problems.push(problem("incompatible-probe", `${phase} capture does not identify this probe, phase and target.`));
@@ -11676,17 +12002,17 @@ async function compare(target, options) {
 }
 
 // runtime/scripts/commands/apply.ts
-import { readFile as readFile16 } from "node:fs/promises";
-import { dirname as dirname6, relative as relative8, resolve as resolve11 } from "node:path";
+import { readFile as readFile18 } from "node:fs/promises";
+import { dirname as dirname6, relative as relative8, resolve as resolve12 } from "node:path";
 import { spawnSync as spawnSync6 } from "node:child_process";
 
 // runtime/scripts/lib/protected-write.ts
-import { readFile as readFile15, open, mkdir as mkdir2, rename, unlink, stat as stat10 } from "node:fs/promises";
-import { basename as basename5, dirname as dirname5, join as join16 } from "node:path";
+import { readFile as readFile17, open, mkdir as mkdir2, rename, unlink, stat as stat11 } from "node:fs/promises";
+import { basename as basename5, dirname as dirname5, join as join17 } from "node:path";
 import { randomUUID as randomUUID2 } from "node:crypto";
 async function fileBytes(path) {
   try {
-    return await readFile15(path);
+    return await readFile17(path);
   } catch (error) {
     if (error.code === "ENOENT") return null;
     throw error;
@@ -11694,10 +12020,10 @@ async function fileBytes(path) {
 }
 async function loadJournal(target, runId) {
   const directory = await scratchDirectory(target, runId);
-  const bytes = await fileBytes(join16(directory, "journal.json"));
+  const bytes = await fileBytes(join17(directory, "journal.json"));
   if (bytes === null) return { directory, journal: null };
   const journal = inspectJSON(bytes.toString("utf8")).value;
-  validateData(JSON.parse(await readFile15(new URL("../schemas/resume-state.schema.json", import.meta.url), "utf8")), journal);
+  validateData(JSON.parse(await readFile17(new URL("../schemas/resume-state.schema.json", import.meta.url), "utf8")), journal);
   validateIds(journal.edits, "$/edits");
   if (journal.runId !== runId || journal.target.root !== target.root || journal.target.mode !== target.mode) {
     throw new CommandError("blocked", [{ code: "journal-mismatch", message: "Journal belongs to a different run or target.", fix: "Use the original reviewed target and run ID." }]);
@@ -11732,7 +12058,7 @@ async function journalOriginal(directory, journal, plan, edit, index) {
   if (journal.planDigest !== plan.planDigest || canonicalJSON(journal.target) !== canonicalJSON(plan.target) || journal.edits.length !== plan.edits.length || !recorded || ["id", "path", "originalHash", "proposedHash"].some((key) => recorded[key] !== edit[key]) || recorded.resolvedPath !== plan.reviewedScope.find((entry) => entry.path === edit.path)?.resolvedPath || recorded.backup !== (edit.originalHash === null ? null : `original-${index}`)) {
     throw new CommandError("blocked", [{ code: "journal-mismatch", message: "Journal does not match the reviewed plan.", fix: "Use the unchanged reviewed plan or review a new plan." }]);
   }
-  const bytes = recorded.backup === null ? null : await fileBytes(join16(directory, recorded.backup));
+  const bytes = recorded.backup === null ? null : await fileBytes(join17(directory, recorded.backup));
   if ((bytes === null ? null : hashBytes(bytes)) !== edit.originalHash) {
     throw new CommandError("blocked", [{ code: "backup-mismatch", message: "Recoverable original is missing or changed.", path: edit.path, fix: "Restore the original backup before resuming." }]);
   }
@@ -11770,7 +12096,7 @@ async function durableDirectory(directory, limitations) {
   }
 }
 async function replaceFile(path, bytes, mode, limitations, beforeReplace, prepareTemporary, prefix = ".bstack") {
-  const temporary = join16(dirname5(path), `${prefix}-${randomUUID2()}.tmp`);
+  const temporary = join17(dirname5(path), `${prefix}-${randomUUID2()}.tmp`);
   try {
     if (prepareTemporary) await prepareTemporary(temporary);
     await durableFile(temporary, bytes, mode);
@@ -11810,7 +12136,7 @@ async function applyWrites(target, plan, staged, directory, previous, affectedCh
     })),
     affectedChecks
   };
-  const journalPath = join16(directory, "journal.json");
+  const journalPath = join17(directory, "journal.json");
   const save = () => replaceFile(journalPath, Buffer.from(JSON.stringify(journal, null, 2) + "\n"), void 0, limitations);
   try {
     let state = await inspectJournal(journal);
@@ -11843,7 +12169,7 @@ async function applyWrites(target, plan, staged, directory, previous, affectedCh
     if (!previous) {
       for (const [index, edit] of staged.entries()) {
         if (edit.originalHash !== null) {
-          const backup = join16(directory, journal.edits[index].backup);
+          const backup = join17(directory, journal.edits[index].backup);
           const existing = await fileBytes(backup);
           if (existing !== null && hashBytes(existing) !== edit.originalHash) throw new Error("Prepared backup differs from the reviewed original.");
           if (existing === null) await replaceFile(backup, edit.originalBytes, void 0, limitations);
@@ -11874,7 +12200,7 @@ async function applyWrites(target, plan, staged, directory, previous, affectedCh
         await syncDirectory(dirname5(path), limitations);
       } else {
         await durableDirectory(dirname5(path), limitations);
-        const mode = edit.originalHash === null ? void 0 : (await stat10(path)).mode;
+        const mode = edit.originalHash === null ? void 0 : (await stat11(path)).mode;
         await replaceFile(path, Buffer.from(edit.proposedContent), mode, limitations, beforeWrite, async (temporary) => {
           journal.edits[index].temporary = temporary;
           await save();
@@ -11910,7 +12236,7 @@ function reject5(code2, message, path) {
 }
 async function input(file) {
   try {
-    return inspectJSON(await readFile16(file, "utf8")).value;
+    return inspectJSON(await readFile18(file, "utf8")).value;
   } catch (error) {
     if (error instanceof CommandError) throw error;
     reject5("invalid-input", "Input must be readable JSON.", file);
@@ -11919,8 +12245,8 @@ async function input(file) {
 async function prepareChangeSet(options, target) {
   if (!options.plan) throw new CommandError("usage-error", [{ code: "missing-plan", message: "--plan is required.", fix: "Supply a reviewed change set." }]);
   const plan = await input(options.plan);
-  validateData(JSON.parse(await readFile16(new URL("../schemas/change-set.schema.json", import.meta.url), "utf8")), plan);
-  const findings = await input(resolve11(dirname6(resolve11(options.plan)), plan.findings));
+  validateData(JSON.parse(await readFile18(new URL("../schemas/change-set.schema.json", import.meta.url), "utf8")), plan);
+  const findings = await input(resolve12(dirname6(resolve12(options.plan)), plan.findings));
   const { directory, journal } = options["dry-run"] ? { directory: null, journal: null } : await loadJournal(target, plan.planDigest);
   const deletionScope = plan.reviewedScope.filter((entry) => journal?.edits.some((edit) => edit.originalHash !== null && edit.proposedHash === null && edit.resolvedPath === entry.resolvedPath));
   await validateFindings(findings, target, deletionScope);
@@ -12005,7 +12331,7 @@ async function prepareChangeSet(options, target) {
     let linkedPath;
     try {
       const pathPart = decodeURIComponent(href.split("#")[0].split("?")[0]);
-      linkedPath = await resolvePath(target.root, relative8(target.root, resolve11(target.root, dirname6(sourcePath), pathPart)));
+      linkedPath = await resolvePath(target.root, relative8(target.root, resolve12(target.root, dirname6(sourcePath), pathPart)));
     } catch {
       reject5("invalid-rule-link", "The replacement must resolve to the selected local destination.", sourcePath);
     }
@@ -12032,7 +12358,7 @@ async function run11(options) {
   const target = await resolveTarget(options, { draftOnly: true });
   const { inputs, plan, staged, directory, journal, findings, coverageLimits } = await prepareChangeSet(options, target);
   const { planDigest } = plan;
-  const assessmentSchema = JSON.parse(await readFile16(new URL("../schemas/evidence.schema.json", import.meta.url), "utf8"));
+  const assessmentSchema = JSON.parse(await readFile18(new URL("../schemas/evidence.schema.json", import.meta.url), "utf8"));
   const assessment = staged.some((edit) => edit.path === ".bstack/assessment.json" || [edit.originalBytes?.toString("utf8"), edit.proposedContent].some((content) => {
     if (!content) return false;
     try {
@@ -12080,8 +12406,8 @@ async function run12(options) {
 }
 
 // runtime/scripts/lib/instructions.ts
-import { readFile as readFile17 } from "node:fs/promises";
-import { join as join17, posix as posix5 } from "node:path";
+import { readFile as readFile19 } from "node:fs/promises";
+import { join as join18, posix as posix5 } from "node:path";
 var contractPath = ".bstack/project.json";
 var importDepth = 5;
 var skillDescription = /^\.(?:claude|agents)\/skills\/[^/]+\/SKILL\.md$/;
@@ -12089,7 +12415,7 @@ var instructionFile = /(?:^|\/)(?:AGENTS\.md|CLAUDE\.md)$/;
 async function loadInstructionSettings(root, file = contractPath) {
   let text;
   try {
-    text = await readFile17(await resolveFilePath(root, file), "utf8");
+    text = await readFile19(await resolveFilePath(root, file), "utf8");
   } catch (error) {
     if (error.code === "ENOENT") return { exclude: [], baseline: null };
     throw error;
@@ -12152,7 +12478,7 @@ async function measureInstructions(root, files) {
   const sources = /* @__PURE__ */ new Map();
   const expandedDepth = /* @__PURE__ */ new Map();
   async function load(path, depth) {
-    const text = await readFile17(join17(root, path), "utf8");
+    const text = await readFile19(join18(root, path), "utf8");
     const source = sources.get(path) ?? { path, kind: instructionFile.test(path) ? "instructions" : "import", ...size(text), imports: [] };
     sources.set(path, source);
     if (posix5.basename(path) !== "CLAUDE.md" && depth === 0 || depth === importDepth) return;
@@ -12164,7 +12490,7 @@ async function measureInstructions(root, files) {
   for (const path of files.filter((path2) => instructionFile.test(path2))) await load(path, 0);
   for (const path of files.filter((path2) => skillDescription.test(path2))) {
     if (sources.has(path)) continue;
-    const text = await description(await readFile17(join17(root, path), "utf8"), path);
+    const text = await description(await readFile19(join18(root, path), "utf8"), path);
     if (text !== null) sources.set(path, { path, kind: "skill-description", ...size(text) });
   }
   const list = [...sources.values()];
@@ -12201,7 +12527,7 @@ var resolveEntry = (target) => {
   try {
     return realpathSync(target);
   } catch {
-    return resolve12(target);
+    return resolve13(target);
   }
 };
 if (process.argv[1] && resolveEntry(process.argv[1]) === resolveEntry(fileURLToPath(import.meta.url))) await main();

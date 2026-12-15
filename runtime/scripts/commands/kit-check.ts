@@ -7,6 +7,7 @@ import { resolveFilePath } from '../lib/paths.ts'
 import { repoFiles } from '../lib/discovery.ts'
 import { matchesPath, pathGlob } from '../lib/glob.ts'
 import { CommandError } from '../lib/result.ts'
+import { checkValidation } from '../lib/validation-conformance.ts'
 import { agentsPointer, covers, kitDirectory, managedFiles, readKitPlan, selectTests } from '../lib/kit.ts'
 import type { KitPlan } from '../lib/kit.ts'
 import type { CommandSpec } from '../lib/render.ts'
@@ -57,7 +58,7 @@ async function checkSelection(root: string, selection: NonNullable<KitPlan['sele
   return { mode: 'selective', sources: sources.length, seededFault: await seededFault(root, selection, problems) }
 }
 
-export async function run(options: Options<'app'>) {
+export async function run(options: Options<'app' | 'input'>) {
   if (!options.app) throw new CommandError('usage-error', [{ code: 'missing-option', message: '--app is required.', fix: 'Supply --app <name>.' }])
   const target = await resolveTarget(options)
   const plan = await readKitPlan(target.root, options.app)
@@ -91,7 +92,11 @@ export async function run(options: Options<'app'>) {
       }
     }
   }
+  const validation = await checkValidation(target.root, plan, files, options.input).catch(error => {
+    if (!(error instanceof CommandError) || error.problems[0].code !== 'validation-required') throw error
+    problems.push(...error.problems)
+  })
   const selection = plan.selection && await checkSelection(target.root, plan.selection, files, problems)
   if (problems.length) throw new CommandError('failed', problems)
-  return { inputs: { target, app: plan.app }, data: { app: plan.app, features: plan.features.map(feature => feature.id), files: managed.length, ...selection && { selection } } } satisfies CommandReturn
+  return { inputs: { target, app: plan.app }, data: { app: plan.app, features: plan.features.map(feature => feature.id), files: managed.length, ...validation && { validation }, ...selection && { selection } } } satisfies CommandReturn
 }
