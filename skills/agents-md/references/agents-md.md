@@ -71,7 +71,8 @@ Iterate with the affected-test command, `<affected command>`, defined in <defini
 Outside Archon, run `<check command>` and `<full command>` when required by the project delivery policy in <defining file>.
 ```
 
-For Archon projects, point Crewmates to the verification kit for targeted tests, inexpensive checks and selection coverage.
+For Archon projects, point Crewmates to the verification kit or native project guidance for targeted tests, inexpensive checks and selection coverage.
+Link to the single validation declaration in the kit or native manifest.
 Archon owns authoritative validation and evidence reuse before review and merge.
 Flag instructions that duplicate completed runs, assign mandatory check selection to agents or copy the selection map.
 Omit undefined commands and report missing policy to the author.

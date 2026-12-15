@@ -63,7 +63,8 @@ Prepare a create-only change set following `schemas/change-set.schema.json` that
 Declare each selected command path with its edit's `checkIntegration` according to the [checks reference](references/checks.md#integrate-the-maintained-command).
 Provide a native full validation command covering all mandatory checks and tests, and document it alongside cheap checks and targeted tests in the README for standalone development.
 For projects using Archon, tell Crewmates to run the focused checks and maintain test coverage while Archon owns authoritative validation.
-Recommend `/verification create` to register the command in the kit's validation contract, keeping full validation as the fallback until selective coverage is proven.
+Declare the full command in the native manifest or recommend `/verification create` to declare it in the kit.
+Keep one declaration and use full validation until selective coverage is proven.
 Include the [maximum code file length](references/checks.md#maximum-code-file-length) check in the plan and maintained command.
 Propose the [layout convention](references/checks.md#layout-convention) and its check beside those two rules, so the project starts with one folder per feature.
 Propose one pointer line as a separate selected edit in the same change set, following the [pointer guide](references/agents-pointer.md): `Follow the setup and validation policy in README.md.` with the file name as the link.

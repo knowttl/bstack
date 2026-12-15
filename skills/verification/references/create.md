@@ -66,7 +66,8 @@ In any command, `{port}` is replaced by a free port, `{runDir}` by a disposable 
 | `cleanup` | An optional command and notes. Cleanup removes what the run started, never the evidence |
 | `helpers` | Scripts the kit ships, with the invocation shown |
 | `coverageGate` | Optional `true` renders the feature-map [coverage gate](#the-coverage-gate) into the kit's scripts; omit it when the user does not want the gate |
-| `selection` | Optional scoped test kit: the `fullSuite` command, its measured `fullSuiteMinutes` and the `fullSuiteRuns` (`post-merge`, `nightly`, `pre-release`) that still run it in full. Required at 5 minutes or more (and optional below 5 minutes when teams want faster feature iteration), it also holds `sources` globs, a small always-run `core` suite, a `map` from source globs or `{feature}` templates to tests, and a `seededFault` in a mapped file. See [Scoped test selection](#scoped-test-selection) |
+| `validation` | Optional native validation declaration with `version: 1`, a `full` command and an optional proven `selective` command. |
+| `selection` | Optional scoped test kit: the `fullSuite` command, its measured `fullSuiteMinutes` and the `fullSuiteRuns` (`post-merge`, `nightly`, `pre-release`) that still run it in full. Within this block, a map is required at 5 minutes or more and optional below that threshold. A mapped block also holds `sources` globs, a small always-run `core` suite, a `map` from source globs or `{feature}` templates to tests, and a `seededFault` in a mapped file. See [Scoped test selection](#scoped-test-selection) |
 | `features` | One entry per user-facing feature |
 
 A snapshot seed is optional.
@@ -80,7 +81,8 @@ Never kill by process name; stop what the run started.
 
 Use the installed kit schema for the validation contract.
 Declare the project's native full command and add selective validation only when its coverage and fallback are proven.
-If the schema lacks validation support, report the limitation and retain the standalone commands.
+When moving an existing declaration from a native manifest into the kit, keep one authoritative copy.
+Use the trusted base policy and verify the runner's [validation evidence](../schemas/validation-evidence.schema.json) independently of its exit status.
 The optional `selection` block below serves local `kit select`.
 Omit it for full-only validation or when a native selector already owns the mapping.
 Never copy the native map into the kit.

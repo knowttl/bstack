@@ -4370,6 +4370,10 @@ function skillDocument(plan) {
     "",
     "## Validation",
     "",
+    ...plan.validation ? [
+      plan.validation.selective ? "Use the trusted base policy for `validation.selective` and fall back to `validation.full` when coverage is uncertain or protected paths change." : "This kit declares full-only validation through `validation.full` in `kit.json`.",
+      "Validation evidence binds `base_sha` and `head_sha` to the requested revisions and records one `result` value from `passed`, `failed`, `blocked`."
+    ] : [],
     "Crewmates update and run targeted tests, run cheap formatting, lint and static checks, and maintain test-selection coverage.",
     "Fix failures and run the relevant regression tests after review fixes.",
     "Archon owns authoritative validation and decides which results to reuse or rerun before review and merge.",

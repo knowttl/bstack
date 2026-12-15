@@ -274,7 +274,8 @@ See [development.md](development.md#shared-runtime-and-generation) for the autho
 bstack has no hosted CI, no GitHub Actions workflows and no release automation (design "Commissioning decisions (2026-10-07)").
 Dated note, 2026-12-12: no-mistakes support was removed by owner decision, from bstack's own delivery and from every skill, so mentions of it in completed tasks below are history.
 Green work merges unattended.
-Before a merge, install the root development lock and each skill runtime as the [README](../README.md) describes, then run [`scripts/gate-test.ts`](../scripts/gate-test.ts).
+Archon uses the full-only declaration in [package.json](../package.json) for authoritative validation via `npm run validate`.
+For standalone delivery, install the root development lock and each skill runtime as the [README](../README.md) describes, then run [`scripts/gate-test.ts`](../scripts/gate-test.ts).
 It always runs `npm run check`, then selects affected tasks and transitive protocol dependents from the [source-to-suite map](../tests/affected.json).
 The [task registry](../tests/tasks.json) owns suite membership; repeated `--task` arguments run one union with each shared suite executed once.
 T3.1 supplies packaging contracts; the complete evaluation harness is retained for evaluator, contract and shared-runtime changes and every full fallback, rather than every per-piece gate.
@@ -285,7 +286,7 @@ Generated bundles and copied resources follow their authored inputs and `runtime
 The [development guide](development.md#affected-validation) records the selection proof and the selected-versus-full comparison required during local verification maintenance.
 Required validation after a change still runs, and no further autonomous repair round follows once the configured budget is spent.
 Review repairs use focused public-command checks for the edited area and its dependents, deduplicating shared suites in one task union.
-The Test gate validates the resulting input state once through affected selection or full fallback when scope is uncertain.
+The standalone Test gate validates the resulting input state once through affected selection or full fallback when scope is uncertain.
 Its agent consumes the passing configured baseline instead of repeating it for evidence or unchanged inputs.
 Behaviour-changing Test repairs require validation of the new affected state; an earlier passing result never covers changed bound inputs.
 Record the command, base, changed paths, selected tasks and suites, fallback reason and result actually checked.

@@ -57,7 +57,8 @@ Label a saving observed when it was measured and estimated when it was inferred,
 
 ## Agent loop contract
 
-Keep the validation contract in the verification kit and point to it from `AGENTS.md`.
+Keep one validation declaration in the verification kit or, for a project without a kit, its native manifest.
+Point to that declaration from `AGENTS.md`.
 Use one full command covering every mandatory check and test, with optional selective validation derived from the same definitions.
 Reuse the project's native selector or the kit map without maintaining a second map.
 
@@ -103,7 +104,11 @@ The selector runs locally and needs no hosted CI.
    Failure of the selected command is a failure, not a reason to retry a smaller set.
 
 Print the resolved base, changed paths, selected modules and commands, and the reason for any full fallback.
-Keep enough evidence to distinguish a successful selected run from a full run and a selection error.
+Follow the [validation evidence schema](../schemas/validation-evidence.schema.json) for version 1 records.
+Bind `base_sha` and `head_sha` to the exact requested revisions and record the actual `mode`, setting `full_fallback` only when a selective request runs full.
+Check `selected`, `executed` and `skipped` against observed execution and the trusted base requirements.
+Report `result` as `passed` only when every selected and mandatory check ran successfully and a full run skipped nothing.
+Use `failed` for a check failure and `blocked` when required validation cannot run.
 The full fallback is an explicit exception to the targeted-command preference; it must run the complete baseline rather than report a false success.
 
 For a large cohesive module, research the stack's native related-test tooling before recommending within-module selection.

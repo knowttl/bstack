@@ -76,7 +76,7 @@ Before sizing and ordering units, read [Outcome-oriented execution](references/p
 Build the story map from the design, honouring its `Build stages` and `Open spikes` when present, with core stories first, then turn it into PR-sized units that each end in a state a named check or kit feature can verify, marking each unit a user sees as user-facing.
 Name the affected tests in each unit's evidence and identify the unit responsible for adding or updating them, including selection coverage when the project uses selective validation.
 For a new module, require proof that selection covers it or falls back to full validation.
-Include explicit verification of validation policy changes without copying the kit's selection map into the plan.
+Include explicit verification of validation policy changes and reference the native selector or kit map without copying its rules into the plan.
 Carry each non-functional target as evidence on every unit it constrains, and populate `estimatedLines`, `filesToTouch`, `verifyCommand`, `outOfScope`, and `removalCondition` in `plan.json` so a coding agent or `firstmate` can execute each unit without guessing file paths or commands.
 Record the units in scratch following `schemas/plan.json`, binding each design citation to the SHA-256 of the exact bytes read, and run `node scripts/plan.mjs plan render --repo <target> --plan <file> --out <scratch-md> --json`, with `--workspace` for a new idea (`plan render` runs `plan check` first and renders the structured Markdown in exact dependency order with `sweep`-compatible `Design:` lines).
 Fix every reported problem by changing `plan.json`, never by dropping a unit's evidence, dependency or citation to make the check pass.
