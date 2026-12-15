@@ -348,44 +348,6 @@ function matchesPath(glob, path) {
   return active.includes(end);
 }
 
-// runtime/scripts/lib/validation-conformance.ts
-import { readFile as readFile3, realpath as realpath4 } from "node:fs/promises";
-import { isDeepStrictEqual } from "node:util";
-
-// runtime/scripts/lib/json.ts
-function inspectJSON(text) {
-  const value = JSON.parse(text, (key, value2) => {
-    if (typeof value2 === "number" && !Number.isFinite(value2)) throw new CommandError("failed", [{ code: "nonfinite-number", message: "JSON numbers must be finite.", fix: "Supply finite numbers in every JSON value." }]);
-    return value2;
-  });
-  const tokens = [...text.matchAll(/"(?:[^"\\]|\\.)*"|[{}\[\],:]|[^\s{}\[\],:]+/g)];
-  const entries = /* @__PURE__ */ new Map();
-  let index = 0;
-  function consume(root = false) {
-    const token = tokens[index++][0];
-    if (token !== "{" && token !== "[") return;
-    const keys = /* @__PURE__ */ new Set();
-    const close = token === "{" ? "}" : "]";
-    while (tokens[index][0] !== close) {
-      let key;
-      if (token === "{") {
-        key = JSON.parse(tokens[index++][0]);
-        if (keys.has(key)) throw new CommandError("failed", [{ code: "duplicate-key", message: `Duplicate JSON key: ${key}`, fix: "Supply JSON with unique member names in every object." }]);
-        keys.add(key);
-        index++;
-      }
-      const start2 = tokens[index].index;
-      consume();
-      const last = tokens[index - 1];
-      if (root && token === "{") entries.set(key, { start: start2, end: last.index + last[0].length });
-      if (tokens[index][0] === ",") index++;
-    }
-    index++;
-  }
-  consume(true);
-  return { value, entries, close: tokens[index - 1].index };
-}
-
 // runtime/scripts/lib/kit.ts
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -487,6 +449,40 @@ function validateData(schema2, data) {
   }
   visit(schema2, data, "$");
   if (problems.length) throw new CommandError("failed", problems);
+}
+
+// runtime/scripts/lib/json.ts
+function inspectJSON(text) {
+  const value = JSON.parse(text, (key, value2) => {
+    if (typeof value2 === "number" && !Number.isFinite(value2)) throw new CommandError("failed", [{ code: "nonfinite-number", message: "JSON numbers must be finite.", fix: "Supply finite numbers in every JSON value." }]);
+    return value2;
+  });
+  const tokens = [...text.matchAll(/"(?:[^"\\]|\\.)*"|[{}\[\],:]|[^\s{}\[\],:]+/g)];
+  const entries = /* @__PURE__ */ new Map();
+  let index = 0;
+  function consume(root = false) {
+    const token = tokens[index++][0];
+    if (token !== "{" && token !== "[") return;
+    const keys = /* @__PURE__ */ new Set();
+    const close = token === "{" ? "}" : "]";
+    while (tokens[index][0] !== close) {
+      let key;
+      if (token === "{") {
+        key = JSON.parse(tokens[index++][0]);
+        if (keys.has(key)) throw new CommandError("failed", [{ code: "duplicate-key", message: `Duplicate JSON key: ${key}`, fix: "Supply JSON with unique member names in every object." }]);
+        keys.add(key);
+        index++;
+      }
+      const start2 = tokens[index].index;
+      consume();
+      const last = tokens[index - 1];
+      if (root && token === "{") entries.set(key, { start: start2, end: last.index + last[0].length });
+      if (tokens[index][0] === ",") index++;
+    }
+    index++;
+  }
+  consume(true);
+  return { value, entries, close: tokens[index - 1].index };
 }
 
 // runtime/scripts/lib/render.ts
@@ -1082,6 +1078,10 @@ function kitFiles(plan) {
 function managedFiles(plan) {
   return [...kitFiles(plan), { path: `.claude/skills/verify-${plan.app}/SKILL.md`, content: pointerDocument(plan) }];
 }
+
+// runtime/scripts/lib/validation-conformance.ts
+import { readFile as readFile3, realpath as realpath4 } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
 
 // runtime/scripts/lib/validation-command.ts
 import { access, constants, readFile as readFile2, stat as stat3 } from "node:fs/promises";

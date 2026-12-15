@@ -10145,10 +10145,6 @@ import { spawnSync as spawnSync4 } from "node:child_process";
 import { cp, readdir as readdir5, readFile as readFile11, rm, writeFile as writeFile4 } from "node:fs/promises";
 import { basename as basename3, join as join13, resolve as resolve10 } from "node:path";
 
-// runtime/scripts/lib/validation-conformance.ts
-import { readFile as readFile10, realpath as realpath5 } from "node:fs/promises";
-import { isDeepStrictEqual } from "node:util";
-
 // runtime/scripts/lib/kit.ts
 import { readFileSync } from "node:fs";
 import { readFile as readFile8 } from "node:fs/promises";
@@ -10743,6 +10739,10 @@ function kitFiles(plan) {
 function managedFiles(plan) {
   return [...kitFiles(plan), { path: `.claude/skills/verify-${plan.app}/SKILL.md`, content: pointerDocument(plan) }];
 }
+
+// runtime/scripts/lib/validation-conformance.ts
+import { readFile as readFile10, realpath as realpath5 } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
 
 // runtime/scripts/lib/validation-command.ts
 import { access as access2, constants, readFile as readFile9, stat as stat8 } from "node:fs/promises";
