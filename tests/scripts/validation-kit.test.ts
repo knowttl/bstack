@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { readFile, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import evidence from '../../runtime/schemas/validation-evidence.schema.json' with { type: 'json' }
 import { emptyRepo, git, runMaintenance, runVerification } from './discovery-fixture.ts'
 import full from '../inputs/validation/kit-full.json' with { type: 'json' }
 import selective from '../inputs/validation/kit-selective.json' with { type: 'json' }
@@ -103,6 +104,13 @@ for (const [name, plan] of Object.entries({ legacy: { ...full, validation: undef
     assert.equal(applied.exit, 0, JSON.stringify(applied))
     const saved = JSON.parse(await readFile(join(repo, '.agents/skills/verify-shop/kit.json'), 'utf8'))
     assert.deepEqual(saved.validation, plan.validation)
+    const guide = await readFile(join(repo, '.agents/skills/verify-shop/SKILL.md'), 'utf8')
+    if (plan.validation) {
+      assert.match(guide, name === 'full' ? /full-only validation/ : /validation\.selective/)
+      assert.ok(guide.includes(evidence.properties.result.enum.map(value => '`' + value + '`').join(', ')))
+    } else {
+      assert.doesNotMatch(guide, /validation\.full/)
+    }
     const input = join(directory, 'observations.json')
     const check = (extra: string[] = []) => runVerification('kit check', repo, env, ['--app', 'shop', ...extra])
     if (plan.validation) {

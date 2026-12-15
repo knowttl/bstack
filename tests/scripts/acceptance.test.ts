@@ -114,7 +114,7 @@ for (const [state, declaration, expected] of [
     const repo = await repositoryFixture(t, ['scripts', 'runtime', 'docs/design.md', 'docs/implementation-plan.md', 'tests/tasks.json'])
     const suite = 'tests/scripts/package-check.test.ts'
     await mkdir(join(repo, 'tests/scripts'), { recursive: true })
-    await writeFile(join(repo, suite), `import test from 'node:test'\ntest('passes [one].*', () => {})\n${declaration}\ntest('unselected failure', () => { throw new Error('not selected') })\n`)
+    await writeFile(join(repo, suite), `import test from 'node:test'\nimport { writeFileSync } from 'node:fs'\ntest('passes [one].*', () => {})\n${declaration}\ntest('unselected failure', () => { writeFileSync('unselected', 'ran'); throw new Error('not selected') })\n`)
     const data = await plannedRegistry()
     for (const [index, name] of [[40, 'passes [one].*'], [43, 'required (two)+']] satisfies [unknown, unknown][]) {
       data.cases[index].evidenceType = 'automated'
@@ -123,6 +123,7 @@ for (const [state, declaration, expected] of [
     const path = join(repo, 'cases.json')
     await writeFile(path, JSON.stringify(data))
     const result = spawnSync(process.execPath, [join(repo, 'scripts/acceptance.ts'), '--check-registry', '--registry', path, '--json'], { encoding: 'utf8' })
+    await assert.rejects(readFile(join(repo, 'unselected')), { code: 'ENOENT' })
     assert.equal(result.status, expected, result.stdout + result.stderr)
     if (expected) assert.equal(JSON.parse(result.stdout).problems[0].message, 'Completed procedure must name a successfully executed test: required (two)+')
     else assert.deepEqual(JSON.parse(result.stdout).data, { registered: 128, planned: 126, passed: 0 })

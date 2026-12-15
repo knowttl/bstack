@@ -29,6 +29,8 @@ Done when: The surface, launch command, drive harness, evidence, isolation limit
 
 ### Step 2: Plan the kit
 
+Define the kit's validation contract using the [agent loop](references/fast-feedback.md#agent-loop-contract).
+Identify the full command and prove conformance before enabling selective validation, keeping one source of test-selection rules.
 Write the scratch plan following `schemas/kit-plan.json` and [writing.md](references/writing.md) with the top 3-5 user-facing features (each step asserting user-visible output, not exit code alone), `coverageGate: true` when the user wants the [coverage gate](references/create.md#the-coverage-gate), and each feedback layer's command and measured time (or named prerequisite). Obtain user selection.
 
 Done when: The plan validates against the schema, every feature step has an observable match, each applicable feedback layer has a command and measured time or prerequisite, and the user has selected it.
@@ -66,10 +68,10 @@ Done when: All four audit parts have evidence or named limitations, proposals ar
 
 ### Step 8: Propose feedback commands
 
-Using [fast-feedback.md](references/fast-feedback.md), propose the affected and full commands for the project's own delivery gate to run, and offer an optional pre-push hook only when no gate exists.
+Using [fast-feedback.md](references/fast-feedback.md), propose the full and any affected commands required by project policy, and offer an optional pre-push hook only when no gate exists.
 Do not wire a pipeline, a hosted workflow or a gate.
 
-Done when: Each affected and full command proposal is a selected edit with exact diff (or declined), a pre-push hook is offered only without a gate, and inferences are listed as limitations.
+Done when: Each command proposal is a selected edit with exact diff (or declined), a pre-push hook is offered only without a gate, and inferences are listed as limitations.
 
 ### Step 9: Report
 
@@ -93,6 +95,9 @@ Maintain requires an applied kit (otherwise run `create`). Follow [maintain.md](
 ### Step M1: Check the kit for drift
 
 Run `node scripts/verification.mjs kit check --repo <target> --app <app> --json` and record every finding for triage.
+When the approved base or current kit declares native validation, add `--input <observations.json>` on a clean checkout, even if the candidate removed the declaration.
+Use authenticated observations from an independent runner outside the repository.
+If they are unavailable, report conformance as unverified.
 
 Done when: Every `kit check` problem is recorded for triage, or the check passed.
 

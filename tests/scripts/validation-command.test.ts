@@ -9,17 +9,19 @@ test('kit check resolves native entry points without invoking them and rejects f
   const { directory, repo } = await emptyRepo(t)
   const env = { ...process.env, XDG_CACHE_HOME: join(directory, 'cache'), LOCALAPPDATA: join(directory, 'cache') }
   const path = join(directory, 'kit-plan.json')
-  await writeFile(path, JSON.stringify(full))
   await writeFile(join(repo, 'shop.js'), "require('node:fs').writeFileSync('executed', 'yes')")
-  const scaffold = runVerification('kit scaffold', repo, env, ['--plan', path])
-  assert.equal(scaffold.exit, 0, JSON.stringify(scaffold))
-  const applied = runVerification('apply', repo, env, ['--plan', scaffold.data.path])
-  assert.equal(applied.exit, 0, JSON.stringify(applied))
-  const manifest = join(repo, '.agents', 'skills', 'verify-shop', 'kit.json')
   const check = async (command: string, code: string, selective?: string) => {
     const plan = { ...full, validation: { version: 1, full: command, selective } }
-    await writeFile(manifest, JSON.stringify(plan, null, 2) + '\n')
+    await writeFile(path, JSON.stringify(plan))
+    const scaffold = runVerification('kit scaffold', repo, env, ['--plan', path, '--update'])
+    assert.equal(scaffold.exit, 0, JSON.stringify(scaffold))
+    if (scaffold.data.path) {
+      const applied = runVerification('apply', repo, env, ['--plan', scaffold.data.path])
+      assert.equal(applied.exit, 0, JSON.stringify(applied))
+    }
+    const before = await snapshot(repo)
     const result = runVerification('kit check', repo, env, ['--app', 'shop'])
+    assert.deepEqual(await snapshot(repo), before)
     assert.equal(result.exit, 1, JSON.stringify(result))
     assert.equal(result.problems[0].code, code, JSON.stringify(result))
     assert.match(result.problems[0].fix, /\S/)
@@ -40,7 +42,5 @@ test('kit check resolves native entry points without invoking them and rejects f
   await make('check')
   await check('make test-full', 'filtered-full', 'make changed')
   await make('all')
-  const before = await snapshot(repo)
   await check('make test-full', 'validation-required', 'make changed')
-  assert.deepEqual(await snapshot(repo), before)
 })

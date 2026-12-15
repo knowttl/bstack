@@ -63,18 +63,19 @@ A source that exists but has no pointer is a suggestion for the author to select
 
 ### Affected and full commands
 
-When the project defines both an affected-test command and a full-suite command, propose these two pointer lines, each with its one link to the file that defines the commands (written below without its links):
+Propose one pointer per available command or policy source, using its actual name and one relative link per line.
+For example, with links omitted here:
 
 ```md
 Iterate with the affected-test command, `<affected command>`, defined in <defining file>.
-Run the full suite, `<full command>`, and the maintained check, `<check command>`, once before the gate and again after any dependency change, as defined in <defining file>.
+Outside Archon, run `<check command>` and `<full command>` when required by the project delivery policy in <defining file>.
 ```
 
-The second line is the contract: the full suite and the check run once before the gate, not after every edit, and again only when dependencies change.
-Name each command exactly as the project defines it.
-Command pointers name the commands and link to their definitions; they do not copy command implementations into the root file.
-When the project defines no affected command, propose only the second line, and do not invent a command to point at.
-A project with no gate keeps the same contract, and the line then says before pushing in place of before the gate.
+For Archon projects, point Crewmates to the verification kit or native project guidance for targeted tests, inexpensive checks and selection coverage.
+Link to the single validation declaration in the kit or native manifest.
+Archon owns authoritative validation and evidence reuse before review and merge.
+Flag instructions that duplicate completed runs, assign mandatory check selection to agents or copy the selection map.
+Omit undefined commands and report missing policy to the author.
 Another skill normally adds its own line when it writes its document, so do not rewrite a line it owns.
 
 ## Pointer audit

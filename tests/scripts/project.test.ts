@@ -41,7 +41,7 @@ async function setup(t: import('node:test').TestContext) {
     'docs/design.md': '# Foundation\nThe list owns marks. The CLI prints the list.\n',
     'journey.mjs': "import assert from 'node:assert/strict'\nconst needed = new Set()\nneeded.add('Rice')\nassert.deepEqual([...needed], ['Rice'])\nconsole.log('shopping list: Rice')\n",
     'README.md': '# Pantry\n\nRun `node journey.mjs` to print the shopping list.\n',
-    'AGENTS.md': '# Agent instructions\n\nRun the setup and check commands in [README.md](README.md) before reporting a change complete.\n'
+    'AGENTS.md': '# Agent instructions\n\nFollow the setup and validation policy in [README.md](README.md).\n'
   }
   const findings = JSON.parse(await readFile(join(root, 'tests/inputs/findings-foundation.json'), 'utf8'))
   findings.target = { mode: 'workspace', root: destination, revision: null }

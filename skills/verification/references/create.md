@@ -66,7 +66,8 @@ In any command, `{port}` is replaced by a free port, `{runDir}` by a disposable 
 | `cleanup` | An optional command and notes. Cleanup removes what the run started, never the evidence |
 | `helpers` | Scripts the kit ships, with the invocation shown |
 | `coverageGate` | Optional `true` renders the feature-map [coverage gate](#the-coverage-gate) into the kit's scripts; omit it when the user does not want the gate |
-| `selection` | Optional scoped test kit: the `fullSuite` command, its measured `fullSuiteMinutes` and the `fullSuiteRuns` (`post-merge`, `nightly`, `pre-release`) that still run it in full. Required at 5 minutes or more (and optional below 5 minutes when teams want faster feature iteration), it also holds `sources` globs, a small always-run `core` suite, a `map` from source globs or `{feature}` templates to tests, and a `seededFault` in a mapped file. See [Scoped test selection](#scoped-test-selection) |
+| `validation` | Optional native validation declaration with `version: 1`, a `full` command and an optional proven `selective` command. |
+| `selection` | Optional scoped test kit: the `fullSuite` command, its measured `fullSuiteMinutes` and the `fullSuiteRuns` (`post-merge`, `nightly`, `pre-release`) that still run it in full. Within this block, a map is required at 5 minutes or more and optional below that threshold. A mapped block also holds `sources` globs, a small always-run `core` suite, a `map` from source globs or `{feature}` templates to tests, and a `seededFault` in a mapped file. See [Scoped test selection](#scoped-test-selection) |
 | `features` | One entry per user-facing feature |
 
 A snapshot seed is optional.
@@ -78,8 +79,16 @@ Never kill by process name; stop what the run started.
 
 ## Scoped test selection
 
-A full suite under 5 minutes may declare only `fullSuite`, `fullSuiteMinutes` and `fullSuiteRuns` (keeping no test map), or opt into a complete selective map (`sources`, `core`, `map`, `seededFault`) when scoping feature iteration saves real time.
-At 5 minutes or more, a selective map is required.
+Use the installed kit schema for the validation contract.
+Declare the project's native full command and add selective validation only when its coverage and fallback are proven.
+When moving an existing declaration from a native manifest into the kit, keep one authoritative copy.
+Use the trusted base policy and verify the runner's [validation evidence](../schemas/validation-evidence.schema.json) independently of its exit status.
+The optional `selection` block below serves local `kit select`.
+Omit it for full-only validation or when a native selector already owns the mapping.
+Never copy the native map into the kit.
+
+Within `selection`, a full suite under 5 minutes may declare only `fullSuite`, `fullSuiteMinutes` and `fullSuiteRuns` (keeping no test map), or opt into a complete selective map (`sources`, `core`, `map`, `seededFault`) when scoping feature iteration saves real time.
+At 5 minutes or more, declaring this block requires a selective map.
 Map every source file to the tests that exercise it, preferring convention-driven `{feature}` templates (such as `src/features/{feature}/**`, `crates/{feature}/**`, or paired mirrored trees like `src/main/{feature}/**` and `src/test/{feature}/**`) and native dependency-graph commands over hand-picked lists so adding a new feature scopes to its feature-owned tests automatically without editing `kit.json`.
 Put the checks that must never be skipped, such as safety paths, in `core`.
 `kit select` returns the core suite plus the mapped tests for a change (expanding `{feature}` per touched feature), or the full suite when any changed source file is unmapped.

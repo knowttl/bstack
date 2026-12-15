@@ -32,7 +32,7 @@ Each layer has one command and one recorded time, measured on the project rather
 |---|---|---|
 | Pre-push check | Is this change well-formed? | The maintained check command: format, lint and type check, ideally on changed files only |
 | Iterate | Did my last edits break the tests they touch? | The stack's [affected command](#agent-loop-contract) |
-| Full suite once | Is the whole offline suite green before the change leaves the machine? | The full offline test command plus the maintained check, once before the gate and again after any dependency change |
+| Full validation | Do all mandatory checks and tests pass? | The full offline command when required by project policy or fallback |
 | Slow tier | Does the selector still agree with the full suite, and do slow journeys still pass? | A scheduled full run, nightly or per release batch, plus any live or end-to-end tier |
 
 Aim for each layer to be as fast as practical for the project; there is no fixed target.
@@ -57,11 +57,18 @@ Label a saving observed when it was measured and estimated when it was inferred,
 
 ## Agent loop contract
 
-Name two commands for the project, an affected command and a full command, and put one pointer line for them in the project's `AGENTS.md`:
+Keep one validation declaration in the verification kit or, for a project without a kit, its native manifest.
+Point to that declaration from `AGENTS.md`.
+Use one full command covering every mandatory check and test, with optional selective validation derived from the same definitions.
+Reuse the project's native selector or the kit map without maintaining a second map.
 
-> Iterate with the affected command; run the full suite and the maintained check once before the gate and after any dependency change.
-
-The check belongs in that line because a gate that runs lint after tests would otherwise find a type error only after a full test run.
+Crewmates update tests and selection coverage, run targeted tests and cheap formatting, lint and static checks, and fix failures before hand-in.
+After review fixes, run the relevant regressions.
+Diagnose failures before retrying expensive checks.
+Archon owns authoritative validation, reuses valid evidence and requests outstanding checks before independent review.
+It rechecks evidence against the merge candidate and decides what needs rerunning.
+Local results never waive mandatory checks or independent review.
+Outside Archon, follow the project delivery policy and run the maintained check and full suite when required.
 
 Affected commands by stack:
 
@@ -73,8 +80,8 @@ Affected commands by stack:
 | Rust | `cargo nextest run -p <crate>`, repeating `-p` for every changed crate and transitive reverse dependent; after success, run `cargo test --doc -p <library-crate>` for applicable libraries in that set | Nextest does not run documentation tests; use the library-only scope described under [Tool choice](#tool-choice). |
 
 Derive the affected set using the [change-scoped selection](#change-scoped-selection) contract, including transitive reverse dependents and a full run when paths or dependencies are unknown.
-The affected command is for iteration only.
-A selected run never replaces the full run before the gate, and a project whose gate selects tests by change follows [change-scoped selection](#change-scoped-selection) for the proof the selector needs.
+Only proven selectors may narrow authoritative validation under the approved policy.
+Verify policy changes explicitly with full validation under the previously approved requirements.
 
 ## Change-scoped selection
 
@@ -88,15 +95,20 @@ The selector runs locally and needs no hosted CI.
    Include committed, staged, unstaged, deleted and untracked paths, retaining both sides of renames.
 2. Map every changed path to the architecture's declared source paths and collect touched modules plus their reverse dependents.
    Include affected test and fixture paths; unresolved dependency edges do not prove independence.
-3. Run the affected modules' build, lint and test commands through the maintained runner, propagating any failure.
+3. Combine and deduplicate affected build, lint and test commands with all mandatory checks, including applicable documentation checks on documentation-only changes.
+   Run them through the maintained runner and propagate any failure.
    Keep required repository-wide checks in the maintained check command; scoped validation does not silently weaken them.
 4. When a protocol module changes, include every declared dependent's tests, following reverse dependencies transitively.
    A shared schema, message, API or fixture contract change can affect callers without touching their source paths.
-5. Fall back to full offline validation on any unmapped path, empty diff, unresolvable base, incomplete dependency map, or selector, dependency, build or test-infrastructure change.
+5. Fall back to full offline validation on any unmapped path, empty diff, unresolvable base, incomplete dependency map, or validation policy, selector, dependency, build or test-infrastructure change.
    Failure of the selected command is a failure, not a reason to retry a smaller set.
 
 Print the resolved base, changed paths, selected modules and commands, and the reason for any full fallback.
-Keep enough evidence to distinguish a successful selected run from a full run and a selection error.
+Follow the [validation evidence schema](../schemas/validation-evidence.schema.json) for version 1 records.
+Bind `base_sha` and `head_sha` to the exact requested revisions and record the actual `mode`, setting `full_fallback` only when a selective request runs full.
+Check `selected`, `executed` and `skipped` against observed execution and the trusted base requirements.
+Report `result` as `passed` only when every selected and mandatory check ran successfully and a full run skipped nothing.
+Use `failed` for a check failure and `blocked` when required validation cannot run.
 The full fallback is an explicit exception to the targeted-command preference; it must run the complete baseline rather than report a false success.
 
 For a large cohesive module, research the stack's native related-test tooling before recommending within-module selection.
@@ -112,7 +124,8 @@ Prove the selector through its public command in disposable fixtures with a clea
 Show that each selected set includes the test that fails for the seeded bug, and that a selected failure reaches the command's exit status.
 Use the project's existing fixtures and runner; do not add source-string tests that merely recognize the selector's implementation.
 Record the selection, failure and fallback evidence beside the selected configuration.
-During `/verification maintain`, compare selected validation with a full offline run to detect misses.
+During `/verification maintain`, compare selected and full results for the same revision, reusing existing evidence and recording timings and fallback reasons.
+Check that a confirmed miss automatically restores full validation for the repository and flag missing enforcement.
 A scheduled full run, nightly or per release batch, is the default companion to the selector and the standing miss check; a project that already runs one only reports its result here.
 Each miss needs a mapping or dependency fix and a regression case through the selector's real interface.
 Keep the fallback until the corrected selection is proven, and tune the map as protocols and modules evolve.

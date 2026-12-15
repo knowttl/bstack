@@ -888,11 +888,11 @@ function selectionLines(plan) {
     ...commandLines("Full suite", selection.fullSuite),
     `It takes about ${selection.fullSuiteMinutes} minutes and also runs ${selection.fullSuiteRuns.join(", ")}.`,
     ...selection.map ? [
-      `For each change, run the verification skill's \`kit select --repo . --app ${plan.app} --base <ref>\`: it returns the core suite plus the tests mapped to the changed source files, or the full suite when any changed source file is unmapped.`,
+      `For focused development, consult the verification skill's \`kit select --repo . --app ${plan.app} --base <ref>\`: it returns the core suite plus the tests mapped to the changed source files, or the full suite when any changed source file is unmapped.`,
       "Prefer map entries whose tests follow the native dependency or import graph, such as the tests of one package.",
       `\`kit check\` fails on any source file no map entry covers and seeds a fault in \`${selection.seededFault.path}\` that the selected tests must catch.`,
       "",
-      "When a full run fails a test the selected run passed, file a map-gap task:",
+      "On a confirmed selection miss, restore full validation until the fix is proven and file a map-gap task:",
       "",
       "```text",
       "Map gap: <failing test> missed for <changed paths>",
@@ -900,7 +900,7 @@ function selectionLines(plan) {
       "Full run: <failing command and output>",
       "Fix: map the changed paths to the failing test in kit.json, run kit scaffold --update, then kit check.",
       "```"
-    ] : [`Under ${exemptMinutes} minutes without an opt-in map, every change runs the full suite.`],
+    ] : [`Under ${exemptMinutes} minutes without an opt-in map, the selector returns the full suite.`],
     ""
   ];
 }
@@ -943,6 +943,19 @@ function skillDocument(plan) {
     `Commands here mirror ${link("kit.json", "kit.json")}, which holds the same commands in machine form.`,
     "In any command, `{port}` is a free port, `{runDir}` a disposable directory and `{evidenceDir}` the evidence subdirectory, each chosen for the run.",
     `Read the ${link("feature map", "features/README.md")} first, then follow the matching feature file.`,
+    "",
+    "## Validation",
+    "",
+    ...plan.validation ? [
+      plan.validation.selective ? "Use the trusted base policy for `validation.selective` and fall back to `validation.full` when coverage is uncertain or protected paths change." : "This kit declares full-only validation through `validation.full` in `kit.json`.",
+      "Validation evidence binds `base_sha` and `head_sha` to the requested revisions and records one `result` value from `passed`, `failed`, `blocked`."
+    ] : [],
+    "Crewmates update and run targeted tests, run cheap formatting, lint and static checks, and maintain test-selection coverage.",
+    "Fix failures and run the relevant regression tests after review fixes.",
+    "Archon owns authoritative validation and decides which results to reuse or rerun before review and merge.",
+    "Leave mandatory merge checks to Archon and avoid repeating its completed validation.",
+    "Outside Archon, follow the project delivery policy, including any required full run.",
+    "Diagnose failures before retrying expensive checks.",
     "",
     "## Launch",
     "",
