@@ -30,6 +30,10 @@ type KitFeature = {
   steps: (CommandSpec & { label: string; expect: string; match: string; artifacts?: string[] })[]
 }
 
+type Validation = {
+  version: 1; full: string; selective?: string; basePolicy?: 'trusted-base'; protectedPaths?: string[]; mandatory?: string[]
+}
+
 type Selection = {
   fullSuite: CommandSpec; fullSuiteMinutes: number; fullSuiteRuns: string[]; sources?: string[]; core?: CommandSpec[]
   map?: { sources: string[]; tests: CommandSpec[] }[]; seededFault?: { path: string; find: string; replace: string }
@@ -37,6 +41,7 @@ type Selection = {
 
 export type KitPlan = {
   schemaVersion: 1; app: string; description: string; surface: string; isolation: string; baseline: string[]; coverageGate?: boolean; selection?: Selection
+  validation?: Validation
   launch: CommandSpec & { ready: { url?: string; output?: string }; readiness: string; teardown: string; timeoutSeconds?: number }
   doctor: CommandSpec & { asserts: string }
   drive: { harness: string; conventions: string[] }
@@ -108,6 +113,7 @@ export function validateKitPlan(plan: KitPlan, { forUpdate = false } = {}) {
       try { new RegExp(step.match) } catch { invalid('invalid-match', `Step match is not a valid pattern: ${step.match}`, `$/features/${index}/steps`) }
     }
   }
+  for (const pattern of plan.validation?.protectedPaths ?? []) pathGlob(pattern)
   if (plan.selection) validateSelection(plan.selection)
   return plan
 }

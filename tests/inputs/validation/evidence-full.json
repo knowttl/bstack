@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "mode": "full",
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "selected": [
+    "lint",
+    "api",
+    "web"
+  ],
+  "executed": [
+    "lint",
+    "api",
+    "web"
+  ],
+  "skipped": [],
+  "full_fallback": false,
+  "result": "passed"
+}
