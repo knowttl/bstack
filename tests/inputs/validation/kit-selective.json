@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "app": "shop",
+  "description": "Verify the shop CLI.",
+  "surface": "CLI",
+  "isolation": "Run in a disposable checkout.",
+  "baseline": ["Node is on PATH."],
+  "launch": {
+    "command": ["node", "shop.js"],
+    "ready": { "output": "Ready" },
+    "readiness": "Wait for Ready.",
+    "teardown": "The process exits."
+  },
+  "doctor": { "command": ["node", "--version"], "asserts": "Node is available." },
+  "drive": { "harness": "CLI", "conventions": ["Run from the repo root."] },
+  "evidence": { "directory": ".verification/shop", "standards": ["Record stdout."] },
+  "cleanup": { "notes": ["Remove the checkout."] },
+  "validation": {
+    "version": 1,
+    "full": "make test-full",
+    "selective": "make test-changed",
+    "basePolicy": "trusted-base",
+    "protectedPaths": ["Makefile", "scripts/validation/**"],
+    "mandatory": ["lint"]
+  },
+  "helpers": [],
+  "features": [{
+    "id": "cart",
+    "title": "Cart",
+    "summary": "Display the cart total.",
+    "sourcePaths": ["shop.js"],
+    "subFeatures": [{ "id": "total", "description": "Sum item prices." }],
+    "entryPoints": ["Run node shop.js total."],
+    "preconditions": ["Start with an empty cart."],
+    "steps": [{ "label": "Total", "command": ["node", "shop.js", "total"], "expect": "Total 0", "match": "Total 0" }],
+    "gotchas": []
+  }]
+}

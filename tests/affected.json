@@ -3,6 +3,7 @@
   "reads": { "T3.1": ["^skills/"] },
   "full": ["(^|/)(package(-lock)?\\.json|npm-shrinkwrap\\.json|pnpm-lock\\.yaml|yarn\\.lock|bun\\.lockb?)$"],
   "paths": [
+    { "pattern": "^tests/inputs/validation/", "tasks": ["validation"] },
     { "pattern": "^install/", "tasks": ["C25a", "C25b", "C25c", "T0.4", "T0.5", "T1.2"] },
     { "pattern": "^(README\\.md|docs/(?!design\\.md$|implementation-plan\\.md$|command-contract\\.md$|evaluation\\.md$).+\\.md)$", "tasks": ["T3.1", "generate-readme"] },
     { "pattern": "^(?:scripts/eval-routing\\.ts|scripts/lib/routing-eval\\.ts|scripts/lib/privacy\\.ts|tests/eval/routing/.+)$", "tasks": ["eval-routing"] },
@@ -43,7 +44,7 @@
     "plan-render": { "tasks": ["T2.11"], "dependents": [] },
     "prepare-apply": { "tasks": ["T2.11", "design"], "dependents": [] },
     "transcripts": { "tasks": ["T2.15"], "dependents": [] },
-    "kit-scaffold": { "tasks": ["T2.10", "T2.13", "verification-constraints", "verification-select", "C24a"], "dependents": ["kit-check", "kit-prove"] },
+    "kit-scaffold": { "tasks": ["T2.10", "T2.13", "verification-constraints", "verification-select", "validation", "C24a"], "dependents": ["kit-check", "kit-prove"] },
     "kit-check": { "tasks": ["T2.10", "T2.13", "T2.16", "optimize-skills", "verification-select"], "dependents": ["sweep", "kit-prove"] },
     "kit-select": { "tasks": ["T2.13", "verification-select"], "dependents": [] },
     "kit-prove": { "tasks": ["T2.10", "T2.13", "T2.16", "C24b", "optimize-skills"], "dependents": [] },
@@ -65,7 +66,7 @@
   "skills": {
     "bstack-mode": ["T1.3", "generate-skills", "review-standard", "one-line-skills"],
     "repo-audit": ["T2.12"],
-    "verification": ["T2.10", "verification-constraints", "verification-select", "mutation-pruning"],
+    "verification": ["T2.10", "verification-constraints", "verification-select", "validation", "mutation-pruning"],
     "vision": ["T1.5", "T1.6", "T1.7"],
     "glossary": ["glossary"],
     "architecture": ["architecture"],

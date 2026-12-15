@@ -1,0 +1,20 @@
+{
+  "broken": {
+    "validation": {
+      "version": 1,
+      "full": "npm test",
+      "selective": "npm run check",
+      "mandatory": ["static", "tests"]
+    },
+    "observed": { "full": ["tests"], "selective": ["static"] }
+  },
+  "corrected": {
+    "validation": {
+      "version": 1,
+      "full": "npm run validate",
+      "mandatory": ["static", "tests"]
+    },
+    "scripts": { "validate": "npm run check && npm test" },
+    "observed": { "full": ["static", "tests"] }
+  }
+}

@@ -4007,6 +4007,19 @@ var kit_plan_default = {
       }
     },
     coverageGate: { type: "boolean" },
+    validation: {
+      type: "object",
+      additionalProperties: false,
+      required: ["version", "full"],
+      properties: {
+        version: { const: 1 },
+        full: { type: "string", pattern: "^(?=\\s*\\S)[^\\u0000]+$" },
+        selective: { type: "string", pattern: "^(?=\\s*\\S)[^\\u0000]+$" },
+        basePolicy: { const: "trusted-base" },
+        protectedPaths: { type: "array", uniqueItems: true, items: { type: "string", pattern: "\\S" } },
+        mandatory: { type: "array", uniqueItems: true, items: { type: "string", pattern: "\\S" } }
+      }
+    },
     selection: {
       type: "object",
       additionalProperties: false,
@@ -4188,6 +4201,7 @@ function validateKitPlan(plan, { forUpdate = false } = {}) {
       }
     }
   }
+  for (const pattern of plan.validation?.protectedPaths ?? []) pathGlob(pattern);
   if (plan.selection) validateSelection(plan.selection);
   return plan;
 }
