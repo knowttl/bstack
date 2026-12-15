@@ -238,7 +238,12 @@ A new code folder must be added to the `check` script before its files are check
 
 ### Affected validation
 
-Run `node scripts/gate-test.ts` for the delivery gate, or `npm run check` followed by `npm test` for the full offline baseline.
+Crewmates update and run targeted tests, run inexpensive formatting, lint and static checks, fix failures and keep selection coverage current in `tests/affected.json`.
+Run relevant regressions after review fixes and diagnose failures before retrying expensive checks.
+Archon owns authoritative validation, evidence reuse and any required reruns before review and merge.
+Follow explicit task requests for validation without repeating completed runs.
+
+Outside Archon, run `node scripts/gate-test.ts` for the delivery gate, or `npm run check` followed by `npm test` for the full offline baseline.
 For a manual union, repeat task IDs in one invocation, for example `npm test -- --task T2.4 --task architecture`.
 The runner sorts and deduplicates suite files before execution and rejects unknown tasks, missing suites and malformed arguments.
 It passes suite paths relative to its checkout so Node's test-path globbing cannot interpret brackets in the checkout's parent path.

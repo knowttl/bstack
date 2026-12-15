@@ -78,8 +78,15 @@ Never kill by process name; stop what the run started.
 
 ## Scoped test selection
 
-A full suite under 5 minutes may declare only `fullSuite`, `fullSuiteMinutes` and `fullSuiteRuns` (keeping no test map), or opt into a complete selective map (`sources`, `core`, `map`, `seededFault`) when scoping feature iteration saves real time.
-At 5 minutes or more, a selective map is required.
+Use the installed kit schema for the validation contract.
+Declare the project's native full command and add selective validation only when its coverage and fallback are proven.
+If the schema lacks validation support, report the limitation and retain the standalone commands.
+The optional `selection` block below serves local `kit select`.
+Omit it for full-only validation or when a native selector already owns the mapping.
+Never copy the native map into the kit.
+
+Within `selection`, a full suite under 5 minutes may declare only `fullSuite`, `fullSuiteMinutes` and `fullSuiteRuns` (keeping no test map), or opt into a complete selective map (`sources`, `core`, `map`, `seededFault`) when scoping feature iteration saves real time.
+At 5 minutes or more, declaring this block requires a selective map.
 Map every source file to the tests that exercise it, preferring convention-driven `{feature}` templates (such as `src/features/{feature}/**`, `crates/{feature}/**`, or paired mirrored trees like `src/main/{feature}/**` and `src/test/{feature}/**`) and native dependency-graph commands over hand-picked lists so adding a new feature scopes to its feature-owned tests automatically without editing `kit.json`.
 Put the checks that must never be skipped, such as safety paths, in `core`.
 `kit select` returns the core suite plus the mapped tests for a change (expanding `{feature}` per touched feature), or the full suite when any changed source file is unmapped.

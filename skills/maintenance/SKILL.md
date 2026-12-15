@@ -125,6 +125,11 @@ Done when: The command result is saved in scratch, and a missing or invalid cont
 
 For every registered document, compare its claims with the whole current repo, including staged, unstaged and untracked content, as the guide describes.
 Check glossary terms, design boundaries, README instructions and facts, vision purpose and user claims, and the claims of any other registered document.
+Compare the verification kit's validation commands with current scripts and test targets.
+Where the project uses selective validation, check new or moved modules and their dependents against the kit's selection rules.
+Flag stale commands, redundant runs and selection gaps for `/verification maintain`.
+A module without selection coverage must trigger full validation.
+For validation policy changes, look for explicit proof against the approved policy and report missing evidence as unchecked.
 History may order the work but never exclude a document or repository area; no history baseline is required.
 Open every file the judgement rests on, and cite repo-relative `path:line` for each item.
 Add an item only when the evidence supports it, name the mode that owns it, and leave the decision to that mode.

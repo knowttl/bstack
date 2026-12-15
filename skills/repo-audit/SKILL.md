@@ -47,11 +47,12 @@ Done when: Both outputs are in scratch, or the missing prerequisite is named, an
 
 ### Step 3: Research the documents
 
-Run the one documents research brief from the [research briefs reference](references/research-briefs.md) on the files inventory found, and on the user's brief when a new idea supplies one.
+Run the one documents research brief from the [research briefs reference](references/research-briefs.md) on the files inventory found, the existing project manifests and verification kit plan when present, and on the user's brief when a new idea supplies one.
 Record the report in scratch following `schemas/research-report.json`, then open every cited source and run `node scripts/repo-audit.mjs cite-check --repo <target> --report <file> --json` before relying on it, with `--workspace` for a directory that is not a Git repo.
 State whether the brief ran in the main thread or through subagents.
 Do not audit boundaries, tests, terms, instruction files or checks in depth: that is the work of the skills the checklist names.
 Include the documents brief's test-policy and review-instruction signal without starting a suite audit.
+For existing repos, report a missing or incomplete validation contract on the verification checklist line, naming `/verification create` for a missing kit or `/verification maintain` for gaps in an existing kit.
 If the brief happened to read a test-quality instance, retain one checked `path:line` and rule for the existing `/verification create` checklist line; otherwise state that test quality was not sampled.
 Also retain the brief's cited statement that the suite or the gate is slow, if the documents hold one; do not time a run to find out.
 

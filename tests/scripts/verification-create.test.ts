@@ -155,10 +155,19 @@ test('create produces a kit that launches, passes doctor, drives one feature and
   assert.equal(await closed(Number(/:(\d+)$/.exec(record.doctor.command.at(-1))![1])), true)
 })
 
+function assertValidationGuidance(skill: string) {
+  assert.match(skill, /Crewmates.*targeted tests.*format.*lint.*static checks/i)
+  assert.match(skill, /maintain test-selection coverage/i)
+  assert.match(skill, /Archon owns authoritative validation.*reuse/i)
+  assert.match(skill, /Outside Archon.*project.*policy/i)
+  assert.doesNotMatch(skill, /every change runs the full suite|for each change, run .*kit select/i)
+}
+
 test('the generated kit names launch, doctor, drive, evidence, cleanup and helpers, and the pointers reach it', async t => {
   const f = await setup(t)
   await createKit(f)
   const skill = await readFile(join(f.repo, kit, 'SKILL.md'), 'utf8')
+  assertValidationGuidance(skill)
   assert.match(skill, /^---\nname: verify-greeter\ndescription: /)
   for (const heading of ['Launch', 'Doctor', 'Drive', 'Evidence', 'Cleanup', 'Helpers']) assert.match(skill, new RegExp(`^## ${heading}$`, 'm'))
   const feature = await readFile(join(f.repo, kit, 'features', 'greeting.md'), 'utf8')
@@ -166,6 +175,22 @@ test('the generated kit names launch, doctor, drive, evidence, cleanup and helpe
   assert.match(feature, /^Source paths: `greeter\/\*\*`$/m)
   assert.match(await readFile(join(f.repo, '.claude/skills/verify-greeter/SKILL.md'), 'utf8'), /\.\.\/\.\.\/\.\.\/\.agents\/skills\/verify-greeter\/SKILL\.md/)
   assert.match(await readFile(join(f.repo, 'AGENTS.md'), 'utf8'), /\.agents\/skills\/verify-greeter\/SKILL\.md/)
+})
+
+test('kit check detects obsolete validation instructions and a reviewed update repairs them', async t => {
+  const f = await setup(t)
+  await createKit(f)
+  const path = join(f.repo, kit, 'SKILL.md')
+  const original = await readFile(path, 'utf8')
+  await writeFile(path, original.replace(/## Validation[^]*?## Launch/, 'Run the full suite before every hand-in.\n\n## Launch'))
+  const checked = f.call('kit check', ['--app', 'greeter'])
+  assert.equal(checked.exit, 1)
+  assert.deepEqual(checked.problems.map(({ code, path }: NonNullable<typeof checked.problems>[number]) => [code, path]), [['file-drift', `${kit}/SKILL.md`]])
+  const update = f.call('kit scaffold', ['--plan', f.file, '--update'])
+  assert.deepEqual(update.data.files, [`${kit}/SKILL.md`])
+  assert.equal(f.call('apply', ['--plan', update.data.path]).exit, 0)
+  assertValidationGuidance(await readFile(path, 'utf8'))
+  assert.equal(f.call('kit check', ['--app', 'greeter']).exit, 0)
 })
 
 test('an existing AGENTS.md keeps its content and gains the pointer once', async t => {
@@ -980,6 +1005,7 @@ test('kit check passes a selective kit whose map covers every source file and wh
   assert.deepEqual(checked.data.selection, { mode: 'selective', sources: 3, seededFault: 'caught' })
   assert.equal(await readFile(join(f.repo, 'greeter/greeting.py'), 'utf8'), 'def greeting(name: str) -> str:\n    return f"Hello, {name}!"\n')
   const kitSkill = await readFile(join(f.repo, kit, 'SKILL.md'), 'utf8')
+  assertValidationGuidance(kitSkill)
   assert.match(kitSkill, /## Selective tests/)
   assert.match(kitSkill, /post-merge, nightly, pre-release/)
   assert.match(kitSkill, /Map gap: /)
@@ -1017,6 +1043,7 @@ test('a full suite under five minutes without a map is exempt and rejects an inc
   assert.deepEqual(f.call('kit check', ['--app', 'greeter']).data.selection, { mode: 'exempt' })
   await appendFile(join(f.repo, 'greeter/greeting.py'), '\n')
   assert.deepEqual(f.select().data, { mode: 'full', reason: 'exempt', changed: ['greeter/greeting.py'], unmapped: [], commands: [fullSuite] })
+  assertValidationGuidance(await readFile(join(f.repo, kit, 'SKILL.md'), 'utf8'))
   const partial = plan() as PlanInput
   Object.assign(partial, { selection: { fullSuite, fullSuiteMinutes: 3, fullSuiteRuns: ['post-merge'], sources: ['greeter/**'] } })
   await writeFile(f.file, JSON.stringify(partial))

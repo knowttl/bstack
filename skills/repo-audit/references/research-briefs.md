@@ -66,9 +66,13 @@ Also ask: Which test-policy files and review instructions exist, and do they sta
 Report whether they address impossible states, copied expectations, unrealistic mocks, private spying and trivial assertions, citing the policy or stating its absence.
 If a test instance was incidentally read within the selected scope, report at most one `path:line` with the rule and uncertainty.
 Also ask: Do the documents say the suite or the gate is slow? Cite the statement, or state that none was found.
+For an existing repo, look for the validation contract in the applied verification kit and check its command references against the project manifests.
+Flag a missing contract, a missing full validation command or selective validation without selection coverage or a full fallback for unknown changes.
+Full validation alone is valid.
 Do not expand into test sampling, timing a run or a suite audit; `/verification` owns that work.
 No incidental instance means test quality was not sampled, not that the suite is clean.
 Paths in scope: The main thread's selected instructions, indexes and linked README, vision, design, requirements, glossary, standards, decision and prior audit files under the target, and the user's brief for a new idea.
+Include `.agents/skills/verify-<app>/kit.json` and the relevant project manifests for the validation review.
 Report format: State each observed file's purpose, explicit goals and principles, conflicts and absent sources using the common entry format with path:line citations.
 Word limit: 250 words.
 

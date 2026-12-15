@@ -353,7 +353,8 @@ The full command list, with a runnable example per command group, is in [docs/de
 ## Contributing
 
 Use Node 24 or later, Git and npm.
-There is no hosted CI, so run the checks locally before opening a pull request:
+Outside Archon, run the following local checks before opening a pull request.
+For Archon tasks, follow the [Crewmate workflow](docs/development.md#affected-validation).
 
 ```sh
 npm ci --ignore-scripts

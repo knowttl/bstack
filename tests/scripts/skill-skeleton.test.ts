@@ -64,3 +64,12 @@ test('an unimplemented command returns usage exit 3', () => {
   assert.equal(result.status, 3, result.stderr)
   assert.match(result.stdout, /not implemented yet/)
 })
+
+test('agent pointers and verification guidance defer delivery checks to project policy and Archon', async () => {
+  for (const path of ['agents-md/references/agents-md.md', 'verification/references/fast-feedback.md']) {
+    const guide = await readFile(join(skill, '..', path), 'utf8')
+    assert.match(guide, /Archon owns authoritative validation/i, path)
+    assert.match(guide, /Outside Archon.*project.*policy/i, path)
+    assert.doesNotMatch(guide, /once before the gate|never replaces the full run|before every hand-in/i, path)
+  }
+})

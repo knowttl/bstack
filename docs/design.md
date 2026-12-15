@@ -660,13 +660,14 @@ The maintainer approved making the speed of feedback part of the verification gu
 Nothing in it depends on a particular machine, wrapper, private path or fleet tool; every command it names is the project's own.
 Hosted CI is not added: the layers below are local, and the delivery gate stays the review step.
 
-- **Four feedback layers.** A fast check on changed files before code leaves the machine, an affected-test command while iterating, the full offline suite and the maintained check once before the gate, and a slow tier that runs on a schedule.
+- **Four feedback layers.** A fast check on changed files before code leaves the machine, an affected-test command while iterating, full offline validation when required by policy, and a slow tier that runs on a schedule.
   Each layer records its measured time, warm and cold, with wait, setup and run timed separately.
   No fixed target applies, because projects differ in size; each layer aims to be as fast as practical for its project.
   A slowdown against the project's own history, or a large cheap saving found by the audit, triggers maintain work, and a time is never a check that fails.
-- **Agent loop contract.** The project defines one affected command and one full command.
-  The root `AGENTS.md` carries two pointers: iterate with the affected command, and run the full suite and the maintained check once before the gate and again after any dependency change.
-  `/agents-md` proposes them only for commands the project defines.
+- **Agent loop contract.** The project defines a full command and can add an affected command.
+  The root `AGENTS.md` points to focused iteration commands and the project's delivery policy.
+  `/agents-md` proposes pointers only for commands the project defines.
+  On Archon tasks, Crewmates maintain selection coverage and run cheap checks and targeted tests while Archon owns authoritative validation.
 - **Gate and hook.** In a repo with a gate, the gate's own check is the enforcement and no hook is added.
   `/verification` and `/foundation` may offer an optional pre-push hook only to a repo with no gate; the hook calls the maintained commands on changed files and is never the only enforcement.
   `/maintenance` adds no hook.
