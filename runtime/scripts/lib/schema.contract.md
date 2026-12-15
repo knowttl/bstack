@@ -1,6 +1,6 @@
 ## Structured inputs and later contracts
 
-Every structured format declares `schemaVersion: 1` and rejects unknown fields.
+Structured inputs reject unknown fields and use `schemaVersion: 1` unless their contract specifies another version key, as in [validation evidence](../commands/kit-scaffold.contract.md#native-validation-version-1).
 Owning tasks define exact required contents and reject missing or duplicate joining IDs.
 `validateData(schema, data)` first validates the schema definition, then collects data problems before throwing a failed `CommandError`.
 `validateSchema(schema)` validates definitions independently.

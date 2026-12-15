@@ -25,3 +25,68 @@ When the applied `kit.json` exists, it supplies the previous managed-file invent
 Checking, proving or updating an existing kit fails with `kit-app-mismatch` if its plan's `app` differs from the requested app, before deriving managed files or running commands.
 When nothing differs it exits 0 with `data.path` and `data.planDigest` null and an empty `data.files`.
 The result is otherwise the same reviewable change set, applied only through `apply`.
+
+### Native validation version 1
+
+The optional `validation` object in `kit.json` declares native repository commands.
+A full-only project needs just `"validation": { "version": 1, "full": "make test-full" }`.
+Omitting the object preserves existing kit behaviour and grants no new validation capability.
+The [kit schema](../../schemas/kit-plan.json) and [canonical fixtures](../../../tests/inputs/validation/) define the wire format.
+Files containing `-broken-` must fail validation, including the coverage and fallback cases that require cross-field checks.
+The `evidence-failed.json` fixture is a valid record of a failed run.
+
+For a repository without a kit, the same `validation` object can live in its native manifest.
+Use one authoritative declaration.
+[bstack's package.json](../../../package.json) declares only full validation until selective coverage is proven.
+Its `npm run validate` runs mandatory static checks and then the unfiltered test suite.
+The [split coverage regression](../../../tests/inputs/validation/split-coverage.json) pairs the incomplete commands with the full-only correction.
+Both broken commands can succeed while missing mandatory work.
+Conformance must reject a full run that omits required static checks and a selective run that executes zero tests when tests are required.
+Compare independently observed coverage with trusted requirements even when the commands exit successfully.
+
+- `full` runs every mandatory check and suite independently of change filtering.
+- Optional `selective` determines and runs affected checks for the exact comparison base and tested head supplied by the caller.
+- Optional `mandatory` lists unique check IDs required on every run, including documentation changes.
+  Omission adds no IDs to the existing core and policy requirements.
+- Optional `protectedPaths` adds repository-relative patterns using the same glob syntax as feature source paths.
+  The kit itself, validation configuration, selector implementation and its policy inputs are always protected.
+- `basePolicy` defaults to its only value, `trusted-base`.
+  Use the previously approved configuration for the target branch, including commands, required checks and protected paths.
+  A proposed change cannot authorize its own commands or weaken its own coverage.
+
+Commands are declarations for the authorized native runner.
+Reading a kit never grants permission to execute them.
+Repositories can use their own dependency graph or the existing `selection` configuration without installing bstack or maintaining a second map.
+The local `kit select` command continues to use `selection` alone.
+
+Start with all mandatory checks, then union and deduplicate checks for every changed module, transitive dependent and affected consumer of shared contracts.
+Include applicable documentation checks even on documentation-only changes.
+Use trusted full validation when selective execution is absent, the comparison base cannot be resolved, a path or dependency is unknown, or validation or protected files change.
+Dependency changes default to full validation.
+Inspect both sides of renames and include deletions.
+If the trusted policy or a required check is unavailable, block validation.
+A failed check remains a failure.
+
+#### Validation evidence
+
+The [evidence schema](../../schemas/validation-evidence.schema.json) describes one repository record with `schema_version: 1`.
+Use exact lowercase 40-digit Git object IDs in `base_sha` and `head_sha`.
+Compare both with the trusted request before accepting a pass.
+If the base cannot be resolved locally, run full and retain the caller's exact base ID.
+Without an exact identity the run cannot authorize a merge.
+
+Record the operation actually executed in `mode`.
+A direct full run uses `full` and `full_fallback: false`.
+A selective request that falls back uses `full` and `full_fallback: true`.
+A selective run uses `selective` and `full_fallback: false`.
+List unique check IDs in `selected` and the ones actually run in `executed`.
+Each `skipped` entry names a distinct check that did not execute and gives a nonblank reason.
+Account for every selected check that could not run in `skipped`.
+A pass requires every selected and mandatory check to have run.
+A full pass permits no skips.
+Use `failed` for a check failure and `blocked` when required validation cannot run.
+Optional `reports` entries reference CTRF, JUnit or native output by `format` and `path`, including a Heavy failure receipt as a native report.
+
+The [record validator](../lib/validation-evidence.ts) checks relationships between fields beyond the schema subset.
+Consumers must supply independently determined revisions and required coverage, verify the requested mode and fallback against trusted policy, and match the record to observed execution.
+A repository record, report reference or successful exit code alone cannot authorize a merge.

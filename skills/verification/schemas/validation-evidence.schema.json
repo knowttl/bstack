@@ -1,0 +1,35 @@
+{
+  "title": "Repository validation evidence version 1",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema_version", "mode", "base_sha", "head_sha", "selected", "executed", "skipped", "full_fallback", "result"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "mode": { "enum": ["full", "selective"] },
+    "base_sha": { "type": "string", "pattern": "^(?!0{40}$)[0-9a-f]{40}$" },
+    "head_sha": { "type": "string", "pattern": "^(?!0{40}$)[0-9a-f]{40}$" },
+    "selected": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "\\S" } },
+    "executed": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "\\S" } },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name", "reason"],
+        "properties": {
+          "name": { "type": "string", "pattern": "\\S" },
+          "reason": { "type": "string", "pattern": "\\S" }
+        }
+      }
+    },
+    "full_fallback": { "type": "boolean" },
+    "result": { "enum": ["passed", "failed", "blocked"] },
+    "reports": {
+      "type": "array", "uniqueItems": true,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["format", "path"],
+        "properties": {
+          "format": { "enum": ["ctrf", "junit", "native"] },
+          "path": { "type": "string", "pattern": "\\S" }
+        }
+      }
+    }
+  }
+}

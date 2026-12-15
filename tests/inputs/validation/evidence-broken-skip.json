@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "mode": "selective",
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "selected": [
+    "lint",
+    "api"
+  ],
+  "executed": [
+    "api",
+    "lint"
+  ],
+  "skipped": [
+    {
+      "name": "web",
+      "reason": " "
+    }
+  ],
+  "full_fallback": false,
+  "result": "passed",
+  "reports": [
+    {
+      "format": "ctrf",
+      "path": "reports/api.json"
+    },
+    {
+      "format": "junit",
+      "path": "reports/lint.xml"
+    }
+  ]
+}
