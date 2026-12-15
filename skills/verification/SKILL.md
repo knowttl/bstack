@@ -95,6 +95,9 @@ Maintain requires an applied kit (otherwise run `create`). Follow [maintain.md](
 ### Step M1: Check the kit for drift
 
 Run `node scripts/verification.mjs kit check --repo <target> --app <app> --json` and record every finding for triage.
+When the approved base or current kit declares native validation, add `--input <observations.json>` on a clean checkout, even if the candidate removed the declaration.
+Use authenticated observations from an independent runner outside the repository.
+If they are unavailable, report conformance as unverified.
 
 Done when: Every `kit check` problem is recorded for triage, or the check passed.
 

@@ -73,3 +73,9 @@ test('agent pointers and verification guidance defer delivery checks to project 
     assert.doesNotMatch(guide, /once before the gate|never replaces the full run|before every hand-in/i, path)
   }
 })
+
+test('verification requires independent observations for native kit checks', async () => {
+  const guide = await readFile(join(skill, '..', 'verification', 'SKILL.md'), 'utf8')
+  assert.match(guide, /approved base.*--input <observations\.json>/)
+  assert.match(guide, /independent.*outside the repo/)
+})

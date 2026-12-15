@@ -45,7 +45,7 @@
     "prepare-apply": { "tasks": ["T2.11", "design"], "dependents": [] },
     "transcripts": { "tasks": ["T2.15"], "dependents": [] },
     "kit-scaffold": { "tasks": ["T2.10", "T2.13", "verification-constraints", "verification-select", "validation", "C24a"], "dependents": ["kit-check", "kit-prove"] },
-    "kit-check": { "tasks": ["T2.10", "T2.13", "T2.16", "optimize-skills", "verification-select"], "dependents": ["sweep", "kit-prove"] },
+    "kit-check": { "tasks": ["T2.10", "T2.13", "T2.16", "optimize-skills", "verification-select", "validation"], "dependents": ["sweep", "kit-prove"] },
     "kit-select": { "tasks": ["T2.13", "verification-select"], "dependents": [] },
     "kit-prove": { "tasks": ["T2.10", "T2.13", "T2.16", "C24b", "optimize-skills"], "dependents": [] },
     "comment-check": { "tasks": ["C24a", "C24b", "verification-constraints"], "dependents": [] },
