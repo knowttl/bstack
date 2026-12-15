@@ -90,3 +90,47 @@ test('a trusted full request cannot be satisfied by selective evidence or a clai
     assert.equal(output.problems[0].code, 'unexpected-mode')
   }
 })
+
+test('the split gate omits mandatory coverage in both modes and the full-only correction covers both', t => {
+  const { broken, corrected } = JSON.parse(readFileSync(join(import.meta.dirname, '../inputs/validation/split-coverage.json'), 'utf8'))
+  const manifest = JSON.parse(readFileSync(join(import.meta.dirname, '../../package.json'), 'utf8'))
+  const mandatory = ['static', 'tests']
+  for (const mode of ['full', 'selective']) {
+    const checks = broken.observed[mode]
+    const record = { ...fixture('full'), mode, selected: checks, executed: checks }
+    assert.equal(check(t, record, { ...trusted, mode, mandatory }).problems[0].code, 'missing-mandatory')
+  }
+  const checks = corrected.observed.full
+  const record = { ...fixture('full'), selected: checks, executed: checks }
+  assert.equal(check(t, record, { ...trusted, mode: 'full', mandatory }).code, 0)
+  assert.deepEqual(manifest.validation, corrected.validation)
+  assert.equal(manifest.scripts.validate, corrected.scripts.validate)
+})
+
+test('the native full gate catches both a static defect and a failing test', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'validation-split-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const { scripts } = JSON.parse(readFileSync(join(import.meta.dirname, '../../package.json'), 'utf8'))
+  writeFileSync(join(directory, 'package.json'), JSON.stringify({
+    scripts: { validate: scripts.validate, check: 'node --check source.js', test: 'node --test sample.test.js' }
+  }))
+  const run = (name: string) => {
+    const result = spawnSync('npm', ['run', name], {
+      cwd: directory, encoding: 'utf8', env: { ...process.env, NODE_TEST_CONTEXT: undefined }
+    })
+    assert.ifError(result.error)
+    return result.status
+  }
+  const source = join(directory, 'source.js')
+  const suite = join(directory, 'sample.test.js')
+  writeFileSync(source, 'const broken =')
+  writeFileSync(suite, "require('node:test')('sample', () => {})")
+  assert.equal(run('test'), 0)
+  assert.equal(run('validate'), 1)
+  writeFileSync(source, 'const value = 1')
+  writeFileSync(suite, "require('node:test')('sample', () => { throw Error('defect') })")
+  assert.equal(run('check'), 0)
+  assert.equal(run('validate'), 1)
+  writeFileSync(suite, "require('node:test')('sample', () => {})")
+  assert.equal(run('validate'), 0)
+})

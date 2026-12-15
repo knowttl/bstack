@@ -35,6 +35,15 @@ The [kit schema](../../schemas/kit-plan.json) and [canonical fixtures](../../../
 Files containing `-broken-` must fail validation, including the coverage and fallback cases that require cross-field checks.
 The `evidence-failed.json` fixture is a valid record of a failed run.
 
+For a repository without a kit, the same `validation` object can live in its native manifest.
+Use one authoritative declaration.
+[bstack's package.json](../../../package.json) declares only full validation until selective coverage is proven.
+Its `npm run validate` runs mandatory static checks and then the unfiltered test suite.
+The [split coverage regression](../../../tests/inputs/validation/split-coverage.json) pairs the incomplete commands with the full-only correction.
+Both broken commands can succeed while missing mandatory work.
+Conformance must reject a full run that omits required static checks and a selective run that executes zero tests when tests are required.
+Compare independently observed coverage with trusted requirements even when the commands exit successfully.
+
 - `full` runs every mandatory check and suite independently of change filtering.
 - Optional `selective` determines and runs affected checks for the exact comparison base and tested head supplied by the caller.
 - Optional `mandatory` lists unique check IDs required on every run, including documentation changes.
