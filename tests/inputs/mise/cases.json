@@ -973,5 +973,87 @@
     "tasks": {
       "test": "matched"
     }
+  },
+  "n7-substitution-in-double-quotes": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"echo \\\"node $(mise exec -- node -v)\\\" && npm test\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-backticks-in-double-quotes": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "echo \"node `mise current node`\" && npm test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"npm test\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise package.json /validation/full"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-nested-substitution-in-double-quotes": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"echo \\\"$(echo \\\")\\\" \\\"`mise which node`\\\")\\\" && npm test\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-substitution-text-stays-literal": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"echo '$(mise x) `mise y`' \\\"\\\\$(mise x) \\\\`mise y\\\\`\\\" \\\"$(echo \\\"a && mise run z\\\")\\\" && npm test\"\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
   }
 }

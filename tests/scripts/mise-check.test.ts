@@ -149,3 +149,12 @@ test('mise check quoted shell operators are text', async t => {
   const result = runVerification('mise check', repo, env)
   assert.deepEqual(result.problems.map((problem: { code: string }) => problem.code), ['native-requires-mise'])
 })
+
+test('mise check inspects command substitutions inside double quotes', async t => {
+  const found = ['n7-substitution-in-double-quotes', 'n7-backticks-in-double-quotes', 'n7-nested-substitution-in-double-quotes']
+  for (const name of [...found, 'n7-substitution-text-stays-literal']) {
+    const { repo, env } = await fixture(t, (cases as Record<string, Case>)[name].files)
+    const result = runVerification('mise check', repo, env)
+    assert.deepEqual(result.problems.map((problem: { code: string }) => problem.code), found.includes(name) ? ['native-requires-mise'] : [], name)
+  }
+})
