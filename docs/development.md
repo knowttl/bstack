@@ -249,6 +249,9 @@ Outside Archon, run `node scripts/gate-test.ts` for the standalone delivery gate
 For a manual union, repeat task IDs in one invocation, for example `npm test -- --task T2.4 --task architecture`.
 The runner sorts and deduplicates suite files before execution and rejects unknown tasks, missing suites and malformed arguments.
 It passes suite paths relative to its checkout so Node's test-path globbing cannot interpret brackets in the checkout's parent path.
+It fails and names the file when a selected file runs no tests, and names any skipped test or suite that `allowedSkips` in [scripts/test.ts](../scripts/test.ts) does not list by file and name with a reason for the current platform.
+It stores no test counts, so removing a test from a file that still runs others needs no update.
+It attributes a test to the file that calls `test`, so a file that registers tests only through an imported helper counts as running none.
 It runs suite files on at most a third of the machine's CPU cores when unconstrained, or up to Node's available parallelism capped at half the machine's cores inside a CPU-limited cgroup, using a dynamic work-stealing batch queue; set `BSTACK_TEST_CONCURRENCY` to a positive integer to override that cap.
 A `--task` run skips each selected suite whose inputs are unchanged since it last passed, and reports it as cached.
 A suite's inputs are every repository file that `tests/affected.json` maps to a task registering that suite, every file the map cannot narrow (shared infrastructure or unmapped paths), and the Node version.

@@ -40,6 +40,7 @@ async function sandbox(t: import('node:test').TestContext) {
   t.after(() => rm(directory, { recursive: true, force: true }))
   await mkdir(join(directory, 'scripts'))
   await cp(join(root, 'scripts', 'test.ts'), join(directory, 'scripts', 'test.ts'))
+  await cp(join(root, 'scripts', 'test-reporter.ts'), join(directory, 'scripts', 'test-reporter.ts'))
   await mkdir(join(directory, 'scripts', 'lib'))
   await cp(join(root, 'scripts', 'lib', 'external-load.ts'), join(directory, 'scripts', 'lib', 'external-load.ts'))
   return directory
@@ -159,6 +160,69 @@ for (const value of ['0', '-1', 'two', '']) {
     assert.match(result.stderr, /BSTACK_TEST_CONCURRENCY must be a positive integer/)
   })
 }
+
+async function suiteSandbox(t: import('node:test').TestContext, suites: Record<string, string>) {
+  const directory = await sandbox(t)
+  await mkdir(join(directory, 'tests', 'scripts'), { recursive: true })
+  for (const [name, source] of Object.entries(suites)) await writeFile(join(directory, 'tests', 'scripts', `${name}.test.ts`), source)
+  return directory
+}
+
+const passingSuite = "import test from 'node:test'\ntest('passes', () => {})\n"
+
+for (const [path, concurrency] of [['single worker', '1'], ['parallel worker', '2']] as const) {
+  for (const [kind, source] of [
+    ['no tests', 'export {}\n'],
+    ['only an empty suite', "import { describe } from 'node:test'\ndescribe('hollow', () => {})\n"]
+  ] as const) {
+    test(`the ${path} run rejects a file with ${kind} beside a passing one`, async t => {
+      const directory = await suiteSandbox(t, { passing: passingSuite, hollow: source })
+      const result = runWithConcurrency(directory, 1, concurrency)
+      assert.equal(result.status, 1, result.stderr + result.stdout)
+      assert.match(result.stderr, /^Test file ran no tests: tests\/scripts\/hollow\.test\.ts$/m)
+      assert.doesNotMatch(result.stderr, /passing\.test\.ts/)
+    })
+  }
+
+  test(`the ${path} run names every unlisted skip`, async t => {
+    const directory = await suiteSandbox(t, {
+      passing: passingSuite,
+      skipping: `import test, { describe } from 'node:test'
+test('runs', () => {})
+test('declared skip', { skip: true }, () => {})
+test('parent', async t => { await t.test('nested skip', t => t.skip('no network')) })
+describe.skip('skipped suite', () => { test('hidden', () => {}) })
+test.skip('formal chart refuses a wrong jar hash before running the compiler', () => {})
+`
+    })
+    const result = runWithConcurrency(directory, 1, concurrency)
+    assert.equal(result.status, 1, result.stderr + result.stdout)
+    assert.deepEqual(result.stderr.split('\n').filter(line => line.startsWith('Unexpected skip')).sort(), [
+      'Unexpected skip in tests/scripts/skipping.test.ts: declared skip',
+      'Unexpected skip in tests/scripts/skipping.test.ts: formal chart refuses a wrong jar hash before running the compiler',
+      'Unexpected skip in tests/scripts/skipping.test.ts: nested skip (no network)',
+      'Unexpected skip in tests/scripts/skipping.test.ts: skipped suite'
+    ])
+  })
+
+  test(`the ${path} run accepts a skip listed for its file`, async t => {
+    const directory = await suiteSandbox(t, {
+      passing: passingSuite,
+      formal: "import test from 'node:test'\ntest.skip('formal chart refuses a wrong jar hash before running the compiler', () => {})\n"
+    })
+    const result = runWithConcurrency(directory, 1, concurrency)
+    assert.equal(result.status, 0, result.stderr + result.stdout)
+    assert.match(result.stdout, /# skipped 1\n/)
+  })
+}
+
+test('a skip listed for Windows is accepted only there', async t => {
+  const directory = await suiteSandbox(t, {
+    recall: "import test from 'node:test'\ntest.skip('transcripts releases early inspection streams across large host histories', () => {})\n"
+  })
+  const result = runWithConcurrency(directory, 1, '1')
+  assert.equal(result.status, process.platform === 'win32' ? 0 : 1, result.stderr + result.stdout)
+})
 
 const evidenceSeedInputs = ['scripts', 'runtime/scripts/lib'].map(path => join(root, path))
 
@@ -388,7 +452,7 @@ test('failed full-suite evidence cannot attach a passing record', async t => {
 for (const option of ['skip', 'todo']) {
   test(`full-suite evidence with ${option} cannot attach a passing record`, async t => {
     const directory = await evidenceSandbox(t, `import test from 'node:test'\ntest('unfinished', { ${option}: true }, () => {})\n`)
-    assert.equal(run(directory, '--capture', '.cache/run.json').status, 0)
+    assert.equal(run(directory, '--capture', '.cache/run.json').status, option === 'skip' ? 1 : 0)
     assert.equal(attach(directory).status, 1)
   })
 }

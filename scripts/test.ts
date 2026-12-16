@@ -14,6 +14,76 @@ const suiteRoots = ['scripts', 'package-check'].map(name => join(root, 'tests', 
 const defaultBudgetMs = 300_000
 const runEnteredAt = performance.now()
 const loadSampleIntervalMs = 1000
+const windows = process.platform === 'win32'
+const allowedSkips: { when: boolean; reason: string; tests: Record<string, string[]> }[] = [
+  {
+    when: true,
+    reason: 'The model checker needs Java and the pinned tla2tools.jar, which BSTACK_TLA2TOOLS_JAR opts into.',
+    tests: {
+      'tests/scripts/formal.test.ts': [
+        'formal chart refuses a wrong jar hash before running the compiler',
+        'formal chart draws the charge-once violation and reports its shortest transition-table path',
+        'rule-proof passes unchanged on the charge-once pair with the pinned tool',
+        'the walkthrough on a scratch break in the real code is flagged, fails the updated model and returns to the original result'
+      ]
+    }
+  },
+  {
+    when: windows,
+    reason: 'Windows lacks the POSIX file names, modes, symlinks or signals these tests depend on.',
+    tests: {
+      'tests/scripts/checker-execution.test.ts': [
+        'portable collection resolves committed assessment directory aliases',
+        'portable collection resolves untracked assessment directory aliases',
+        'portable collection resolves absent assessment directory aliases',
+        'portable collection resolves escaping assessment directory aliases',
+        'repository and assessment aliases preserve portable review identity',
+        'portable executable files and directory scopes survive clone permissions',
+        'execution exception preserves diagnostics from the preceding failed leaf'
+      ],
+      'tests/scripts/command-contract.test.ts': [
+        'Git target preserves trailing whitespace "repo "',
+        'Git target preserves trailing whitespace "repo \\t\\r"'
+      ],
+      'tests/scripts/eval-batch.test.ts': [
+        'ledger interruption releases its owned lock: SIGINT during acquire',
+        'ledger interruption releases its owned lock: SIGTERM during acquire',
+        'ledger interruption releases its owned lock: SIGHUP during acquire',
+        'ledger interruption releases its owned lock: SIGINT during append'
+      ],
+      'tests/scripts/recall.test.ts': ['transcripts releases early inspection streams across large host histories'],
+      'tests/scripts/run-checks.test.ts': [
+        'a product file replaced by a dangling link retains completed command evidence',
+        'a acceptance source replaced by a dangling link retains completed command evidence',
+        'glob capture fingerprints the literal file src/star*.ts',
+        'glob capture fingerprints the literal file src/question?.ts',
+        'before protection capture is blocked by changed mode from an optional check',
+        'before reproduction capture is blocked by changed mode from an optional check',
+        'capture combines glob discovery with explicit symlink from a literal scope'
+      ]
+    }
+  },
+  {
+    when: windows || process.getuid?.() === 0,
+    reason: 'A read-only directory does not stop writes on Windows or for root.',
+    tests: {
+      'tests/scripts/eval-container.test.ts': [
+        'a without-skill score artifact failure preserves cleanup for retry',
+        'a with-skill score artifact failure preserves cleanup for retry'
+      ]
+    }
+  },
+  {
+    when: process.platform === 'darwin',
+    reason: 'macOS ignores XDG_CACHE_HOME, so these tests cannot place scratch inside the target.',
+    tests: {
+      'tests/scripts/run-checks.test.ts': [
+        'before capture rejects scratch inside the target before any command executes',
+        'after capture rejects scratch inside the target before any command executes'
+      ]
+    }
+  }
+]
 
 function headRevision() {
   try {
@@ -35,6 +105,7 @@ type TapCounts = {
 
 type ReporterEvent = {
   type?: string
+  kind?: string
   file?: string | null
   name?: string
   line?: number
@@ -101,6 +172,25 @@ function parseTapWorker(raw: string) {
     }
   }
   return { body: lines.slice(start, end), counts }
+}
+
+function suiteProblems(rawParts: string[], suiteNames: string[]) {
+  const active = new Set<string>()
+  const skips: string[] = []
+  for (const line of rawParts.join('\n').split('\n')) {
+    if (!line) continue
+    let event: ReporterEvent
+    try { event = JSON.parse(line) as ReporterEvent } catch { continue }
+    const { type, kind, file, name, skip } = event
+    if (!file || !name || type !== 'test:pass' && type !== 'test:fail') continue
+    const skipped = skip !== undefined && skip !== false
+    const placeholder = type === 'test:pass' && event.nesting === 0 && name.replaceAll('\\', '/') === file
+    if (skipped || kind !== 'suite' && !placeholder) active.add(file)
+    if (skipped && !allowedSkips.some(({ when, tests }) => when && tests[file]?.includes(name))) {
+      skips.push(`Unexpected skip in ${file}: ${name}${typeof skip === 'string' && skip ? ` (${skip})` : ''}`)
+    }
+  }
+  return [...suiteNames.filter(name => !active.has(name)).map(name => `Test file ran no tests: ${name}`), ...skips]
 }
 
 function buildMergedEvents(rawParts: string[], suiteNames: string[], totalDurationMs: number, overallSuccess: boolean) {
@@ -310,10 +400,16 @@ try {
   }, loadSampleIntervalMs)
   loadSampler.unref()
   let mergedEventsText = ''
+  const eventsBase = capture ?? join(runTmpDir, 'run')
+  const rejectProblems = (rawParts: string[]) => {
+    const problems = suiteProblems(rawParts, files.map(suiteName))
+    for (const problem of problems) console.error(problem)
+    if (problems.length && process.exitCode === 0) process.exitCode = 1
+  }
   try {
     if (workerCount === 1) {
-      const runnerArgs = ['--test', '--test-isolation=none', '--test-reporter=tap', ...(capture ? ['--test-reporter-destination=stdout',
-        `--test-reporter=${join(root, 'scripts', 'test-reporter.ts')}`, `--test-reporter-destination=${capture}.events`] : []), ...scheduled.map(path => relative(root, path))]
+      const runnerArgs = ['--test', '--test-isolation=none', '--test-reporter=tap', '--test-reporter-destination=stdout',
+        `--test-reporter=${join(root, 'scripts', 'test-reporter.ts')}`, `--test-reporter-destination=${eventsBase}.events`, ...scheduled.map(path => relative(root, path))]
       const child = spawn(process.execPath, runnerArgs, { cwd: root, stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit', env: workerEnv })
       const transcript = capture ? createWriteStream(`${capture}.tap`) : null
       if (transcript) {
@@ -328,8 +424,9 @@ try {
       })
       const saved = transcript ? finished(transcript).catch(error => { child.kill(); throw error }) : Promise.resolve()
       process.exitCode = (await Promise.all([completion, saved]))[0]
+      const rawEvents = await readFile(`${eventsBase}.events`, 'utf8').catch(() => '')
+      rejectProblems([rawEvents])
       if (capture) {
-        const rawEvents = await readFile(`${capture}.events`, 'utf8')
         mergedEventsText = buildMergedEvents([rawEvents], files.map(suiteName), performance.now() - startedAt, process.exitCode === 0)
       }
     } else {
@@ -366,10 +463,10 @@ try {
       const codes: number[] = []
       let nextBatch = 0
       const runBatch = (batch: string[], index: number) => new Promise<number>((resolveCode, reject) => {
-        const eventPath = capture ? `${capture}.worker-${index}.events` : null
-        if (eventPath) workerEventPaths.push(eventPath)
-        const runnerArgs = ['--test', '--test-isolation=none', '--test-reporter=tap', ...(eventPath ? ['--test-reporter-destination=stdout',
-          `--test-reporter=${join(root, 'scripts', 'test-reporter.ts')}`, `--test-reporter-destination=${eventPath}`] : []), ...batch.map(path => relative(root, path))]
+        const eventPath = `${eventsBase}.worker-${index}.events`
+        workerEventPaths.push(eventPath)
+        const runnerArgs = ['--test', '--test-isolation=none', '--test-reporter=tap', '--test-reporter-destination=stdout',
+          `--test-reporter=${join(root, 'scripts', 'test-reporter.ts')}`, `--test-reporter-destination=${eventPath}`, ...batch.map(path => relative(root, path))]
         const child = spawn(process.execPath, runnerArgs, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: workerEnv })
         const outChunks: Buffer[] = []
         child.stdout!.on('data', chunk => outChunks.push(chunk))
@@ -403,9 +500,10 @@ try {
       transcript?.end()
       if (transcript) await finished(transcript)
       process.exitCode = codes.find(code => code !== 0) ?? 0
+      const rawParts = await Promise.all(workerEventPaths.map(path => readFile(path, 'utf8').catch(() => '')))
+      await Promise.all(workerEventPaths.map(path => rm(path, { force: true })))
+      rejectProblems(rawParts)
       if (capture) {
-        const rawParts = await Promise.all(workerEventPaths.map(path => readFile(path, 'utf8').catch(() => '')))
-        await Promise.all(workerEventPaths.map(path => rm(path, { force: true })))
         mergedEventsText = buildMergedEvents(rawParts, files.map(suiteName), elapsedMs, process.exitCode === 0)
       }
     }

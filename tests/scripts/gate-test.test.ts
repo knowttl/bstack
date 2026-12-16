@@ -383,8 +383,12 @@ test('a changed suite selects only the tasks that register it', async t => {
 })
 
 function runner(repo: string, ...args: readonly string[]) {
+  return runnerWithConcurrency(repo, '1', ...args)
+}
+
+function runnerWithConcurrency(repo: string, concurrency: string, ...args: readonly string[]) {
   const { NODE_TEST_CONTEXT, ...inherited } = process.env
-  return spawnSync(process.execPath, ['scripts/test.ts', ...args], { cwd: repo, encoding: 'utf8', env: { ...inherited, BSTACK_TEST_CONCURRENCY: '1' }, maxBuffer: 8 * 1024 * 1024 })
+  return spawnSync(process.execPath, ['scripts/test.ts', ...args], { cwd: repo, encoding: 'utf8', env: { ...inherited, BSTACK_TEST_CONCURRENCY: concurrency }, maxBuffer: 8 * 1024 * 1024 })
 }
 
 const cachedTasks = ['--task', 'T2.4', '--task', 'history']
@@ -424,6 +428,41 @@ for (const [entry, contents] of [['corrupt', '{ not json'], ['stale', null], ['m
     assert.match(runner(repo, '--task', 'history').stdout, /Cached 1 passing suite\(s\)/)
   })
 }
+
+for (const concurrency of ['1', '2']) {
+  for (const [kind, contents, message] of [
+    ['empty', 'export {}\n', /^Test file ran no tests: tests\/scripts\/history\.test\.ts$/m],
+    ['unexpectedly skipped', "import test from 'node:test'\ntest('history runs', () => {})\ntest.skip('history fixture', () => {})\n",
+      /^Unexpected skip in tests\/scripts\/history\.test\.ts: history fixture$/m]
+  ] satisfies [string, string, RegExp][]) {
+    test(`an ${kind} suite is never a cached pass with ${concurrency} worker(s)`, async t => {
+      const repo = await fixture(t, { realRunner: true })
+      await put(repo, 'tests/scripts/history.test.ts', contents)
+      for (const args of [cachedTasks, [], cachedTasks]) {
+        const result = runnerWithConcurrency(repo, concurrency, ...args)
+        assert.equal(result.status, 1, result.stdout + result.stderr)
+        assert.match(result.stderr, message)
+        assert.doesNotMatch(result.stdout, /Cached/)
+      }
+      const evidence = JSON.parse(await readFile(join(repo, '.cache/full-suite.json'), 'utf8'))
+      assert.equal(evidence.command.exitCode, 1)
+    })
+  }
+}
+
+test('removing a test from a suite that still runs others passes', async t => {
+  const repo = await fixture(t, { realRunner: true })
+  const kept = "import test from 'node:test'\ntest('kept', () => {})\n"
+  await put(repo, 'tests/scripts/history.test.ts', `${kept}test('removed', () => {})\n`)
+  const both = runner(repo, '--task', 'history')
+  assert.equal(both.status, 0, both.stdout + both.stderr)
+  assert.match(both.stdout, /# tests 2\n/)
+  await put(repo, 'tests/scripts/history.test.ts', kept)
+  const fewer = runner(repo, '--task', 'history')
+  assert.equal(fewer.status, 0, fewer.stdout + fewer.stderr)
+  assert.match(fewer.stdout, /# tests 1\n/)
+  assert.match(runner(repo, '--task', 'history').stdout, /Cached 1 passing suite\(s\)/)
+})
 
 test('a full run ignores cached passes and runs every suite', async t => {
   const repo = await fixture(t, { realRunner: true })
