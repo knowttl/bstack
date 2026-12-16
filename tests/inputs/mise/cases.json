@@ -793,5 +793,125 @@
       "node": "conflict"
     },
     "tasks": {}
+  },
+  "n7-wrapper-sudo-user": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"sudo -u root mise exec -- npm test\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-wrapper-env-options": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"env -u FOO -i FOO=1 mise exec -- npm test\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-wrapper-shell-c": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"bash -lc \\\"mise exec -- npm test\\\"\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-wrapper-timeout-nice": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"timeout -k 5 30 nice -n 5 mise exec -- npm test\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-wrapper-xargs-grouped": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"{ ! xargs -n1 mise exec -- npm test; }\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-wrapper-argument-is-not-a-call": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "sudo -u deploy ls mise && env -u mise node --test"
+        }
+      },
+      "mise.toml": "[tools]\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [],
+    "tools": {},
+    "tasks": {}
   }
 }
