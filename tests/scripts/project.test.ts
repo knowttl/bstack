@@ -336,6 +336,7 @@ for (const [name, phase, command, files] of [
   ['setup that runs mise', 'setup', { executable: 'mise', args: ['install'] }, {}],
   ['journey behind env', 'journey', { executable: 'env', args: ['CI=1', 'mise', 'exec', '--', 'node', 'journey.mjs'] }, {}],
   ['journey in a shell string', 'journey', { executable: 'sh', args: ['-c', 'echo ready && mise run test'] }, {}],
+  ['journey with a quoted assignment before mise', 'journey', { executable: 'sh', args: ['-c', 'FOO="bar baz" mise run test'] }, {}],
   ['journey through an npm script in a shell string', 'journey', { executable: 'sh', args: ['-c', 'npm run journey'] }, { 'package.json': '{"scripts":{"journey":"mise run test"}}' }],
   ['setup through a nested npm script', 'setup', { executable: 'npm', args: ['run', 'setup'] }, { 'package.json': '{"scripts":{"setup":"npm run tools","tools":"mise install"}}' }],
   ['journey through a make target in its directory', 'journey', { executable: 'make', args: ['journey'], cwd: 'app' }, { 'app/Makefile': 'journey:\n\tmise run test\n' }]

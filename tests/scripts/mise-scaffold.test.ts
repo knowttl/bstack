@@ -164,6 +164,7 @@ for (const [name, files, plan, expected] of [
   ['a stale lock', { '.nvmrc': '24.14.0\n', 'mise.lock': '[[tools.node]]\nversion = "22.0.0"\n' }, node(), 'lock-drift'],
   ['a task with no native script', packageWith({ scripts: {} }), task('lint', 'npm run lint'), 'task-native-missing'],
   ['a task that calls mise', packageWith({ scripts: { test: 'mise run test' } }), task('test', 'npm test'), 'native-requires-mise'],
+  ['a task with a quoted assignment before mise', {}, task('test', 'FOO="bar baz" mise run test'), 'native-requires-mise'],
   ['a validate task that differs from the declared full command', packageWith({ scripts: { test: 'node --test', all: 'node --test' }, validation: { full: 'npm run all' } }), task('validate', 'npm test'), 'task-drift'],
   ['a template in a task', {}, task('test', 'node {{ env.HOME }}/test.mjs'), 'outside-profile'],
   ['a selective task', {}, task('selective', 'node --test'), 'invalid-enum'],
