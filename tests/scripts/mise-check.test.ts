@@ -158,3 +158,19 @@ test('mise check inspects command substitutions inside double quotes', async t =
     assert.deepEqual(result.problems.map((problem: { code: string }) => problem.code), found.includes(name) ? ['native-requires-mise'] : [], name)
   }
 })
+
+test('mise check detects mise behind quoted environment assignments and ignores quoted non-calls', async t => {
+  const found = [
+    'n7-quoted-assignment-double',
+    'n7-quoted-assignment-spaces',
+    'n7-quoted-assignment-wrapper',
+    'n7-quoted-assignment-shell-c',
+    'n7-quoted-assignment-task-recursion',
+    'n7-partial-quoted-program'
+  ]
+  for (const name of [...found, 'n7-quoted-assignment-not-a-call']) {
+    const { repo, env } = await fixture(t, (cases as Record<string, Case>)[name].files)
+    const result = runVerification('mise check', repo, env)
+    assert.deepEqual(result.problems.map((problem: { code: string }) => problem.code), found.includes(name) ? ['native-requires-mise'] : [], name)
+  }
+})

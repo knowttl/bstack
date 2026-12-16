@@ -4371,12 +4371,13 @@ function skillDocument(plan) {
     "## Validation",
     "",
     ...plan.validation ? [
-      plan.validation.selective ? "Use the trusted base policy for `validation.selective` and fall back to `validation.full` when coverage is uncertain or protected paths change." : "This kit declares full-only validation through `validation.full` in `kit.json`.",
-      "Validation evidence binds `base_sha` and `head_sha` to the requested revisions and records one `result` value from `passed`, `failed`, `blocked`."
+      plan.validation.selective ? "The repository defines a successful run through `validation.full` and keeps `validation.selective` distinct, preserving documented legitimate selective no-impact behaviour separately from full validation and falling back to `validation.full` when coverage is uncertain or protected paths change." : "This kit declares full-only repository-owned validation through `validation.full` in `kit.json`.",
+      "The registered full command runs all required suites, rejects missing suites, unexpected skips, missing prerequisites, infrastructure failures, test failures and zero tests executed per required test suite (including one empty suite beside a passing one), enforces existing thresholds and keeps static checks distinct from test suites.",
+      "An intentional test-count reduction is fine; no Archon suite inventory contract, count floor beyond nonempty, per-deletion approval or new reporting protocol is required, and optional `mise.toml` tasks delegate once to existing native commands without recursion."
     ] : [],
     "Crewmates update and run targeted tests, run cheap formatting, lint and static checks, and maintain test-selection coverage.",
     "Fix failures and run the relevant regression tests after review fixes.",
-    "Archon owns authoritative validation and decides which results to reuse or rerun before review and merge.",
+    "Archon owns authoritative validation and decides which results to reuse or rerun before review and merge, running the registered command in the intended checkout and trusting its exit status for suite success.",
     "Leave mandatory merge checks to Archon and avoid repeating its completed validation.",
     "Outside Archon, follow the project delivery policy, including any required full run.",
     "Diagnose failures before retrying expensive checks.",
@@ -5047,7 +5048,7 @@ async function checkValidation(root, plan, files, input2) {
     fail("validation-policy", kitDirectory(plan.app), "The kit changed or removed the trusted validation policy.", "Restore the approved base policy and run trusted full validation before approving any change.");
   }
   await checkValidationCommands(root, policy);
-  if (!trusted) fail("validation-required", kitDirectory(plan.app), "Native validation has no independent observations.", "Supply trusted validation probes from outside the repository with --input.");
+  if (!trusted) return { mode: policy.selective ? "selective" : "full", full: policy.full, ...policy.selective ? { selective: policy.selective } : {} };
   const head = readGit(root, ["rev-parse", "--verify", "HEAD"]);
   if (head.status !== 0 || head.stdout.trim() !== trusted.head_sha) {
     fail("stale-evidence", "head_sha", "The observed head differs from the checkout.", "Capture validation for the current checkout.");
@@ -6159,13 +6160,57 @@ function callsMise(words) {
   }
   return callsMise(words.slice(next));
 }
+function tokenizeWords(segment) {
+  const words = [];
+  let current = "";
+  let inWord = false;
+  let index = 0;
+  while (index < segment.length) {
+    const char = segment[index];
+    if (/\s/.test(char)) {
+      if (inWord) {
+        words.push(current);
+        current = "";
+        inWord = false;
+      }
+      index++;
+      continue;
+    }
+    inWord = true;
+    if (char === "'") {
+      index++;
+      while (index < segment.length && segment[index] !== "'") {
+        current += segment[index];
+        index++;
+      }
+      if (index < segment.length) index++;
+    } else if (char === '"') {
+      index++;
+      while (index < segment.length && segment[index] !== '"') {
+        if (segment[index] === "\\" && index + 1 < segment.length && '"\\$`'.includes(segment[index + 1])) {
+          current += segment[index + 1];
+          index += 2;
+        } else {
+          current += segment[index];
+          index++;
+        }
+      }
+      if (index < segment.length) index++;
+    } else if (char === "\\" && index + 1 < segment.length) {
+      current += segment[index + 1];
+      index += 2;
+    } else {
+      current += char;
+      index++;
+    }
+  }
+  if (inWord) words.push(current);
+  return words;
+}
 function reachesMise(commandText) {
   const substitutions = [];
   const segments = splitShell(commandText, [";", "&&", "||", "|", "&", "(", ")", "`", "\n"], (body) => substitutions.push(body));
-  return substitutions.some(reachesMise) || segments.some((segment) => {
-    const words = segment.match(/"(?:[^"\\]|\\.)*"|'[^']*'|(?:[^\s"'\\]|\\.)+/g)?.map((word) => word.replace(/^(['"])(.*)\1$/s, "$2")) ?? [];
-    return callsMise(words);
-  });
+  return substitutions.some(reachesMise) || segments.some((segment) => callsMise(tokenizeWords(segment)));
 }
 function assessMise(files) {
   const findings = [];

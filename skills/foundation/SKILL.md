@@ -62,6 +62,7 @@ Retain the proposal in scratch as findings following `schemas/findings.schema.js
 Prepare a create-only change set following `schemas/change-set.schema.json` that holds the vision, any glossary and design, the `README.md` and the scaffold, each with its complete UTF-8 payload and hash.
 Declare each selected command path with its edit's `checkIntegration` according to the [checks reference](references/checks.md#integrate-the-maintained-command).
 Provide a native full validation command covering all mandatory checks and tests, and document it alongside cheap checks and targeted tests in the README for standalone development.
+The repository's native full validation command defines a successful run by running all required suites and exiting nonzero on missing suites, unexpected skips, missing prerequisites, test failures and zero tests executed per required test suite, keeping static checks distinct from test suites and full separate from any selective command, with no Archon inventory contract or new reporting protocol required.
 For projects using Archon, tell Crewmates to run the focused checks and maintain test coverage while Archon owns authoritative validation.
 Declare the full command in the native manifest or recommend `/verification create` to declare it in the kit.
 Keep one declaration and use full validation until selective coverage is proven.

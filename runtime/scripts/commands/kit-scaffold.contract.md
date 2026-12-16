@@ -39,22 +39,29 @@ For a repository without a kit, the same `validation` object can live in its nat
 Use one authoritative declaration.
 [bstack's package.json](../../../package.json) declares only full validation until selective coverage is proven.
 Its `npm run validate` runs mandatory static checks and then the unfiltered test suite.
-The [split coverage regression](../../../tests/inputs/validation/split-coverage.json) pairs the incomplete commands with the full-only correction.
-Both broken commands can succeed while missing mandatory work.
-Conformance must reject a full run that omits required static checks and a selective run that executes zero tests when tests are required.
-Compare independently observed coverage with trusted requirements even when the commands exit successfully.
+The [split coverage regression](../../../tests/inputs/validation/split-coverage.json) pairs incomplete commands with the full-only correction, showing how a broken command can exit zero while skipping required work.
 
-- `full` runs every mandatory check and suite independently of change filtering.
+Repository-owned validation puts the definition of a successful run in the repository itself:
+
+- The repository's registered `full` command runs all required suites independently of change filtering and exits nonzero on missing suites, unexpected skips, missing prerequisites, infrastructure failures, test failures and zero tests executed per required test suite (including one empty suite beside a passing one), enforcing existing applicable thresholds.
+- Static checks are not test suites.
+- Intentional reductions in test count are fine; no historical suite inventory, count floor beyond nonempty, per-deletion approval or new reporting protocol is required.
 - Optional `selective` determines and runs affected checks for the exact comparison base and tested head supplied by the caller.
+  Keep `full` and `selective` commands distinct, preserving documented legitimate selective no-impact behaviour separately from full validation.
 - Optional `mandatory` lists unique check IDs required on every run, including documentation changes.
   Omission adds no IDs to the existing core and policy requirements.
 - Optional `protectedPaths` adds repository-relative patterns using the same glob syntax as feature source paths.
   The kit itself, validation configuration, selector implementation and its policy inputs are always protected.
 - `basePolicy` defaults to its only value, `trusted-base`.
   Use the previously approved configuration for the target branch, including commands, required checks and protected paths.
-  A proposed change cannot authorize its own commands or weaken its own coverage.
+  A proposed change cannot authorise its own commands or weaken its own coverage.
 
-Commands are declarations for the authorized native runner.
+Independent review checks that changes do not weaken tests.
+A nonempty but incomplete run can escape the nonempty rule, so responsibility for selection and coverage belongs in repository scripts and review.
+Optional `mise.toml` tasks delegate once to existing native commands without recursion or mandatory adoption.
+Archon runs the registered command in the intended checkout and trusts its exit status for suite success, while keeping generic execution integrity, review and merge controls.
+
+Commands are declarations for the authorised native runner.
 Reading a kit never grants permission to execute them.
 Repositories can use their own dependency graph or the existing `selection` configuration without installing bstack or maintaining a second map.
 The local `kit select` command continues to use `selection` alone.
@@ -64,16 +71,14 @@ Include applicable documentation checks even on documentation-only changes.
 Use trusted full validation when selective execution is absent, the comparison base cannot be resolved, a path or dependency is unknown, or validation or protected files change.
 Dependency changes default to full validation.
 Inspect both sides of renames and include deletions.
-If the trusted policy or a required check is unavailable, block validation.
+If the trusted policy or a required command is unavailable, fail or block clearly rather than downgrading silently.
 A failed check remains a failure.
 
 #### Validation evidence
 
-The [evidence schema](../../schemas/validation-evidence.schema.json) describes one repository record with `schema_version: 1`.
-Use exact lowercase 40-digit Git object IDs in `base_sha` and `head_sha`.
-Compare both with the trusted request before accepting a pass.
+The [evidence schema](../../schemas/validation-evidence.schema.json) describes an optional structured record format (`schema_version: 1`) for tools or local checks that choose to emit or validate one; it is not a required Archon reporting protocol.
+When emitted, use exact lowercase 40-digit Git object IDs in `base_sha` and `head_sha` and compare both with the requested revisions.
 If the base cannot be resolved locally, run full and retain the caller's exact base ID.
-Without an exact identity the run cannot authorize a merge.
 
 Record the operation actually executed in `mode`.
 A direct full run uses `full` and `full_fallback: false`.
@@ -87,6 +92,4 @@ A full pass permits no skips.
 Use `failed` for a check failure and `blocked` when required validation cannot run.
 Optional `reports` entries reference CTRF, JUnit or native output by `format` and `path`, including a Heavy failure receipt as a native report.
 
-The [record validator](../lib/validation-evidence.ts) checks relationships between fields beyond the schema subset.
-Consumers must supply independently determined revisions and required coverage, verify the requested mode and fallback against trusted policy, and match the record to observed execution.
-A repository record, report reference or successful exit code alone cannot authorize a merge.
+The [record validator](../lib/validation-evidence.ts) checks relationships between fields beyond the schema subset for callers that opt into structured evidence or optional `kit check --input` captures.
