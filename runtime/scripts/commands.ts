@@ -176,6 +176,11 @@ export const commands: Record<string, { module: string; options: string[]; help:
     options: ['app', 'input'],
     help: 'Check an applied verification kit for drift and its test map without running the product or writing to the repo.\nUsage: {entry} kit check --repo <path> --app <name> [--input <trusted-observations.json>] [--json]\nNative validation requires trusted runner observations outside the repo via --input. Fails with one problem per drifted file, missing file, orphan feature file, missing AGENTS.md pointer or feature source path that matches no file: file-drift, file-missing, orphan-feature-file, pointer-missing, source-path-missing. It compares the kit with what kit.json renders and with the repo, and does not judge whether the feature files are true; drive them with kit prove. A kit with a selective test map (required at 5 minutes or more, optional below) also fails with map-gap for each source file no map entry covers, and runs the tests selected for the seeded-fault file in a scratch copy: they must pass clean and fail with the fault (seeded-fault-control-failed, seeded-fault-missed, seeded-fault-invalid).'
   },
+  'mise check': {
+    module: './commands/mise-check.ts',
+    options: [],
+    help: 'Assess an existing repo\'s optional mise configuration against its native manifests without starting mise or writing.\nUsage: {entry} mise check --repo <path> [--json]\nReports state absent with exit 0 when the repo root has no mise.toml. Otherwise returns the assessment record of schemas/mise-assessment.schema.json: the pins, the validate, lint and test tasks, the exact-byte digest of every input and one finding per problem. Errors fail with manifest-conflict, pin-drift, pin-incompatible, pin-inexact, lock-drift, task-drift, task-native-missing, native-requires-mise or config-unreadable. Notices never fail and are only in the JSON findings: declaration-missing, unsourced-pin, constraint-unreadable, outside-profile and additional-config. Input bytes are hashed before and after the read and a change blocks with changed-input. It never runs mise, installs tools or grants trust.'
+  },
   'kit select': {
     module: './commands/kit-select.ts',
     options: ['app', 'base'],

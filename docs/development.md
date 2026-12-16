@@ -555,6 +555,7 @@ The check also runs in `npm test` and `npm test -- --task T0.3`.
 Authored commands, shared libraries, schemas, assets and shared references have one source in [runtime/](../runtime/), and [runtime/skills.json](../runtime/skills.json) lists the resources each skill ships, including vendored trees copied unchanged from `upstream/`.
 Markdown parsing uses `marked` at the exact version pinned in `package.json` and `package-lock.json`.
 Skill frontmatter parsing uses the pinned `yaml` package.
+TOML parsing for the optional mise assessment uses the pinned `smol-toml` package, shipped in the foundation and verification bundles with its licence at `assets/smol-toml-LICENSE.txt`.
 The parsers are bundled into their consuming scripts, so installed scripts need no separate parser installation.
 An installed skill cannot import outside its own folder, so the generator bundles only a skill's commands into one entry file, `skills/<skill>/scripts/<skill>.mjs`, and copies its listed schemas, assets and shared references beside it.
 Each skill commits its generated files.
@@ -570,7 +571,7 @@ node scripts/generate-skills.ts --check
 
 `--check` exits 1 for a missing or modified listed output or an unlisted file under a registered skill's `schemas/`, `assets/` or declared vendored destinations; generation removes those unlisted files.
 A skill's `references/` also holds its own authored files, so only the listed shared copies are checked.
-Both commands exit 1 when a skill lists a command, schema, asset or reference that `runtime/` lacks or when a bundle would include a file outside `runtime/` other than the pinned `marked` ESM entry and `yaml` package.
+Both commands exit 1 when a skill lists a command, schema, asset or reference that `runtime/` lacks or when a bundle would include a file outside `runtime/` other than the pinned `marked` ESM entry, `yaml` package and `smol-toml` package.
 To add a skill, create its folder with `SKILL.md` and add an entry to `runtime/skills.json`; a new command needs a registry entry in `runtime/scripts/commands.ts` and a listing in each skill that ships it.
 `npm run check` runs the verification, and `npm test` repeats it for the committed tree.
 
@@ -590,6 +591,18 @@ node skills/verification/scripts/verification.mjs kit check --repo <target> --ap
 node skills/verification/scripts/verification.mjs kit scaffold --repo <target> --plan <kit-plan.json> --update
 node skills/verification/scripts/verification.mjs comment-check generate --repo <target> --language python
 ```
+
+`mise check` is the read-only assessment of the optional mise configuration, documented in the [command contract](command-contract.md#optional-mise-assessment) and the [mise reference](../runtime/references/mise.md).
+
+```sh
+node skills/verification/scripts/verification.mjs mise check --repo <target> --json
+```
+
+It reports state `absent` with exit 0 for a repo without a root `mise.toml`, and otherwise returns pin, task and finding records without starting mise, running any hook or writing the repo.
+`npm test -- --task mise-check` runs its fixtures N1 to N9, which use only disposable repos, a tripwire `mise` that fails the test when called and no installed mise.
+Its neighbours are `--task foundation --task generate-skills --task validation`.
+After changing the shared command traversal in `validation-command.ts`, run the same neighbours, because `kit check` and the assessment both walk it.
+mise itself is never installed, trusted or started by bstack, and every statement about real mise behaviour comes from its documentation.
 
 Its fixture acceptance needs Git, Python 3, Ruff and Go on `PATH`, and the TypeScript comment-checker test needs the `ts-shop` fixture's npm install.
 `npm test -- --task verification-constraints` also proves the TypeScript mappings of SL-1, SL-2 and SL-3 through `rule-proof` on the `ts-slop` fixture, which needs that fixture's npm install.
@@ -734,6 +747,7 @@ The [foundation skill](../skills/foundation/SKILL.md) is started by the user for
 It requires the approved `VISION.md` in the idea workspace, takes the glossary and design when they exist, interviews for data, interfaces, deployment and the first journey, and proposes the stack, minimal scaffold, setup commands and native checks.
 It builds the scaffold in scratch, runs the declared setup and first-journey commands there, and creates the Git project through `project create` only after the user approves the exact files and commands.
 It never adopts a non-empty directory, and it writes the scaffold's `README.md` of setup and check commands and a root `AGENTS.md` holding its one pointer line.
+It also ships `mise check`, so the optional mise conventions can be assessed on a created project, and the opt-in scaffolding that uses it is a later change.
 
 ### agents-md
 

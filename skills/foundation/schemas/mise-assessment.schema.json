@@ -1,0 +1,80 @@
+{
+  "title": "bstack mise assessment version 1",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema_version", "state", "profile", "config_digest", "inputs", "tools", "tasks", "findings", "limitations"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "state": { "enum": ["absent", "assessed"] },
+    "profile": { "enum": ["portable", "extended", null] },
+    "config_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["path", "sha256"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name", "pin", "status", "exact", "constraints"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "pin": { "type": ["string", "null"] },
+          "status": { "enum": ["matched", "missing", "drift", "incompatible", "conflict", "unsourced", "unreadable"] },
+          "exact": { "type": "array", "items": {
+            "type": "object", "additionalProperties": false, "required": ["path", "pointer", "value"],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "pointer": { "type": "string", "minLength": 1 },
+              "value": { "type": "string", "minLength": 1 }
+            }
+          } },
+          "constraints": { "type": "array", "items": {
+            "type": "object", "additionalProperties": false, "required": ["path", "pointer", "value"],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "pointer": { "type": "string", "minLength": 1 },
+              "value": { "type": "string", "minLength": 1 }
+            }
+          } }
+        }
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name", "run", "status"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "run": { "type": ["string", "null"] },
+          "status": { "enum": ["matched", "drift", "missing-native"] }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["code", "severity", "path", "pointer", "message", "fix"],
+        "properties": {
+          "code": {
+            "enum": [
+              "manifest-conflict", "pin-drift", "pin-incompatible", "pin-inexact", "lock-drift", "task-drift", "task-native-missing",
+              "native-requires-mise", "config-unreadable", "declaration-missing", "unsourced-pin", "constraint-unreadable", "outside-profile",
+              "additional-config"
+            ]
+          },
+          "severity": { "enum": ["error", "notice"] },
+          "path": { "type": ["string", "null"] },
+          "pointer": { "type": ["string", "null"] },
+          "message": { "type": "string", "minLength": 1 },
+          "fix": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "limitations": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+  }
+}

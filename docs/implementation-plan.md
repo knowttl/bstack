@@ -1684,6 +1684,68 @@ It follows the decision of R55.
 
 **Covers:** AC-125 to AC-132.
 
+### T2.21 Add optional mise conventions and `mise check`
+
+**Depends on:** T2.9, T2.10 and the [optional mise amendment](design.md#optional-mise-amendment-2026-12-15).
+
+**Inputs and outputs:** A repo root with or without `mise.toml`, and the native manifests beside it -> an assessment record of pins, tasks and findings that never starts mise, runs config code or writes the repo.
+
+**Verification:** `npm run check`, then `npm test -- --task mise-check`, then `npm test -- --task foundation --task generate-skills --task validation`.
+
+**Read:** design "Optional mise amendment" and AC-133 to AC-136, and the [mise reference](../runtime/references/mise.md).
+
+**Steps**
+
+1. Write the reference, the pure assessment library `runtime/scripts/lib/mise.ts`, the range parser `version-range.ts` and `mise-assessment.schema.json`, and share the command traversal in `validation-command.ts` with `kit check` without changing its results.
+2. Add `mise check` with its contract, register it in `runtime/scripts/commands.ts`, `runtime/skills.json`, the contract sources and the affected map, and bundle `smol-toml` 1.9.1 with its licence and a `NOTICE` entry.
+3. Add fixtures N1 to N9 and one case for every error and notice code under `tests/inputs/mise/`, plus the changed-input, idempotence, schema and tripwire tests.
+4. Regenerate with `generate-skills.ts`, `generate-contract.ts` and `generate-readme.ts` in that order, then check the standalone checker is current with `generate-checker.ts --repo . --check`.
+
+**Done when**
+
+- `npm run check` and the neighbour tasks pass, and a repo snapshot, including Git state, is identical before and after `mise check`.
+- A repo without `mise.toml` is `absent` with exit 0, and each negative fixture fails with its own code.
+
+**Covers:** AC-133 to AC-136.
+
+### T2.22 Add optional mise scaffolding
+
+**Status:** Planned, PR 2 of the optional mise amendment, built after T2.21 lands.
+
+**Depends on:** T2.21.
+
+**Inputs and outputs:** An approved plan naming tools and native task commands -> a create-only change set that adds one profile `mise.toml` through the existing `apply`, and a `project create` that runs the shared assessment when its change set contains that file.
+
+**Verification:** `npm run check`, then `npm test -- --task mise-scaffold`, which this task adds.
+
+**Steps**
+
+1. Add `mise scaffold`, its plan schema and the profile renderer, with any existing mise config blocking as `mise-config-exists`.
+2. Run the shared assessment in `project create` only for a change set that contains `mise.toml`, and add the foundation opt-in question, which defaults to no and runs setup and the first journey natively.
+
+**Done when**
+
+- Fixtures S1 to S7 of the plan pass and a creation plan without `mise.toml` behaves as before.
+
+### T2.23 Add the kit opt-in and route parity
+
+**Status:** Planned, PR 3 of the optional mise amendment, built after T2.21 and landed after T2.22.
+
+**Depends on:** T2.21.
+
+**Inputs and outputs:** An applied kit that declares `"mise": { "version": 1 }` and trusted runner observations for both routes -> `kit check` results that add the assessment errors and the parity codes, and `parity: "unverified"` when no mise observations exist.
+
+**Verification:** `npm run check`, then `npm test -- --task mise-parity --task validation`, where `mise-parity` is added by this task.
+
+**Steps**
+
+1. Extend the kit plan schema, `kit.ts`, `kit-check.ts` and the conformance library by running the existing conformance loop once per route and comparing the two results.
+2. Keep the rendered kit unchanged unless `mise` is declared, and keep every unchanged legacy, full and selective kit test passing.
+
+**Done when**
+
+- Fixtures V1 to V14 of the plan pass.
+
 ## Phase 3: Enforcement
 
 Phase evidence from the design: valid cases pass, and seeded violations fail through the maintained command in disposable local copies.
@@ -2276,6 +2338,7 @@ Fixture freshness follows the [evaluation contract](evaluation.md#scenarios-and-
 | T2.17 | AC-112, AC-113, AC-114 | Local TLC charts with a checked project pin, missing-tool blocking and wrong-hash refusal | AC-113 runs offline in `tests/scripts/formal.test.ts`; AC-112 and AC-114 require `BSTACK_TLA2TOOLS_JAR` and Java and skip otherwise. Reader-word and triage evaluations remain deferred. |
 | T2.18 | AC-115, AC-116, AC-117 | Explicit-only start, the one reviewed README write with a dry run that changes nothing, and the audit and draft of a README against the checklist | AC-115 and AC-116 pass in `tests/scripts/readme.test.ts`; AC-117 is planned and the scenario evaluation is deferred. |
 | T2.20 | AC-125, AC-126, AC-127, AC-128, AC-129, AC-130, AC-131, AC-132 | Package and routing registration, `design check` on valid and defective designs, the `/plan` round trip, protected writes, principles resolution and the public-repo privacy guard | AC-126, AC-127, AC-128, AC-130 and AC-131 pass in `tests/scripts/design.test.ts` and `tests/scripts/design-privacy.test.ts`; AC-125, AC-129 and AC-132 are planned until U4 adds the install and `apply` tests and the held-out routing run. |
+| T2.21 | AC-133, AC-134, AC-135, AC-136 | Absent, matched, conflicting, drifting, incompatible, inexact, stale-lock, accidental-mise, unreadable and changed-input fixtures against a tripwire `mise` | AC-133 to AC-136 pass in `tests/scripts/mise-check.test.ts`; fixture evidence only, and the real-host pilot stays pending. |
 | T3.1 | AC-14, AC-25, AC-47, AC-59 | Authority reuse and absence of tool presets or development routing | See the [case-by-case evidence inventory](../tests/eval/results/release/approved-evidence.md). |
 | T3.2 | AC-52, AC-60, AC-66 | Valid and private-import, alias-bypass and cycle cases in both stacks | See the [case-by-case evidence inventory](../tests/eval/results/release/approved-evidence.md). |
 | T3.3 | AC-67 | New debt rejection, removed debt and unauthorised baseline growth | See the [case-by-case evidence inventory](../tests/eval/results/release/approved-evidence.md). |

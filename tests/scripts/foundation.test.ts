@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -12,10 +13,19 @@ function commands(skill: string) {
   return result.stdout.match(/^ {2}\S.*$/gm)!.map(line => line.trim())
 }
 
-test('the foundation skill ships only the commands its procedure runs', () => {
-  assert.deepEqual(commands('foundation').sort(), ['apply', 'project create', 'rule-proof', 'run-checks'])
+test('the foundation skill ships only the commands its procedure and its mise reference run', () => {
+  assert.deepEqual(commands('foundation').sort(), ['apply', 'mise check', 'project create', 'rule-proof', 'run-checks'])
 })
 
 test('repo-audit no longer creates projects', () => {
   assert.ok(!commands('repo-audit').includes('project create'))
+})
+
+test('the foundation skill ships the mise reference, schema and parser licence its command needs', () => {
+  for (const path of ['references/mise.md', 'schemas/mise-assessment.schema.json', 'assets/smol-toml-LICENSE.txt']) {
+    assert.ok(readFileSync(join(root, 'skills', 'foundation', path), 'utf8').length > 0, path)
+    assert.equal(readFileSync(join(root, 'skills', 'foundation', path), 'utf8'), readFileSync(join(root, 'skills', 'verification', path), 'utf8'), path)
+  }
+  assert.match(readFileSync(join(root, 'skills', 'foundation', 'SKILL.md'), 'utf8'), /`references\/mise\.md`/)
+  assert.match(readFileSync(join(root, 'skills', 'verification', 'SKILL.md'), 'utf8'), /`references\/mise\.md`/)
 })

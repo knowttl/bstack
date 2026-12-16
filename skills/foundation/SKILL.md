@@ -134,6 +134,7 @@ Never recursively search bundled reference or schema directories to discover gui
 | Proposing the stack, scaffold, journey and native checks | `references/foundation.md` |
 | Proving a rule, integrating the maintained command or capturing the outcome | `references/checks.md` |
 | Adding the foundation's `AGENTS.md` pointer | `references/agents-pointer.md` |
+| The owner asks for optional mise pins or tasks, or for a check that a project stays portable | `references/mise.md` |
 | Recording the proposal and writing the scaffold | `schemas/findings.schema.json`, `schemas/change-set.schema.json`, `schemas/project-create.json` |
 | Proving a rule or capturing checks | `schemas/check-plan.json` |
 

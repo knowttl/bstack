@@ -1,0 +1,424 @@
+import { parse as parseToml } from 'smol-toml'
+import { canonicalJSON, hashBytes } from './fingerprint.ts'
+import { makeRules, walkCommand } from './validation-command.ts'
+import type { CommandSources } from './validation-command.ts'
+import { completeVersion, satisfies } from './version-range.ts'
+import type { RangeSyntax } from './version-range.ts'
+
+export type MiseFiles = ReadonlyMap<string, string | Uint8Array>
+
+export type Severity = 'error' | 'notice'
+export type Finding = { code: string; severity: Severity; path: string | null; pointer: string | null; message: string; fix: string }
+type Source = { path: string; pointer: string; value: string }
+type ToolStatus = 'matched' | 'missing' | 'drift' | 'incompatible' | 'conflict' | 'unsourced' | 'unreadable'
+type TaskStatus = 'matched' | 'drift' | 'missing-native'
+type ToolRecord = { name: string; pin: string | null; status: ToolStatus; exact: Source[]; constraints: Source[] }
+type TaskRecord = { name: string; run: string | null; status: TaskStatus }
+
+export type MiseAssessment = {
+  schema_version: 1
+  state: 'absent' | 'assessed'
+  profile: 'portable' | 'extended' | null
+  config_digest: string
+  inputs: { path: string; sha256: string }[]
+  tools: ToolRecord[]
+  tasks: TaskRecord[]
+  findings: Finding[]
+  limitations: string[]
+}
+
+type Constraint = Source & { syntax: RangeSyntax | null }
+
+const configFile = 'mise.toml'
+const lockFile = 'mise.lock'
+const reservedTasks = ['lint', 'test', 'validate']
+const profileKeys = ['tools', 'tasks', 'min_version']
+const taskKeys = ['run', 'description']
+const manifestFiles = ['.nvmrc', '.node-version', 'package.json', 'go.work', 'go.mod', '.go-version', '.python-version', 'pyproject.toml', '.tool-versions', 'Makefile']
+const nodeFamily = ['node', 'npm', 'pnpm', 'yarn']
+const aliases: Record<string, string> = { nodejs: 'node', golang: 'go' }
+const kitPattern = /^\.agents\/skills\/verify-[^/]+\/kit\.json$/
+const confDirectory = /^\.config\/mise\/conf\.d\/[^/]+\.toml$/
+const limitations = [
+  'Only the repository root is assessed, so nested mise files and package-level pins are not read.',
+  'Parent directory, user, system and environment-selected mise configuration is not read and can change the tools mise selects.',
+  'mise is never started, so installed tool versions and trust state are not observed.'
+]
+
+export const miseConfigPaths = [
+  'mise.toml', '.mise.toml', 'mise.local.toml', '.mise.local.toml', '.mise/config.toml', 'mise/config.toml', '.config/mise.toml',
+  '.config/mise/config.toml', '.config/mise/config.local.toml', '.miserc.toml', 'mise.lock'
+]
+
+export const miseInputNames = [...miseConfigPaths, ...manifestFiles]
+
+export function isMiseCandidate(path: string) {
+  return miseInputNames.includes(path) || kitPattern.test(path) || /^\.?mise\.[^/.]+\.toml$/.test(path) || confDirectory.test(path)
+}
+
+function isMiseConfig(path: string) {
+  return miseConfigPaths.includes(path) || /^\.?mise\.[^/.]+\.toml$/.test(path) || confDirectory.test(path)
+}
+
+function compare(left: string, right: string) {
+  return left < right ? -1 : left > right ? 1 : 0
+}
+
+function text(value: string | Uint8Array) {
+  return typeof value === 'string' ? value : new TextDecoder().decode(value)
+}
+
+function isTable(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function escapePointer(segment: string) {
+  return segment.replaceAll('~', '~0').replaceAll('/', '~1')
+}
+
+function reachesMise(commandText: string) {
+  if (/\/mise\/(?:shims|installs)\/|\.local\/share\/mise\b/.test(commandText)) return true
+  const wrappers = new Set(['exec', 'env', 'command', 'time', 'sudo', 'nohup', 'xargs', 'nice', 'builtin'])
+  for (const segment of commandText.split(/;|\|\||\||\(|\$\(|`|\n/)) {
+    const words = segment.match(/"[^"]*"|'[^']*'|[^\s]+/g)?.map(word => word.replace(/^(['"])(.*)\1$/, '$2')) ?? []
+    let index = 0
+    while (index < words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index]) || wrappers.has(words[index]) || (index > 0 && words[index].startsWith('-') && wrappers.has(words[index - 1])))) index++
+    if (words[index] && /(?:^|\/)mise(?:\.exe)?$/.test(words[index])) return true
+  }
+  return false
+}
+
+export function assessMise(files: MiseFiles): MiseAssessment {
+  const findings: Finding[] = []
+  const add = (code: string, severity: Severity, path: string | null, pointer: string | null, message: string, fix: string) => {
+    if (!findings.some(item => item.code === code && item.path === path && item.pointer === pointer && item.message === message)) {
+      findings.push({ code, severity, path, pointer, message, fix })
+    }
+  }
+  const present = (path: string) => files.has(path)
+  const read = (path: string) => text(files.get(path)!)
+  const configs = [...files.keys()].filter(isMiseConfig).sort()
+  const has = present(configFile)
+  const used = new Set<string>(configs)
+
+  const finish = (state: 'absent' | 'assessed', profile: MiseAssessment['profile'], tools: ToolRecord[], tasks: TaskRecord[]): MiseAssessment => {
+    const inputs = [...used].filter(present).sort().map(path => ({ path, sha256: hashBytes(files.get(path)!) }))
+    const order = (left: Finding, right: Finding) => (left.severity === right.severity ? 0 : left.severity === 'error' ? -1 : 1) ||
+      compare(left.path ?? '', right.path ?? '') || compare(left.pointer ?? '', right.pointer ?? '') || compare(left.code, right.code)
+    return {
+      schema_version: 1, state, profile, config_digest: hashBytes(canonicalJSON(inputs)), inputs,
+      tools: tools.sort((left, right) => compare(left.name, right.name)), tasks: tasks.sort((left, right) => compare(left.name, right.name)),
+      findings: findings.sort(order), limitations: [...limitations]
+    }
+  }
+
+  for (const path of configs) {
+    if (path === configFile || path === lockFile) continue
+    add('additional-config', 'notice', path, null, `${path} can change the tools or tasks mise selects.`, `Review ${path} by hand. bstack does not assess it.`)
+  }
+  if (!has) return finish('absent', null, [], [])
+
+  const jsonCache = new Map<string, Record<string, any> | null>()
+  const tomlCache = new Map<string, Record<string, any> | null>()
+  const need = (path: string) => { used.add(path) }
+  const json = (path: string) => {
+    need(path)
+    if (!present(path)) return null
+    if (jsonCache.has(path)) return jsonCache.get(path)!
+    let value: Record<string, any> | null = null
+    try {
+      const parsed = JSON.parse(read(path))
+      if (!isTable(parsed)) throw new Error('Not an object.')
+      value = parsed
+    } catch (error) {
+      add('config-unreadable', 'error', path, null, `${path} cannot be parsed: ${(error as Error).message}`, `Restore a valid ${path} so its declarations can be checked.`)
+    }
+    jsonCache.set(path, value)
+    return value
+  }
+  const toml = (path: string) => {
+    need(path)
+    if (!present(path)) return null
+    if (tomlCache.has(path)) return tomlCache.get(path)!
+    let value: Record<string, any> | null = null
+    try { value = parseToml(read(path)) } catch (error) {
+      add('config-unreadable', 'error', path, null, `${path} cannot be parsed: ${(error as Error).message}`, `Restore a valid ${path}.`)
+    }
+    tomlCache.set(path, value)
+    return value
+  }
+
+  let config: Record<string, any> | null = null
+  try { config = parseToml(read(configFile)) } catch (error) {
+    add('config-unreadable', 'error', configFile, null, `${configFile} cannot be parsed: ${(error as Error).message}`, `Restore a valid ${configFile}.`)
+  }
+  if (present(lockFile)) used.add(lockFile)
+  if (!config) return finish('assessed', 'extended', [], [])
+
+  let outside = false
+  const note = (pointer: string, message: string) => {
+    outside = true
+    add('outside-profile', 'notice', configFile, pointer, message, `Keep ${configFile} within the portable profile or review ${pointer} by hand.`)
+  }
+  for (const key of Object.keys(config)) {
+    if (!profileKeys.includes(key)) note(`/${escapePointer(key)}`, `${configFile} uses [${key}], which is outside the portable profile.`)
+  }
+  if (Object.hasOwn(config, 'min_version') && typeof config.min_version !== 'string' && !isTable(config.min_version)) note('/min_version', 'min_version has an unsupported shape.')
+
+  const tools: ToolRecord[] = []
+  const toolsTable = config.tools
+  const pinned = new Map<string, string>()
+  if (Object.hasOwn(config, 'tools') && !isTable(toolsTable)) note('/tools', '[tools] must be a table of plain version strings.')
+  const exactDeclarations = new Map<string, Source[]>()
+  const constraintDeclarations = new Map<string, Constraint[]>()
+  const unreadableFamilies = new Set<string>()
+
+  const record = (list: Source[], constraints: Constraint[], path: string, pointer: string, raw: unknown) => {
+    if (typeof raw !== 'string') return
+    const value = raw.trim()
+    if (completeVersion.test(value)) list.push({ path, pointer, value })
+    else if (/^\d+(\.\d+)?$/.test(value)) constraints.push({ path, pointer, value, syntax: 'prefix' })
+    else if (value) constraints.push({ path, pointer, value, syntax: 'semver' })
+  }
+
+  const collect = (tool: string) => {
+    const exact: Source[] = []
+    const constraints: Constraint[] = []
+    const lineOf = (path: string, pattern: RegExp) => {
+      const lines = read(path).split(/\r?\n/)
+      const index = lines.findIndex(line => pattern.test(line))
+      return index === -1 ? null : { number: index + 1, match: pattern.exec(lines[index])! }
+    }
+    const toolVersions = () => {
+      if (!present('.tool-versions')) return
+      need('.tool-versions')
+      read('.tool-versions').split(/\r?\n/).forEach((line, index) => {
+        const [name, version] = line.replace(/#.*/, '').trim().split(/\s+/)
+        if (!name || !version || (aliases[name] ?? name) !== tool) return
+        const bare = version.replace(/^v/, '')
+        const pointer = `line ${index + 1}`
+        if (completeVersion.test(bare)) exact.push({ path: '.tool-versions', pointer, value: bare })
+        else if (/^\d+(\.\d+)?$/.test(bare)) constraints.push({ path: '.tool-versions', pointer, value: bare, syntax: 'prefix' })
+        else constraints.push({ path: '.tool-versions', pointer, value: version, syntax: null })
+      })
+    }
+    const idiomatic = (path: string, strip?: RegExp) => {
+      if (!present(path)) return
+      need(path)
+      const lines = read(path).split(/\r?\n/)
+      const index = lines.findIndex(line => line.trim() && !line.trim().startsWith('#'))
+      if (index === -1) return
+      const raw = strip ? lines[index].trim().replace(strip, '') : lines[index].trim()
+      const pointer = `line ${index + 1}`
+      if (completeVersion.test(raw)) exact.push({ path, pointer, value: raw })
+      else if (/^\d+(\.\d+)?$/.test(raw)) constraints.push({ path, pointer, value: raw, syntax: 'prefix' })
+      else constraints.push({ path, pointer, value: lines[index].trim(), syntax: null })
+    }
+    const devEngine = (manifest: Record<string, any>, section: 'runtime' | 'packageManager', name: string) => {
+      const value = manifest.devEngines?.[section]
+      const entries: [string, unknown][] = Array.isArray(value) ? value.map((item, index) => [`/devEngines/${section}/${index}`, item]) : isTable(value) ? [[`/devEngines/${section}`, value]] : []
+      for (const [pointer, item] of entries) {
+        if (isTable(item) && item.name === name) record(exact, constraints, 'package.json', `${pointer}/version`, item.version)
+      }
+    }
+    if (tool === 'node') {
+      idiomatic('.nvmrc', /^v/)
+      idiomatic('.node-version', /^v/)
+      const manifest = json('package.json')
+      if (manifest) {
+        devEngine(manifest, 'runtime', 'node')
+        if (typeof manifest.engines?.node === 'string') constraints.push({ path: 'package.json', pointer: '/engines/node', value: manifest.engines.node, syntax: 'semver' })
+      } else if (present('package.json')) unreadableFamilies.add(tool)
+    } else if (['npm', 'pnpm', 'yarn'].includes(tool)) {
+      const manifest = json('package.json')
+      if (manifest) {
+        const declared = typeof manifest.packageManager === 'string' ? /^([^@]+)@([^+]+)(?:\+.*)?$/.exec(manifest.packageManager) : null
+        if (declared?.[1] === tool) record(exact, constraints, 'package.json', '/packageManager', declared[2])
+        devEngine(manifest, 'packageManager', tool)
+        if (typeof manifest.engines?.[tool] === 'string') constraints.push({ path: 'package.json', pointer: `/engines/${tool}`, value: manifest.engines[tool], syntax: 'semver' })
+      } else if (present('package.json')) unreadableFamilies.add(tool)
+    } else if (tool === 'go') {
+      const module = present('go.work') ? 'go.work' : present('go.mod') ? 'go.mod' : null
+      if (module) {
+        need(module)
+        const toolchain = lineOf(module, /^\s*toolchain\s+go(\d+\.\d+\.\d+)\s*(?:\/\/.*)?$/)
+        const directive = lineOf(module, /^\s*go\s+(\d+\.\d+(?:\.\d+)?)\s*(?:\/\/.*)?$/)
+        if (toolchain) exact.push({ path: module, pointer: `line ${toolchain.number}`, value: toolchain.match[1] })
+        if (directive) {
+          const pointer = `line ${directive.number}`
+          if (completeVersion.test(directive.match[1]) && !toolchain) exact.push({ path: module, pointer, value: directive.match[1] })
+          constraints.push({ path: module, pointer, value: directive.match[1], syntax: 'minimum' })
+        }
+      }
+      idiomatic('.go-version', /^go/)
+    } else if (tool === 'python') {
+      idiomatic('.python-version')
+      const manifest = toml('pyproject.toml')
+      if (manifest && typeof manifest.project?.['requires-python'] === 'string') constraints.push({ path: 'pyproject.toml', pointer: '/project/requires-python', value: manifest.project['requires-python'], syntax: 'pep440' })
+      else if (present('pyproject.toml') && !manifest) unreadableFamilies.add(tool)
+    } else if (tool === 'uv') {
+      const manifest = toml('pyproject.toml')
+      if (manifest && typeof manifest.tool?.uv?.['required-version'] === 'string') constraints.push({ path: 'pyproject.toml', pointer: '/tool/uv/required-version', value: manifest.tool.uv['required-version'], syntax: 'pep440' })
+      else if (present('pyproject.toml') && !manifest) unreadableFamilies.add(tool)
+    }
+    if (['node', 'npm', 'pnpm', 'yarn', 'go', 'python', 'uv'].includes(tool)) toolVersions()
+    exactDeclarations.set(tool, exact)
+    constraintDeclarations.set(tool, constraints)
+  }
+
+  const priority: ToolStatus[] = ['unreadable', 'conflict', 'drift', 'incompatible', 'missing', 'unsourced', 'matched']
+  const known = new Set(['node', 'npm', 'pnpm', 'yarn', 'go', 'python', 'uv'])
+  if (isTable(toolsTable)) {
+    for (const [name, raw] of Object.entries(toolsTable)) {
+      const pointer = `/tools/${escapePointer(name)}`
+      const canonical = aliases[name] ?? name
+      let status: ToolStatus = 'matched'
+      const raise = (next: ToolStatus) => { if (priority.indexOf(next) < priority.indexOf(status)) status = next }
+      let pin: string | null = null
+      if (typeof raw !== 'string' || /^(?:path|ref|rev|branch|tag|prefix):/.test(raw)) {
+        note(pointer, `${name} uses a version form outside the portable profile.`)
+        tools.push({ name, pin: null, status: 'unreadable', exact: [], constraints: [] })
+        continue
+      }
+      pin = raw
+      if (!completeVersion.test(raw)) {
+        add('pin-inexact', 'error', configFile, pointer, `${name} is pinned to "${raw}", which is not a complete X.Y.Z version.`, `Pin ${name} to an exact version such as the one its native manifest declares.`)
+        raise('unreadable')
+      }
+      pinned.set(canonical, raw)
+      if (known.has(canonical)) collect(canonical)
+      const exact = exactDeclarations.get(canonical) ?? []
+      const constraints = constraintDeclarations.get(canonical) ?? []
+      if (unreadableFamilies.has(canonical)) raise('unreadable')
+      const values = [...new Set(exact.map(item => item.value))]
+      if (values.length > 1) {
+        add('manifest-conflict', 'error', exact[0].path, exact[0].pointer, `Native sources name different ${canonical} versions: ${exact.map(item => `${item.path} ${item.pointer} is ${item.value}`).join('; ')}.`, 'Make every native declaration agree. bstack never picks one.')
+        raise('conflict')
+      } else if (values.length === 1 && completeVersion.test(raw) && values[0] !== raw) {
+        add('pin-drift', 'error', configFile, pointer, `${name} is pinned to ${raw} but ${exact[0].path} ${exact[0].pointer} declares ${values[0]}.`, `Set ${name} to ${values[0]} or update the native declaration.`)
+        raise('drift')
+      }
+      if (completeVersion.test(raw)) {
+        for (const constraint of constraints) {
+          const result = constraint.syntax ? satisfies(raw, constraint.value, constraint.syntax) : 'unsupported'
+          if (result === 'unsatisfied') {
+            add('pin-incompatible', 'error', configFile, pointer, `${name} is pinned to ${raw}, which fails ${constraint.path} ${constraint.pointer} (${constraint.value}).`, `Pin a version that satisfies ${constraint.value} or change the constraint.`)
+            raise('incompatible')
+          } else if (result === 'unsupported') {
+            add('constraint-unreadable', 'notice', constraint.path, constraint.pointer, `The range "${constraint.value}" uses syntax bstack cannot evaluate, so compatibility is unverified.`, 'Use a simpler range or review compatibility by hand.')
+          }
+        }
+      }
+      if (!completeVersion.test(raw)) {
+        tools.push({ name, pin, status, exact: [], constraints: [] })
+        continue
+      }
+      if (unreadableFamilies.has(canonical)) {
+        tools.push({ name, pin, status, exact: [], constraints: [] })
+        continue
+      }
+      if (!exact.length && !constraints.length) {
+        add('unsourced-pin', 'notice', configFile, pointer, `${name} has no recognised native declaration, so bstack cannot check it for drift.`, `Declare ${name} in a native manifest or review the pin by hand.`)
+        raise('unsourced')
+      } else if (!exact.length) {
+        add('declaration-missing', 'notice', configFile, pointer, `${name} is pinned but no native source declares an exact version.`, `Declare ${raw} in the native manifest so drift can be checked.`)
+        raise('missing')
+      }
+      tools.push({ name, pin, status, exact: exact.map(({ path, pointer: at, value }) => ({ path, pointer: at, value })),
+        constraints: constraints.map(({ path, pointer: at, value }) => ({ path, pointer: at, value })) })
+    }
+  }
+
+  if (present(lockFile)) {
+    let lock: Record<string, any> | null = null
+    try { lock = parseToml(read(lockFile)) } catch (error) {
+      add('config-unreadable', 'error', lockFile, null, `${lockFile} cannot be parsed: ${(error as Error).message}`, `Restore a valid ${lockFile}.`)
+    }
+    if (lock) {
+      const entries = isTable(lock.tools) ? lock.tools : {}
+      const versionsOf = (name: string) => (Array.isArray(entries[name]) ? entries[name] : isTable(entries[name]) ? [entries[name]] : []).map((item: any) => item?.version)
+      const pins = new Map(tools.filter(tool => tool.pin && completeVersion.test(tool.pin)).map(tool => [tool.name, tool.pin!]))
+      const named = new Set(tools.map(tool => tool.name))
+      for (const [name, pin] of pins) {
+        const versions = versionsOf(name)
+        if (!versions.length || versions.some(version => version !== pin)) {
+          add('lock-drift', 'error', lockFile, `/tools/${escapePointer(name)}`, `${lockFile} records ${versions.length ? [...new Set(versions)].join(', ') : 'no version'} for ${name} but ${configFile} pins ${pin}.`, 'Regenerate mise.lock with mise lock, outside bstack, after updating the pin.')
+        }
+      }
+      for (const name of Object.keys(entries)) {
+        if (!named.has(name)) add('lock-drift', 'error', lockFile, `/tools/${escapePointer(name)}`, `${lockFile} records ${name}, which ${configFile} does not pin.`, 'Regenerate mise.lock with mise lock, outside bstack, or restore the pin.')
+      }
+    }
+  }
+
+  const kits = [...files.keys()].filter(path => kitPattern.test(path)).sort()
+  const declared: { path: string; pointer: string; value: string; mode: 'full' | 'selective' }[] = []
+  for (const path of kits) {
+    need(path)
+    try {
+      const kit = JSON.parse(read(path))
+      for (const mode of ['full', 'selective'] as const) if (typeof kit?.validation?.[mode] === 'string') declared.push({ path, pointer: `/validation/${mode}`, value: kit.validation[mode], mode })
+    } catch {
+      add('config-unreadable', 'error', path, null, `${path} cannot be parsed.`, `Restore a valid ${path}.`)
+    }
+  }
+  const manifest = present('package.json') ? json('package.json') : null
+  if (!declared.length) {
+    for (const mode of ['full', 'selective'] as const) {
+      if (typeof manifest?.validation?.[mode] === 'string') declared.push({ path: 'package.json', pointer: `/validation/${mode}`, value: manifest.validation[mode], mode })
+    }
+  }
+  const sources: CommandSources = { scripts: isTable(manifest?.scripts) ? manifest!.scripts : undefined }
+  if (present('Makefile')) {
+    need('Makefile')
+    sources.rules = makeRules(read('Makefile'))
+  }
+  const walk = (entry: string) => [...walkCommand(entry, sources, { managers: ['npm', 'pnpm', 'yarn'], allRecipes: true })]
+  for (const item of declared) {
+    for (const step of walk(item.value)) {
+      if (step.type === 'command' && reachesMise(step.text)) {
+        add('native-requires-mise', 'error', item.path, item.pointer, `The declared ${item.mode} validation command reaches mise through "${step.text.trim()}".`, 'Replace it with the native command so validation runs without mise.')
+        break
+      }
+    }
+  }
+
+  const tasks: TaskRecord[] = []
+  const taskTable = config.tasks
+  if (Object.hasOwn(config, 'tasks') && !isTable(taskTable)) note('/tasks', '[tasks] must be a table of task tables.')
+  const declaredFull = declared.find(item => item.mode === 'full')?.value
+  if (isTable(taskTable)) {
+    for (const [name, raw] of Object.entries(taskTable)) {
+      const pointer = `/tasks/${escapePointer(name)}`
+      if (!reservedTasks.includes(name)) {
+        note(pointer, `Task ${name} is outside the portable profile, which reserves lint, test and validate.`)
+        continue
+      }
+      if (!isTable(raw) || typeof raw.run !== 'string') {
+        note(pointer, `Task ${name} must be a table with one run string.`)
+        continue
+      }
+      for (const key of Object.keys(raw)) if (!taskKeys.includes(key)) note(`${pointer}/${escapePointer(key)}`, `Task ${name} uses ${key}, which is outside the portable profile.`)
+      let status: TaskStatus = 'matched'
+      let missing = !raw.run.trim()
+      if (!missing) {
+        for (const step of walk(raw.run)) {
+          if (step.type === 'unresolved') missing = true
+          else if (step.type === 'command' && reachesMise(step.text)) {
+            add('native-requires-mise', 'error', configFile, `${pointer}/run`, `Task ${name} reaches mise through "${step.text.trim()}".`, 'Wrap an existing native command instead.')
+          }
+        }
+      }
+      if (missing) {
+        add('task-native-missing', 'error', configFile, `${pointer}/run`, `Task ${name} has no existing native entry point for "${raw.run}".`, 'Point the task at an existing script, target or command, or remove it.')
+        status = 'missing-native'
+      } else if (name === 'validate' && declaredFull !== undefined && raw.run !== declaredFull) {
+        add('task-drift', 'error', configFile, `${pointer}/run`, `Task validate runs "${raw.run}" but the declared full validation command is "${declaredFull}".`, `Set the validate task to exactly "${declaredFull}".`)
+        status = 'drift'
+      }
+      tasks.push({ name, run: raw.run, status })
+    }
+  }
+
+  return finish('assessed', outside ? 'extended' : 'portable', tools, tasks)
+}

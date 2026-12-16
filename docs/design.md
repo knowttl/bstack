@@ -752,6 +752,49 @@ The routing eval check shares the same patterns, so both accept CIDR ranges.
 
 U3 moved these cases into the numbered ["Acceptance cases"](#acceptance-cases) list as AC-125 to AC-132 and registered them.
 
+### Optional mise amendment (2026-12-15)
+
+The maintainer approved optional mise support across bstack and Archon so that development and validation resolve the same tools on every host, while every project stays independently runnable without mise.
+The motivating incident is an agent that ran tests interactively while Archon's background validation resolved different tools.
+The approval covers planning and implementation only.
+Installing mise, provisioning hosts, pilot projects and activating the mise route for any project need separate approval.
+This section records the bstack requirements as release requirements, not claims of implemented behaviour beyond the build units below.
+
+In this section M1 to M6 mean the requirements below, not the decisions of other amendments.
+
+| ID | Requirement |
+|---|---|
+| M1 | mise is optional for every project. No bstack skill, command or generated file requires it, and a repo without `mise.toml` is in state `absent` with exit 0 |
+| M2 | Existing manifests stay authoritative. A pin is an exact copy that `mise check` compares with the declarations in the [reference](../runtime/references/mise.md#where-pins-come-from), and bstack never picks between two conflicting declarations |
+| M3 | Each test suite has one implementation. A task wraps one existing native entry point, `validate` equals the declared `validation.full` byte for byte, and there is no selective task |
+| M4 | `mise check` is read-only. It never starts mise, never runs a hook or task in the config, never installs, trusts or locks anything, and blocks with `changed-input` when an input byte changes during the read |
+| M5 | Archon owns whether a project uses the mise route and whether a config may execute. `mise.toml` alone authorises nothing, and the assessment digest is a diagnostic that Archon recomputes from trusted blobs |
+| M6 | Native and mise results are compared by trusted runner observations, never by repo-written evidence, and a healthy mise route never hides a broken native one |
+
+#### The profile and the assessment
+
+The [mise reference](../runtime/references/mise.md) owns the portable `mise.toml` profile, the places pins come from, the portability invariants P1 to P6 and the assessment record.
+The record follows `runtime/schemas/mise-assessment.schema.json`, rejects unknown fields and carries 9 error and 5 notice codes.
+Errors give exit 1 and notices give exit 0, and in state `absent` every finding is a notice.
+The assessment is a pure function over a map of paths to bytes, so `mise check`, `project create` and `kit check` can share one set of rules.
+Unsupported range syntax is reported as unverified and never as compatible.
+`smol-toml` 1.9.1 is the only TOML parser, bundled as `yaml` is, because a hand-written parser could misread an existing config.
+
+#### Build units
+
+1. PR 1 adds the reference, the pure assessment library, `mise check`, the schema, the bundled parser and the regenerated outputs, and registers AC-133 to AC-136.
+2. PR 2 adds create-only scaffolding of the profile through a reviewed change set, the shared assessment in `project create` and the foundation opt-in question, which defaults to no.
+3. PR 3 adds the optional `"mise": { "version": 1 }` kit opt-in and the parity check between native and mise observations.
+   `kit check` for a kit without the opt-in is unchanged.
+
+The out-of-scope items are installing mise, adding `mise.toml` to bstack itself, pilot migrations, changing any project's test mode and editing applied kits in other repos.
+
+#### Proof for the build
+
+PR 1 registers the numbered ["Acceptance cases"](#acceptance-cases) AC-133 to AC-136 and proves them with fixtures N1 to N9 in `tests/scripts/mise-check.test.ts`.
+Fixture results are fixture evidence only.
+They say nothing about any real host, and the host pilot stays pending.
+
 ## The skill split
 
 The table below lists the built skills and their boundaries.
@@ -2573,6 +2616,10 @@ AC-122 to AC-124 were withdrawn on 2026-12-12 with no-mistakes support.
 130. `--principles <path>` and `BSTACK_DESIGN_PRINCIPLES` resolve, an unconfigured target falls back to its `CODING_STANDARDS.md` or `AGENTS.md` and the built-in defaults, a missing or traversing path fails visibly, and `design check` rejects home paths, `.ts.net` hosts and concrete RFC1918 host IPs while accepting CIDR ranges.
 131. `tests/scripts/design-privacy.test.ts` runs the privacy guard over the paths in the [public-repo privacy guard](#public-repo-privacy-guard), tolerates paths that do not exist, and proves with seeded leaks that a home path, a `.ts.net` host, a concrete RFC1918 host IP, a deny-listed term and a private tool name each fail while CIDR ranges and clean files pass.
 132. `skills/bstack-mode/SKILL.md` lists `/design`, `eval-routing.ts check` passes on 1.3.0 with `rt-210` scored as `design`, and the held-out run keeps or improves baseline accuracy with no regression on `vision`, `architecture`, `plan`, `foundation`, `prototype` and `none`.
+133. `mise check` on a node, go and python repo with no `mise.toml` returns state `absent` with exit 0, reports a notice for any other mise file, and leaves every byte of the repo, including Git state, unchanged (N1, P5).
+134. `mise check` on repos whose pins match every source in the reference reports `matched` with exit 0, and on repos with a conflicting, drifting, incompatible, inexact, stale-lock, missing-declaration or unsourced pin reports exactly the matching code and file with a fix (N2 to N6).
+135. `mise check` reports `native-requires-mise` when a declared native command reaches mise through a nested script, a make target, a shim path or a kit declaration, and reports notices and never runs code for hooks, `[env]`, option tables, task keys outside the profile and additional mise files (N7 and N8).
+136. `mise check` reports `config-unreadable` for broken TOML, JSON and lock files and `constraint-unreadable` for unsupported ranges, returns the same record and `config_digest` on repeated runs, blocks with `changed-input` when an input changes during the read, and its generated outputs pass `generate-skills.ts --check`, `generate-contract.ts --check` and `generate-readme.ts --check` (N9).
 
 Use disposable test repos for changes, board fixtures and deliberate violations.
 Record the agent, model, operating system, dependency versions, commands and outcomes.
@@ -2696,3 +2743,4 @@ Historical entries keep their original decisions and name their current applicat
 | R54, 2026-11-01 | "Create a skill in bstack that defines best practice for writing README.md files." The maintainer asked for a README skill grounded in the maintainer's existing axi tool READMEs, online best practice, Matt Pocock's skills README and Lauren Tan's pstack README | `/readme` is a built skill that audits or drafts one `README.md` against a structure guide, a findability, scannability and agent-readability checklist, a leave-out list and a cold-start test, and writes only the approved README through `apply`. Build choices: it reuses `apply`, `state show` and `cite-check` and adds no command; it reports the repository description and topics to set on the host and never sets them, since they live outside the repo; it reports content that belongs in `AGENTS.md`, `CONTRIBUTING.md` or other documents and leaves those files to their own skills; length ceilings and badge counts are working guidance from the reference READMEs, not published figures; its scenario evaluation stays deferred |
 | R55, 2026-11-02 | The maintainer asked for a skill that sets a repeatable standard for configuring no-mistakes, so review stays practical and fast and trivial changes do not pay for a full review | `/no-mistakes-tuning` is a built skill that inspects a repo, its `.no-mistakes.yaml` and its no-mistakes run history read-only, proposes a balanced review profile with a reason and trade-off for every value, and writes only the approved `.no-mistakes.yaml` through `apply`. Build choices: it edits only `auto_fix`, `ignore_patterns` and `review.path_instructions`, leaving test and lint commands and gates to `/verification` and the documentation ownership map to `/maintenance`; it proposes only keys documented by the installed no-mistakes version, checked against v1.84.0 and v1.106.1; review focus is steered by instruction text because no-mistakes has no severity threshold or category switch, and non-blocking `info` is the threshold the instruction sets; ignoring prose documentation, CI workflows, hostile input and concurrency windows are decisions put to the user per repo, never defaults; global-only settings such as review models are reported, never written; the profile's values come from an aggregate reading of recorded runs and no run data ships with the skill; its scenario evaluation stays deferred |
 | R56, 2026-12-06 | The maintainer approved the `/design` skill proposal with the engineering panel's changes | The [design skill decisions](#design-skill-commissioning-decisions-2026-12-06) record D1 to D5 as amended by C1 to C11 and supersede the planning workflow's choice to keep the design interview outside bstack. U1 records the amendment and adds the public-repo privacy guard; `/design` itself is built in U2 to U4 |
+| R57, 2026-12-15 | The maintainer approved planning and implementation of optional mise support across bstack and Archon, with separate approval for installs, provisioning, pilots and activation, and no fleet changes | The [optional mise amendment](#optional-mise-amendment-2026-12-15) records M1 to M6. PR 1 builds the conventions, the read-only `mise check` command and its schema, and AC-133 to AC-136 register its fixtures. Build choices: the assessment is a pure function over a path-to-bytes map so later commands share one rule set; the command hashes its inputs before and after the read and blocks on a change; only `smol-toml` 1.9.1 is added, bundled like `yaml`; the shared command traversal in `validation-command.ts` now serves both `kit check` and the assessment, with pnpm and yarn script resolution and all make recipes visited only for the assessment, so `kit check` results are unchanged. PR 2 and PR 3 stay planned, and every statement about real mise behaviour comes from its documentation and has not been executed |
