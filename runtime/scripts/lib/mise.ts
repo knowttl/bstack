@@ -127,8 +127,10 @@ function callsMise(words: readonly string[]): boolean {
   return callsMise(words.slice(next))
 }
 
-function reachesMise(commandText: string) {
-  return splitShell(commandText, [';', '&&', '||', '|', '&', '(', ')', '`', '\n']).some(segment => {
+function reachesMise(commandText: string): boolean {
+  const substitutions: string[] = []
+  const segments = splitShell(commandText, [';', '&&', '||', '|', '&', '(', ')', '`', '\n'], body => substitutions.push(body))
+  return substitutions.some(reachesMise) || segments.some(segment => {
     const words = segment.match(/"(?:[^"\\]|\\.)*"|'[^']*'|(?:[^\s"'\\]|\\.)+/g)?.map(word => word.replace(/^(['"])(.*)\1$/s, '$2')) ?? []
     return callsMise(words)
   })

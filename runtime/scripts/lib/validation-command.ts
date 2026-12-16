@@ -42,13 +42,52 @@ export function makeRules(contents: string) {
   return rules
 }
 
-export function splitShell(command: string, operators: readonly string[]) {
+function substitutionAt(command: string, start: number): { body: string; end: number } | undefined {
+  if (command[start] === '`') {
+    for (let index = start + 1; index < command.length; index++) {
+      if (command[index] === '\\') index++
+      else if (command[index] === '`') return { body: command.slice(start + 1, index).replace(/\\([`\\$"])/g, '$1'), end: index }
+    }
+    return undefined
+  }
+  if (!command.startsWith('$(', start)) return undefined
+  let quote = ''
+  let depth = 0
+  for (let index = start + 2; index < command.length; index++) {
+    const char = command[index]
+    if (quote === "'") {
+      if (char === quote) quote = ''
+      continue
+    }
+    if (char === '\\') {
+      index++
+      continue
+    }
+    const nested = substitutionAt(command, index)
+    if (nested) index = nested.end
+    else if (quote) {
+      if (char === quote) quote = ''
+    } else if (char === '"' || char === "'") quote = char
+    else if (char === '(') depth++
+    else if (char === ')' && depth-- === 0) return { body: command.slice(start + 2, index), end: index }
+  }
+  return undefined
+}
+
+export function splitShell(command: string, operators: readonly string[], substituted?: (body: string) => void) {
   const parts: string[] = []
   let current = ''
   let quote = ''
   for (let index = 0; index < command.length; index++) {
     const char = command[index]
     if (quote) {
+      const substitution = quote === '"' ? substitutionAt(command, index) : undefined
+      if (substitution) {
+        substituted?.(substitution.body)
+        current += command.slice(index, substitution.end + 1)
+        index = substitution.end
+        continue
+      }
       current += char
       if (char === quote) quote = ''
       else if (char === '\\' && quote === '"' && index + 1 < command.length) current += command[++index]
