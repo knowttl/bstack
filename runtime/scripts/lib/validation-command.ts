@@ -42,6 +42,38 @@ export function makeRules(contents: string) {
   return rules
 }
 
+export function splitShell(command: string, operators: readonly string[]) {
+  const parts: string[] = []
+  let current = ''
+  let quote = ''
+  for (let index = 0; index < command.length; index++) {
+    const char = command[index]
+    if (quote) {
+      current += char
+      if (char === quote) quote = ''
+      else if (char === '\\' && quote === '"' && index + 1 < command.length) current += command[++index]
+      continue
+    }
+    if (char === '\\' && index + 1 < command.length) {
+      current += char + command[++index]
+      continue
+    }
+    if (char === '"' || char === "'") {
+      quote = char
+      current += char
+      continue
+    }
+    const operator = operators.find(item => command.startsWith(item, index))
+    if (operator) {
+      parts.push(current)
+      current = ''
+      index += operator.length - 1
+    } else current += char
+  }
+  parts.push(current)
+  return parts
+}
+
 export type CommandSources = { scripts?: Record<string, unknown>; rules?: Map<string, string[]> }
 
 export type CommandStep =
@@ -67,7 +99,7 @@ export function* walkCommand(entry: string, sources: CommandSources, options: Wa
   const visiting = new Set<string>()
   const resolved = new Set<string>()
   function* check(command: string, npm: boolean): Generator<CommandStep, void, undefined> {
-    for (const part of command.split('&&')) {
+    for (const part of splitShell(command, ['&&'])) {
       const args = (part.match(/"[^"]*"|'[^']*'|[^\s]+/g) ?? []).map(word => word.replace(/^(['"])(.*)\1$/, '$2'))
       const [tool, first, second] = args
       const key = args.join(' ')

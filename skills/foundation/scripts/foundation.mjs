@@ -4585,6 +4585,37 @@ function makeRules(contents) {
   }
   return rules;
 }
+function splitShell(command, operators) {
+  const parts = [];
+  let current = "";
+  let quote = "";
+  for (let index = 0; index < command.length; index++) {
+    const char = command[index];
+    if (quote) {
+      current += char;
+      if (char === quote) quote = "";
+      else if (char === "\\" && quote === '"' && index + 1 < command.length) current += command[++index];
+      continue;
+    }
+    if (char === "\\" && index + 1 < command.length) {
+      current += char + command[++index];
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      current += char;
+      continue;
+    }
+    const operator = operators.find((item) => command.startsWith(item, index));
+    if (operator) {
+      parts.push(current);
+      current = "";
+      index += operator.length - 1;
+    } else current += char;
+  }
+  parts.push(current);
+  return parts;
+}
 var scriptCommands = ["run", "run-script", "test", "t", "start"];
 var managerBuiltins = /* @__PURE__ */ new Set(["add", "install", "i", "remove", "rm", "update", "up", "upgrade", "dlx", "exec", "init", "publish", "pack", "link", "audit", "outdated", "list", "ls", "why", "store", "config", "env", "rebuild", "prune", "dedupe", "fetch", "import", "create", "patch", "cache", "set", "info", "bin", "help", "version", "workspaces", "node", "unlink", "login", "logout", "whoami", "deploy", "self-update", "setup", "doctor", "licenses", "server", "root", "unplug", "plugin", "constraints"]);
 function scriptId(tool, first, second, managers) {
@@ -4598,7 +4629,7 @@ function* walkCommand(entry, sources, options = {}) {
   const visiting = /* @__PURE__ */ new Set();
   const resolved = /* @__PURE__ */ new Set();
   function* check(command, npm) {
-    for (const part of command.split("&&")) {
+    for (const part of splitShell(command, ["&&"])) {
       const args = (part.match(/"[^"]*"|'[^']*'|[^\s]+/g) ?? []).map((word) => word.replace(/^(['"])(.*)\1$/, "$2"));
       const [tool, first, second] = args;
       const key = args.join(" ");
@@ -4832,6 +4863,7 @@ function callsMise(words) {
   while (index < words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index]) || leaders.has(words[index]))) index++;
   const word = words[index];
   if (!word) return false;
+  if (/\/mise\/(?:shims|installs)\/|\.local\/share\/mise\b/.test(word)) return true;
   const program = programName(word);
   if (program === "mise") return true;
   if (shells.has(program)) {
@@ -4859,9 +4891,8 @@ function callsMise(words) {
   return callsMise(words.slice(next));
 }
 function reachesMise(commandText) {
-  if (/\/mise\/(?:shims|installs)\/|\.local\/share\/mise\b/.test(commandText)) return true;
-  return commandText.split(/;|&&|\|\||\||\(|\)|\$\(|`|\n/).some((segment) => {
-    const words = segment.match(/"[^"]*"|'[^']*'|[^\s]+/g)?.map((word) => word.replace(/^(['"])(.*)\1$/, "$2")) ?? [];
+  return splitShell(commandText, [";", "&&", "||", "|", "&", "(", ")", "`", "\n"]).some((segment) => {
+    const words = segment.match(/"(?:[^"\\]|\\.)*"|'[^']*'|(?:[^\s"'\\]|\\.)+/g)?.map((word) => word.replace(/^(['"])(.*)\1$/s, "$2")) ?? [];
     return callsMise(words);
   });
 }
@@ -5162,8 +5193,8 @@ function assessMise(files) {
   const walk = (entry) => [...walkCommand(entry, sources, { managers: ["npm", "pnpm", "yarn"], allRecipes: true })];
   for (const item of declared) {
     for (const step of walk(item.value)) {
-      if (step.type === "command" && reachesMise(step.text)) {
-        add("native-requires-mise", "error", item.path, item.pointer, `The declared ${item.mode} validation command reaches mise through "${step.text.trim()}".`, "Replace it with the native command so validation runs without mise.");
+      if (step.type === "command" && reachesMise(step.command)) {
+        add("native-requires-mise", "error", item.path, item.pointer, `The declared ${item.mode} validation command reaches mise through "${step.command.trim()}".`, "Replace it with the native command so validation runs without mise.");
         break;
       }
     }
@@ -5189,8 +5220,8 @@ function assessMise(files) {
       if (!missing) {
         for (const step of walk(raw.run)) {
           if (step.type === "unresolved") missing = true;
-          else if (step.type === "command" && reachesMise(step.text)) {
-            add("native-requires-mise", "error", configFile, `${pointer}/run`, `Task ${name} reaches mise through "${step.text.trim()}".`, "Wrap an existing native command instead.");
+          else if (step.type === "command" && reachesMise(step.command)) {
+            add("native-requires-mise", "error", configFile, `${pointer}/run`, `Task ${name} reaches mise through "${step.command.trim()}".`, "Wrap an existing native command instead.");
           }
         }
       }

@@ -10796,6 +10796,37 @@ function makeRules(contents) {
   }
   return rules;
 }
+function splitShell(command, operators) {
+  const parts = [];
+  let current = "";
+  let quote = "";
+  for (let index = 0; index < command.length; index++) {
+    const char = command[index];
+    if (quote) {
+      current += char;
+      if (char === quote) quote = "";
+      else if (char === "\\" && quote === '"' && index + 1 < command.length) current += command[++index];
+      continue;
+    }
+    if (char === "\\" && index + 1 < command.length) {
+      current += char + command[++index];
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      current += char;
+      continue;
+    }
+    const operator = operators.find((item) => command.startsWith(item, index));
+    if (operator) {
+      parts.push(current);
+      current = "";
+      index += operator.length - 1;
+    } else current += char;
+  }
+  parts.push(current);
+  return parts;
+}
 var scriptCommands = ["run", "run-script", "test", "t", "start"];
 var managerBuiltins = /* @__PURE__ */ new Set(["add", "install", "i", "remove", "rm", "update", "up", "upgrade", "dlx", "exec", "init", "publish", "pack", "link", "audit", "outdated", "list", "ls", "why", "store", "config", "env", "rebuild", "prune", "dedupe", "fetch", "import", "create", "patch", "cache", "set", "info", "bin", "help", "version", "workspaces", "node", "unlink", "login", "logout", "whoami", "deploy", "self-update", "setup", "doctor", "licenses", "server", "root", "unplug", "plugin", "constraints"]);
 function scriptId(tool, first, second, managers) {
@@ -10809,7 +10840,7 @@ function* walkCommand(entry, sources, options = {}) {
   const visiting = /* @__PURE__ */ new Set();
   const resolved = /* @__PURE__ */ new Set();
   function* check(command, npm) {
-    for (const part of command.split("&&")) {
+    for (const part of splitShell(command, ["&&"])) {
       const args = (part.match(/"[^"]*"|'[^']*'|[^\s]+/g) ?? []).map((word) => word.replace(/^(['"])(.*)\1$/, "$2"));
       const [tool, first, second] = args;
       const key = args.join(" ");

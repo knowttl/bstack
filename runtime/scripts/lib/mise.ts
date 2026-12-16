@@ -1,6 +1,6 @@
 import { parse as parseToml } from 'smol-toml'
 import { canonicalJSON, hashBytes } from './fingerprint.ts'
-import { makeRules, walkCommand } from './validation-command.ts'
+import { makeRules, splitShell, walkCommand } from './validation-command.ts'
 import type { CommandSources } from './validation-command.ts'
 import { completeVersion, satisfies } from './version-range.ts'
 import type { RangeSyntax } from './version-range.ts'
@@ -105,6 +105,7 @@ function callsMise(words: readonly string[]): boolean {
   while (index < words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index]) || leaders.has(words[index]))) index++
   const word = words[index]
   if (!word) return false
+  if (/\/mise\/(?:shims|installs)\/|\.local\/share\/mise\b/.test(word)) return true
   const program = programName(word)
   if (program === 'mise') return true
   if (shells.has(program)) {
@@ -127,9 +128,8 @@ function callsMise(words: readonly string[]): boolean {
 }
 
 function reachesMise(commandText: string) {
-  if (/\/mise\/(?:shims|installs)\/|\.local\/share\/mise\b/.test(commandText)) return true
-  return commandText.split(/;|&&|\|\||\||\(|\)|\$\(|`|\n/).some(segment => {
-    const words = segment.match(/"[^"]*"|'[^']*'|[^\s]+/g)?.map(word => word.replace(/^(['"])(.*)\1$/, '$2')) ?? []
+  return splitShell(commandText, [';', '&&', '||', '|', '&', '(', ')', '`', '\n']).some(segment => {
+    const words = segment.match(/"(?:[^"\\]|\\.)*"|'[^']*'|(?:[^\s"'\\]|\\.)+/g)?.map(word => word.replace(/^(['"])(.*)\1$/s, '$2')) ?? []
     return callsMise(words)
   })
 }
@@ -422,8 +422,8 @@ export function assessMise(files: MiseFiles): MiseAssessment {
   const walk = (entry: string) => [...walkCommand(entry, sources, { managers: ['npm', 'pnpm', 'yarn'], allRecipes: true })]
   for (const item of declared) {
     for (const step of walk(item.value)) {
-      if (step.type === 'command' && reachesMise(step.text)) {
-        add('native-requires-mise', 'error', item.path, item.pointer, `The declared ${item.mode} validation command reaches mise through "${step.text.trim()}".`, 'Replace it with the native command so validation runs without mise.')
+      if (step.type === 'command' && reachesMise(step.command)) {
+        add('native-requires-mise', 'error', item.path, item.pointer, `The declared ${item.mode} validation command reaches mise through "${step.command.trim()}".`, 'Replace it with the native command so validation runs without mise.')
         break
       }
     }
@@ -450,8 +450,8 @@ export function assessMise(files: MiseFiles): MiseAssessment {
       if (!missing) {
         for (const step of walk(raw.run)) {
           if (step.type === 'unresolved') missing = true
-          else if (step.type === 'command' && reachesMise(step.text)) {
-            add('native-requires-mise', 'error', configFile, `${pointer}/run`, `Task ${name} reaches mise through "${step.text.trim()}".`, 'Wrap an existing native command instead.')
+          else if (step.type === 'command' && reachesMise(step.command)) {
+            add('native-requires-mise', 'error', configFile, `${pointer}/run`, `Task ${name} reaches mise through "${step.command.trim()}".`, 'Wrap an existing native command instead.')
           }
         }
       }
