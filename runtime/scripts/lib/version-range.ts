@@ -41,8 +41,8 @@ function bump(numbers: number[], index: number): Triple {
   return result
 }
 
-function semverToken(token: string): Comparator[] | null {
-  const match = /^(>=|<=|>|<|=|\^|~)?v?(.*)$/.exec(token)
+function semverTerm(term: string): Comparator[] | null {
+  const match = /^(>=|<=|>|<|=|\^|~)?v?(.*)$/.exec(term)
   if (!match) return null
   const [, op = '', body] = match
   if (body === '' || /^[xX*]$/.test(body)) return ['', '=', '>=', '^', '~'].includes(op) ? [{ op: '>=', version: [0, 0, 0] }] : null
@@ -79,8 +79,8 @@ function semverSets(range: string): Comparator[][] | null {
       if (!low || !high || low.wildcard || high.wildcard) return null
       comparators.push({ op: '>=', version: lower(low.numbers) }, { op: '<', version: high.numbers.length === 3 ? bump(high.numbers, 2) : bump(high.numbers, high.numbers.length - 1) })
     } else {
-      for (const token of text.split(/\s+/).filter(Boolean)) {
-        const parsed = semverToken(token)
+      for (const term of text.split(/\s+/).filter(Boolean)) {
+        const parsed = semverTerm(term)
         if (!parsed) return null
         comparators.push(...parsed)
       }
