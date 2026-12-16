@@ -198,3 +198,23 @@ test('bundled YAML passes package policy and preserves alias serialization', asy
   assert.equal(result.status, 0, result.stdout + result.stderr)
   assert.equal(JSON.parse(result.stdout).data.yaml, 'first: &a1\n  value: 1\nsecond: *a1\n')
 })
+
+test('bundled smol-toml parses a config and any other node_modules import is rejected', async t => {
+  const directory = await sandbox(t, {
+    'scripts/commands/alpha.ts': "import { parse } from 'smol-toml'\nexport async function run() { return { data: { toml: parse('[tools]\\nnode = \"24.14.0\"\\n') } } }\n"
+  })
+  await rm(join(directory, 'node_modules'))
+  await mkdir(join(directory, 'node_modules'))
+  await symlink(join(root, 'node_modules/esbuild'), join(directory, 'node_modules/esbuild'), 'junction')
+  await cp(join(root, 'node_modules/smol-toml'), join(directory, 'node_modules/smol-toml'), { recursive: true })
+  const generated = generate(directory)
+  assert.equal(generated.status, 0, generated.stdout + generated.stderr)
+  const result = entry(directory, 'one', 'alpha', '--repo', directory, '--json')
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.deepEqual(JSON.parse(result.stdout).data.toml, { tools: { node: '24.14.0' } })
+  await cp(join(root, 'node_modules/acorn'), join(directory, 'node_modules/acorn'), { recursive: true })
+  await writeFile(join(directory, 'runtime/scripts/commands/alpha.ts'), "import { parse } from 'acorn'\nexport async function run() { return { data: { parse: typeof parse } } }\n")
+  const rejected = generate(directory)
+  assert.equal(rejected.status, 1)
+  assert.match(rejected.stderr, /one bundles files outside runtime\/: node_modules\/acorn\//)
+})

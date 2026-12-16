@@ -7,6 +7,9 @@ The statechart compiler is vendored unchanged under the MIT licence, copyright (
 These development sources live outside the installed skill.
 Adapted destinations and changes are recorded below.
 
+The optional mise assessment bundles smol-toml 1.9.1 into the foundation and verification command bundles, unchanged, under the BSD-3-Clause licence, copyright (c) Squirrel Chat et al.
+Its licence is retained at runtime/assets/smol-toml-LICENSE.txt and shipped as assets/smol-toml-LICENSE.txt in both skills.
+
 The VISION template's introductory comment uses plain slot names and "document title" instead of a literal title tag.
 This keeps substitutions out of instructions and prevents the observed runtime's title extractor from treating comment text as the page title.
 

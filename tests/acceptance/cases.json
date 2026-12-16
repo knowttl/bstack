@@ -1915,6 +1915,58 @@
         "status": "planned",
         "description": "Run eval-routing.ts run on the held-out split of routing eval 1.3.0 and confirm accuracy keeps or improves the baseline with no regression on vision, architecture, plan, foundation, prototype and none."
       }
+    },
+    {
+      "id": "AC-133",
+      "skill": "verification",
+      "ownerTask": ["T2.21"],
+      "criterionSource": "docs/design.md#AC-133",
+      "evidenceType": "automated",
+      "procedure": {
+        "status": "completed",
+        "path": "tests/scripts/mise-check.test.ts",
+        "name": "mise check n1-node-absent",
+        "artifacts": ["tests/scripts/mise-check.test.ts", "tests/inputs/mise/cases.json"]
+      }
+    },
+    {
+      "id": "AC-134",
+      "skill": "verification",
+      "ownerTask": ["T2.21"],
+      "criterionSource": "docs/design.md#AC-134",
+      "evidenceType": "automated",
+      "procedure": {
+        "status": "completed",
+        "path": "tests/scripts/mise-check.test.ts",
+        "name": "mise check n2-matched",
+        "artifacts": ["tests/scripts/mise-check.test.ts", "tests/inputs/mise/cases.json"]
+      }
+    },
+    {
+      "id": "AC-135",
+      "skill": "verification",
+      "ownerTask": ["T2.21"],
+      "criterionSource": "docs/design.md#AC-135",
+      "evidenceType": "automated",
+      "procedure": {
+        "status": "completed",
+        "path": "tests/scripts/mise-check.test.ts",
+        "name": "mise check n7-nested-script",
+        "artifacts": ["tests/scripts/mise-check.test.ts", "tests/inputs/mise/cases.json"]
+      }
+    },
+    {
+      "id": "AC-136",
+      "skill": "verification",
+      "ownerTask": ["T2.21"],
+      "criterionSource": "docs/design.md#AC-136",
+      "evidenceType": "automated",
+      "procedure": {
+        "status": "completed",
+        "path": "tests/scripts/mise-check.test.ts",
+        "name": "mise check blocks with changed-input when a manifest changes during the read",
+        "artifacts": ["tests/scripts/mise-check.test.ts", "tests/inputs/mise/cases.json"]
+      }
     }
   ]
 }

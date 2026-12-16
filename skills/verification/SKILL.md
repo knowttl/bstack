@@ -207,6 +207,7 @@ Read each reference only when the current step needs it, once per run unless it 
 | Proposing testing guidance or auditing the suite | `references/testing.md` |
 | Recommending which tests of a large suite are redundant | `references/mutation-pruning.md` |
 | Adding the safety section's `AGENTS.md` pointer | `references/agents-pointer.md` |
+| The repo has or asks for optional mise pins and tasks, or `mise check` reports a finding | `references/mise.md` |
 | Planning feedback layers, proposing affected/full commands or auditing suite speed | `references/fast-feedback.md` |
 | Proposing hard constraints, rule proofs or a baseline, or running a correct pass | `references/constraints.md` |
 | Selecting slop rules for a language or banning prose comments | `references/slop-baseline.md` |

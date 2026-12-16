@@ -7,17 +7,17 @@
   },
   "verification": {
     "commands": [
-      "kit scaffold", "kit prove", "kit check", "kit select", "comment-check generate", "apply", "state show", "findings validate", "rule-proof",
-      "baseline check", "run-checks", "probe record", "probe compare"
+      "kit scaffold", "kit prove", "kit check", "kit select", "mise check", "comment-check generate", "apply", "state show", "findings validate",
+      "rule-proof", "baseline check", "run-checks", "probe record", "probe compare"
     ],
     "schemas": [
       "baseline.schema.json", "change-set.schema.json", "check-plan.json", "evidence.schema.json", "findings.schema.json",
-      "kit-plan.json", "probe-record.json", "probe-spec.json", "project.schema.json", "resume-state.schema.json",
+      "kit-plan.json", "mise-assessment.schema.json", "probe-record.json", "probe-spec.json", "project.schema.json", "resume-state.schema.json",
       "validation-evidence.schema.json"
     ],
-    "assets": ["map-coverage.mjs"],
+    "assets": ["map-coverage.mjs", "smol-toml-LICENSE.txt"],
     "references": [
-      "agents-pointer.md", "writing.md", "testing.md", "mutation-pruning.md",
+      "agents-pointer.md", "writing.md", "testing.md", "mutation-pruning.md", "mise.md",
       "principles/attack-the-premise.md",
       "principles/fix-root-causes.md",
       "principles/explain-the-number.md",
@@ -63,13 +63,13 @@
     ]
   },
   "foundation": {
-    "commands": ["project create", "apply", "run-checks", "rule-proof"],
+    "commands": ["project create", "mise check", "apply", "run-checks", "rule-proof"],
     "schemas": [
-      "change-set.schema.json", "check-plan.json", "evidence.schema.json", "findings.schema.json", "project-create.json",
-      "resume-state.schema.json"
+      "change-set.schema.json", "check-plan.json", "evidence.schema.json", "findings.schema.json", "mise-assessment.schema.json",
+      "project-create.json", "resume-state.schema.json"
     ],
-    "assets": [],
-    "references": ["grilling.md", "agents-pointer.md", "writing.md"]
+    "assets": ["smol-toml-LICENSE.txt"],
+    "references": ["grilling.md", "agents-pointer.md", "writing.md", "mise.md"]
   },
   "maintenance": {
     "commands": [

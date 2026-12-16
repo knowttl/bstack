@@ -1,0 +1,1059 @@
+{
+  "n1-node-absent": {
+    "files": {
+      "package.json": {
+        "packageManager": "pnpm@10.22.0+sha512.deadbeef",
+        "scripts": {
+          "lint": "oxlint",
+          "test": "node --test",
+          "validate": "pnpm lint && pnpm test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "pnpm run validate"
+        }
+      },
+      ".nvmrc": "24.14.0\n"
+    },
+    "exit": 0,
+    "state": "absent",
+    "profile": null,
+    "findings": [],
+    "tools": {},
+    "tasks": {}
+  },
+  "n1-go-absent": {
+    "files": {
+      "go.mod": "module example.com/x\n\ngo 1.23.0\n"
+    },
+    "exit": 0,
+    "state": "absent",
+    "profile": null,
+    "findings": [],
+    "tools": {},
+    "tasks": {}
+  },
+  "n1-python-absent": {
+    "files": {
+      "pyproject.toml": "[project]\nname = \"x\"\nrequires-python = \">=3.12\"\n",
+      ".python-version": "3.12.4\n"
+    },
+    "exit": 0,
+    "state": "absent",
+    "profile": null,
+    "findings": [],
+    "tools": {},
+    "tasks": {}
+  },
+  "n1-additional-only": {
+    "files": {
+      ".mise.toml": "[tools]\nnode = \"24.14.0\"\n"
+    },
+    "exit": 0,
+    "state": "absent",
+    "profile": null,
+    "findings": [
+      "notice additional-config .mise.toml -"
+    ],
+    "tools": {},
+    "tasks": {}
+  },
+  "n2-matched": {
+    "files": {
+      ".nvmrc": "v24.14.0\n",
+      ".node-version": "24.14.0\n",
+      "package.json": {
+        "packageManager": "pnpm@10.22.0+sha512.deadbeef",
+        "engines": {
+          "node": ">=24 <25",
+          "pnpm": "^10.20.0"
+        },
+        "devEngines": {
+          "runtime": {
+            "name": "node",
+            "version": "24.14.0"
+          },
+          "packageManager": {
+            "name": "pnpm",
+            "version": "10.22.0"
+          }
+        },
+        "scripts": {
+          "lint": "oxlint",
+          "test": "node --test",
+          "validate": "pnpm lint && pnpm test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "pnpm run validate"
+        }
+      },
+      "go.work": "go 1.23.0\ntoolchain go1.23.4\n",
+      "go.mod": "module example.com/x\n\ngo 1.20\n\ntoolchain go1.20.1\n",
+      ".go-version": "1.23.4\n",
+      ".python-version": "3.12.4\n",
+      "pyproject.toml": "[project]\nname = \"x\"\nrequires-python = \">=3.12,<3.14\"\n\n[tool.uv]\nrequired-version = \">=0.5.0\"\n",
+      ".tool-versions": "nodejs 24.14.0\nuv 0.5.11\n",
+      "mise.toml": "min_version = \"2024.1.0\"\n\n[tools]\nnode = \"24.14.0\"\npnpm = \"10.22.0\"\ngo = \"1.23.4\"\npython = \"3.12.4\"\nuv = \"0.5.11\"\n\n[tasks.lint]\nrun = \"pnpm lint\"\n\n[tasks.test]\nrun = \"pnpm test\"\n\n[tasks.validate]\nrun = \"pnpm run validate\"\n",
+      "mise.lock": "[[tools.node]]\nversion = \"24.14.0\"\nbackend = \"core:node\"\n\n[[tools.pnpm]]\nversion = \"10.22.0\"\nbackend = \"aqua:pnpm/pnpm\"\n\n[[tools.go]]\nversion = \"1.23.4\"\nbackend = \"core:go\"\n\n[[tools.python]]\nversion = \"3.12.4\"\nbackend = \"core:python\"\n\n[[tools.uv]]\nversion = \"0.5.11\"\nbackend = \"aqua:astral-sh/uv\"\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [],
+    "tools": {
+      "go": "matched",
+      "node": "matched",
+      "pnpm": "matched",
+      "python": "matched",
+      "uv": "matched"
+    },
+    "tasks": {
+      "lint": "matched",
+      "test": "matched",
+      "validate": "matched"
+    }
+  },
+  "n3-conflict": {
+    "files": {
+      ".nvmrc": "24.14.0\n",
+      "package.json": {
+        "devEngines": {
+          "runtime": {
+            "name": "node",
+            "version": "24.13.0"
+          }
+        }
+      },
+      "mise.toml": "[tools]\nnode = \"24.14.0\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error manifest-conflict .nvmrc line 1"
+    ],
+    "tools": {
+      "node": "conflict"
+    },
+    "tasks": {},
+    "messageIncludes": [
+      ".nvmrc",
+      "package.json",
+      "24.14.0",
+      "24.13.0"
+    ]
+  },
+  "n4-drift": {
+    "files": {
+      "package.json": {
+        "packageManager": "pnpm@10.22.0+sha512.deadbeef",
+        "scripts": {
+          "lint": "oxlint",
+          "test": "node --test",
+          "validate": "pnpm lint && pnpm test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "pnpm run validate"
+        }
+      },
+      "mise.toml": "[tools]\npnpm = \"10.21.0\"\n\n[tasks.validate]\nrun = \"pnpm test\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error task-drift mise.toml /tasks/validate/run",
+      "error pin-drift mise.toml /tools/pnpm"
+    ],
+    "tools": {
+      "pnpm": "drift"
+    },
+    "tasks": {
+      "validate": "drift"
+    }
+  },
+  "n5-incompatible-node": {
+    "files": {
+      "package.json": {
+        "engines": {
+          "node": ">=24"
+        }
+      },
+      "mise.toml": "[tools]\nnode = \"22.11.0\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error pin-incompatible mise.toml /tools/node",
+      "notice declaration-missing mise.toml /tools/node"
+    ],
+    "tools": {
+      "node": "incompatible"
+    },
+    "tasks": {}
+  },
+  "n5-incompatible-python": {
+    "files": {
+      "pyproject.toml": "[project]\nname = \"x\"\nrequires-python = \">=3.12\"\n",
+      "mise.toml": "[tools]\npython = \"3.11.9\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error pin-incompatible mise.toml /tools/python",
+      "notice declaration-missing mise.toml /tools/python"
+    ],
+    "tools": {
+      "python": "incompatible"
+    },
+    "tasks": {}
+  },
+  "n5-incompatible-go": {
+    "files": {
+      "go.mod": "module example.com/x\n\ngo 1.22\n",
+      "mise.toml": "[tools]\ngo = \"1.21.5\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error pin-incompatible mise.toml /tools/go",
+      "notice declaration-missing mise.toml /tools/go"
+    ],
+    "tools": {
+      "go": "incompatible"
+    },
+    "tasks": {}
+  },
+  "n6-inexact-and-stale-lock": {
+    "files": {
+      "mise.toml": "[tools]\nnode = \"24\"\npnpm = \"latest\"\ngo = \"1.23.4\"\n",
+      "mise.lock": "[[tools.go]]\nversion = \"1.22.0\"\nbackend = \"core:go\"\n\n[[tools.node]]\nversion = \"24.14.0\"\nbackend = \"core:node\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error lock-drift mise.lock /tools/go",
+      "error pin-inexact mise.toml /tools/node",
+      "error pin-inexact mise.toml /tools/pnpm",
+      "notice unsourced-pin mise.toml /tools/go"
+    ],
+    "tools": {
+      "go": "unsourced",
+      "node": "unreadable",
+      "pnpm": "unreadable"
+    },
+    "tasks": {}
+  },
+  "n6-lock-orphan": {
+    "files": {
+      ".nvmrc": "24.14.0\n",
+      "mise.toml": "[tools]\nnode = \"24.14.0\"\n",
+      "mise.lock": "[[tools.node]]\nversion = \"24.14.0\"\n\n[[tools.ruby]]\nversion = \"3.3.0\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error lock-drift mise.lock /tools/ruby"
+    ],
+    "tools": {
+      "node": "matched"
+    },
+    "tasks": {}
+  },
+  "n7-nested-script": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "validate": "npm run inner",
+          "inner": "mise run test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "npm run validate"
+        }
+      },
+      "mise.toml": "[tasks.validate]\nrun = \"npm run validate\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/validate/run",
+      "error native-requires-mise package.json /validation/full"
+    ],
+    "tools": {},
+    "tasks": {
+      "validate": "matched"
+    }
+  },
+  "n7-make-target": {
+    "files": {
+      "package.json": {
+        "validation": {
+          "version": 1,
+          "full": "make all"
+        }
+      },
+      "Makefile": "all: check\n\ncheck:\n\tmise run check\n",
+      ".nvmrc": "24.14.0\n",
+      "mise.toml": "[tools]\nnode = \"24.14.0\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise package.json /validation/full"
+    ],
+    "tools": {
+      "node": "matched"
+    },
+    "tasks": {}
+  },
+  "n7-shim-path": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "validate": "/home/dev/.local/share/mise/shims/node check.js"
+        },
+        "validation": {
+          "version": 1,
+          "full": "npm run validate"
+        }
+      },
+      "mise.toml": "[tools]\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise package.json /validation/full"
+    ],
+    "tools": {},
+    "tasks": {}
+  },
+  "n7-kit-declaration": {
+    "files": {
+      ".agents/skills/verify-shop/kit.json": {
+        "validation": {
+          "version": 1,
+          "full": "FOO=1 mise run validate"
+        }
+      },
+      "mise.toml": "[tools]\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise .agents/skills/verify-shop/kit.json /validation/full"
+    ],
+    "tools": {},
+    "tasks": {}
+  },
+  "n7-task-calls-mise": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"mise exec -- npm test\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-argument-is-not-a-call": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "echo mise && npm test"
+        }
+      },
+      "mise.toml": "[tools]\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [],
+    "tools": {},
+    "tasks": {}
+  },
+  "n8-notices": {
+    "files": {
+      ".nvmrc": "24.14.0\n",
+      "mise.toml": "[env]\nFOO = \"bar\"\n\n[hooks]\npostinstall = \"touch ran\"\n\n[settings]\nexperimental = true\n\n[tools]\nnode = \"24.14.0\"\n\n[tasks.build]\nrun = \"node build.js\"\n",
+      "mise.local.toml": "[env]\nLOCAL = \"1\"\n",
+      ".mise.toml": "[tools]\nnode = \"22.0.0\"\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "extended",
+    "findings": [
+      "notice additional-config .mise.toml -",
+      "notice additional-config mise.local.toml -",
+      "notice outside-profile mise.toml /env",
+      "notice outside-profile mise.toml /hooks",
+      "notice outside-profile mise.toml /settings",
+      "notice outside-profile mise.toml /tasks/build"
+    ],
+    "tools": {
+      "node": "matched"
+    },
+    "tasks": {}
+  },
+  "n8-option-table": {
+    "files": {
+      ".nvmrc": "24.14.0\n",
+      "mise.toml": "[tools]\nnode = { version = \"24.14.0\", postinstall = \"touch ran\" }\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "extended",
+    "findings": [
+      "notice outside-profile mise.toml /tools/node"
+    ],
+    "tools": {
+      "node": "unreadable"
+    },
+    "tasks": {}
+  },
+  "n8-path-form": {
+    "files": {
+      "mise.toml": "[tools]\nnode = \"path:/opt/node\"\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "extended",
+    "findings": [
+      "notice outside-profile mise.toml /tools/node"
+    ],
+    "tools": {
+      "node": "unreadable"
+    },
+    "tasks": {}
+  },
+  "n8-task-keys": {
+    "files": {
+      "package.json": {
+        "packageManager": "pnpm@10.22.0+sha512.deadbeef",
+        "scripts": {
+          "lint": "oxlint",
+          "test": "node --test",
+          "validate": "pnpm lint && pnpm test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "pnpm run validate"
+        }
+      },
+      "mise.toml": "[tasks.validate]\nrun = \"pnpm run validate\"\ndepends = [\"lint\"]\nsources = [\"src/**\"]\noutputs = [\"dist\"]\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "extended",
+    "findings": [
+      "notice outside-profile mise.toml /tasks/validate/depends",
+      "notice outside-profile mise.toml /tasks/validate/outputs",
+      "notice outside-profile mise.toml /tasks/validate/sources"
+    ],
+    "tools": {},
+    "tasks": {
+      "validate": "matched"
+    }
+  },
+  "n8-extra-config": {
+    "files": {
+      "mise.toml": "[tools]\n",
+      ".config/mise/conf.d/extra.toml": "[tools]\n",
+      "mise.production.toml": "[tools]\n",
+      ".miserc.toml": "env = [\"production\"]\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "notice additional-config .config/mise/conf.d/extra.toml -",
+      "notice additional-config .miserc.toml -",
+      "notice additional-config mise.production.toml -"
+    ],
+    "tools": {},
+    "tasks": {}
+  },
+  "n9-broken-toml": {
+    "files": {
+      "mise.toml": "[tools\nnode =\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "extended",
+    "findings": [
+      "error config-unreadable mise.toml -"
+    ],
+    "tools": {},
+    "tasks": {}
+  },
+  "n9-unsupported-range": {
+    "files": {
+      ".nvmrc": "24.14.0\n",
+      "package.json": {
+        "engines": {
+          "node": ">=24.0.0-rc.1 || lts/*"
+        }
+      },
+      "mise.toml": "[tools]\nnode = \"24.14.0\"\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "notice constraint-unreadable package.json /engines/node"
+    ],
+    "tools": {
+      "node": "matched"
+    },
+    "tasks": {}
+  },
+  "n9-broken-manifest": {
+    "files": {
+      "package.json": "{\"packageManager\": \n",
+      "mise.toml": "[tools]\npnpm = \"10.22.0\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error config-unreadable package.json -"
+    ],
+    "tools": {
+      "pnpm": "unreadable"
+    },
+    "tasks": {}
+  },
+  "n9-broken-pyproject": {
+    "files": {
+      "pyproject.toml": "[project\n",
+      "mise.toml": "[tools]\npython = \"3.12.4\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error config-unreadable pyproject.toml -"
+    ],
+    "tools": {
+      "python": "unreadable"
+    },
+    "tasks": {}
+  },
+  "n9-broken-lock": {
+    "files": {
+      "mise.toml": "[tools]\n",
+      "mise.lock": "[[tools.node\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error config-unreadable mise.lock -"
+    ],
+    "tools": {},
+    "tasks": {}
+  },
+  "unsourced-pins": {
+    "files": {
+      "mise.toml": "[tools]\nterraform = \"1.9.0\"\n\"npm:prettier\" = \"3.3.0\"\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "notice unsourced-pin mise.toml /tools/npm:prettier",
+      "notice unsourced-pin mise.toml /tools/terraform"
+    ],
+    "tools": {
+      "npm:prettier": "unsourced",
+      "terraform": "unsourced"
+    },
+    "tasks": {}
+  },
+  "declaration-missing": {
+    "files": {
+      "package.json": {
+        "engines": {
+          "node": ">=24"
+        }
+      },
+      "mise.toml": "[tools]\nnode = \"24.14.0\"\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "notice declaration-missing mise.toml /tools/node"
+    ],
+    "tools": {
+      "node": "missing"
+    },
+    "tasks": {}
+  },
+  "task-native-missing": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "validate": "node check.js"
+        }
+      },
+      "Makefile": "build:\n\tnode build.js\n",
+      "mise.toml": "[tasks.lint]\nrun = \"pnpm lint\"\n\n[tasks.test]\nrun = \"make test\"\n\n[tasks.validate]\nrun = \"pnpm run validate\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error task-native-missing mise.toml /tasks/lint/run",
+      "error task-native-missing mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "lint": "missing-native",
+      "test": "missing-native",
+      "validate": "matched"
+    }
+  },
+  "kit-declared-full-wins": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "validate": "node check.js",
+          "test": "node --test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "npm test"
+        }
+      },
+      ".agents/skills/verify-shop/kit.json": {
+        "validation": {
+          "version": 1,
+          "full": "npm run validate"
+        }
+      },
+      "mise.toml": "[tasks.validate]\nrun = \"npm run validate\"\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [],
+    "tools": {},
+    "tasks": {
+      "validate": "matched"
+    }
+  },
+  "range-syntax-semver": {
+    "files": {
+      "package.json": {
+        "engines": {
+          "node": "^20 || ^22 || ^24",
+          "npm": ">=10 <12",
+          "pnpm": "~10.22",
+          "yarn": "1.x"
+        }
+      },
+      "mise.toml": "[tools]\nnode = \"24.14.0\"\nnpm = \"11.0.0\"\npnpm = \"10.22.0\"\nyarn = \"4.5.0\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error pin-incompatible mise.toml /tools/yarn",
+      "notice declaration-missing mise.toml /tools/node",
+      "notice declaration-missing mise.toml /tools/npm",
+      "notice declaration-missing mise.toml /tools/pnpm",
+      "notice declaration-missing mise.toml /tools/yarn"
+    ],
+    "tools": {
+      "node": "missing",
+      "npm": "missing",
+      "pnpm": "missing",
+      "yarn": "incompatible"
+    },
+    "tasks": {}
+  },
+  "range-syntax-pep440": {
+    "files": {
+      "pyproject.toml": "[project]\nname = \"x\"\nrequires-python = \"~=3.12\"\n\n[tool.uv]\nrequired-version = \">=0.5,<1\"\n",
+      ".python-version": "3.12\n",
+      "mise.toml": "[tools]\npython = \"3.12.4\"\nuv = \"1.2.0\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error pin-incompatible mise.toml /tools/uv",
+      "notice declaration-missing mise.toml /tools/python",
+      "notice declaration-missing mise.toml /tools/uv"
+    ],
+    "tools": {
+      "python": "missing",
+      "uv": "incompatible"
+    },
+    "tasks": {}
+  },
+  "python-prefix-mismatch": {
+    "files": {
+      ".python-version": "3.12\n",
+      "mise.toml": "[tools]\npython = \"3.13.1\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error pin-incompatible mise.toml /tools/python",
+      "notice declaration-missing mise.toml /tools/python"
+    ],
+    "tools": {
+      "python": "incompatible"
+    },
+    "tasks": {}
+  },
+  "go-work-precedence-conflict": {
+    "files": {
+      "go.work": "go 1.23.0\ntoolchain go1.23.4\n",
+      "go.mod": "module x\n\ngo 1.22\n\ntoolchain go1.22.1\n",
+      ".go-version": "1.23.5\n",
+      "mise.toml": "[tools]\ngo = \"1.23.4\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error manifest-conflict go.work line 2"
+    ],
+    "tools": {
+      "go": "conflict"
+    },
+    "tasks": {},
+    "messageIncludes": [
+      "go.work",
+      ".go-version",
+      "1.23.4",
+      "1.23.5"
+    ],
+    "messageExcludes": [
+      "go.mod",
+      "1.22.1"
+    ]
+  },
+  "go-mod-without-work": {
+    "files": {
+      "go.mod": "module x\n\ngo 1.22.3 // comment\n",
+      "mise.toml": "[tools]\ngo = \"1.22.3\"\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [],
+    "tools": {
+      "go": "matched"
+    },
+    "tasks": {}
+  },
+  "tool-versions-conflict": {
+    "files": {
+      ".nvmrc": "24.14.0\n",
+      ".tool-versions": "nodejs 24.13.0\n",
+      "mise.toml": "[tools]\nnode = \"24.14.0\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error manifest-conflict .nvmrc line 1"
+    ],
+    "tools": {
+      "node": "conflict"
+    },
+    "tasks": {}
+  },
+  "n7-wrapper-sudo-user": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"sudo -u root mise exec -- npm test\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-wrapper-env-options": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"env -u FOO -i FOO=1 mise exec -- npm test\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-wrapper-shell-c": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"bash -lc \\\"mise exec -- npm test\\\"\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-wrapper-timeout-nice": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"time -p timeout -k 5 30 nice -n 5 mise exec -- npm test\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-wrapper-xargs-grouped": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"{ ! xargs -n1 mise exec -- npm test; }\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-wrapper-argument-is-not-a-call": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "sudo -u deploy ls mise && env -u mise node --test"
+        }
+      },
+      "mise.toml": "[tools]\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [],
+    "tools": {},
+    "tasks": {}
+  },
+  "n7-quoted-operators-are-text": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "printf '%s\\n' \"ok && mise run x; mise y\" && npm test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"echo 'ready && mise exec -- npm test' && npm test\"\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-quoted-operator-hides-no-entry-point": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"echo \\\"a && pnpm lint\\\" && npm test\"\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-quoted-call-still-found": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"echo 'a && b' && sudo -u root mise exec -- npm test\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-substitution-in-double-quotes": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"echo \\\"node $(mise exec -- node -v)\\\" && npm test\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-backticks-in-double-quotes": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "echo \"node `mise current node`\" && npm test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"npm test\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise package.json /validation/full"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-nested-substitution-in-double-quotes": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"echo \\\"$(echo \\\")\\\" \\\"`mise which node`\\\")\\\" && npm test\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-substitution-text-stays-literal": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"echo '$(mise x) `mise y`' \\\"\\\\$(mise x) \\\\`mise y\\\\`\\\" \\\"$(echo \\\"a && mise run z\\\")\\\" && npm test\"\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  }
+}
