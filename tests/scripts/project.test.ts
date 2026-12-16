@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile, writeFile, mkdir, mkdtemp, rm, readdir, symlink } from 'node:fs/promises'
+import { chmod, readFile, writeFile, mkdir, mkdtemp, rm, readdir, stat, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -54,7 +54,7 @@ async function setup(t: import('node:test').TestContext) {
   const plan = { schemaVersion: 1, workspace, destination: { path: 'pantry ü &', resolvedPath: destination, allowEmpty: false }, stack: 'Node built-in CLI', firstJourney: 'Mark Rice and print the shopping list',
     visionPath: 'VISION.md', glossaryPath: 'GLOSSARY.md', changeSet: 'changes.json', changeSetDigest: '', prerequisites: [] as Command[], setupCommands: [] as Command[], journeyCommand: command, planDigest: '' }
   const context = { directory, workspace, destination, findings, changeSet, plan, file: join(directory, 'create.json'),
-    env: { ...process.env, HOME: directory, USERPROFILE: directory, XDG_CACHE_HOME: join(directory, 'cache'), LOCALAPPDATA: join(directory, 'cache') } }
+    env: { ...process.env, HOME: directory, USERPROFILE: directory, XDG_CACHE_HOME: join(directory, 'cache'), LOCALAPPDATA: join(directory, 'cache') } as NodeJS.ProcessEnv }
   await save(context)
   return context
 }
@@ -266,5 +266,119 @@ test('recovered replacement completion protects a later scaffold deletion', asyn
   await rm(join(context.destination, 'VISION.md'))
   const before = await snapshot(context.workspace)
   assert.equal(execute(context).exit, 2)
+  assert.deepEqual(await snapshot(context.workspace), before)
+})
+
+function addFile(context: Awaited<ReturnType<typeof setup>>, path: string, content: string) {
+  const { changeSet, findings, destination } = context
+  findings.reviewedScope.push(path)
+  findings.findings[0].files = findings.findings[0].scope = [...findings.reviewedScope]
+  changeSet.reviewedScope.push({ path, resolvedPath: join(destination, path) })
+  changeSet.edits.push({ ...changeSet.edits[0], id: `E-${changeSet.edits.length}`, path, proposedHash: hash(content), payload: { content }, proposedContent: content })
+}
+
+async function isolatePath(context: Awaited<ReturnType<typeof setup>>, tripwire: boolean) {
+  const bin = join(context.directory, 'bin')
+  await mkdir(bin)
+  for (const name of ['git', 'sh']) await symlink(spawnSync('/bin/sh', ['-c', `command -v ${name}`], { encoding: 'utf8' }).stdout.trim(), join(bin, name))
+  if (tripwire) {
+    await writeFile(join(bin, 'mise'), `#!/bin/sh\necho called >> '${join(context.directory, 'mise-called')}'\nexit 86\n`)
+    await chmod(join(bin, 'mise'), 0o755)
+  }
+  context.env.PATH = bin
+}
+
+for (const tripwire of [false, true]) {
+  test(`S6 an opted-in project creates natively with mise ${tripwire ? 'as a tripwire' : 'absent'}`, async t => {
+    const context = await setup(t)
+    await isolatePath(context, tripwire)
+    addFile(context, '.nvmrc', '24.14.0\n')
+    context.plan.setupCommands.push({ ...context.plan.journeyCommand, id: 'setup', args: ['-e', "console.log('setup ran')"] })
+    await save(context)
+    const draft = execute(context, { dryRun: true })
+    assert.equal(draft.exit, 0, JSON.stringify(draft))
+
+    const misePlan = join(context.directory, 'mise-plan.json')
+    await writeFile(misePlan, JSON.stringify({ schemaVersion: 1, tools: [{ name: 'node' }], tasks: [{ name: 'test', run: 'node journey.mjs' }] }))
+    const scaffold = spawnSync(process.execPath, [join(root, 'skills/foundation/scripts/foundation.mjs'), 'mise', 'scaffold', '--workspace', draft.data.scratch, '--plan', misePlan, '--json'], { encoding: 'utf8', env: context.env })
+    assert.equal(scaffold.status, 0, scaffold.stdout + scaffold.stderr)
+    const content = JSON.parse(scaffold.stdout).data.content
+    assert.equal(content, '[tools]\nnode = "24.14.0"\n\n[tasks.test]\nrun = "node journey.mjs"\n')
+    addFile(context, 'mise.toml', content)
+    await save(context)
+
+    const preview = execute(context, { dryRun: true })
+    assert.equal(preview.data.mise.profile, 'portable', JSON.stringify(preview))
+    const created = execute(context)
+    assert.equal(created.exit, 0, JSON.stringify(created))
+    assert.deepEqual(created.data.commands.map((command: { id: string; stdout: string }) => [command.id, command.stdout]), [['setup', 'setup ran\n'], ['journey', 'shopping list: Rice\n']])
+    assert.equal(await readFile(join(context.destination, 'mise.toml'), 'utf8'), content)
+    assert.equal(execute(context).exit, 0)
+    await assert.rejects(stat(join(context.directory, 'mise-called')), { code: 'ENOENT' })
+  })
+}
+
+test('S6 a project without the opt-in reports the same fields as before and is not scanned for mise', async t => {
+  const context = await setup(t)
+  await isolatePath(context, true)
+  const preview = execute(context, { dryRun: true })
+  assert.deepEqual(Object.keys(preview.data), ['dryRun', 'planDigest', 'destination', 'scratch', 'diff', 'prerequisiteResults', 'setupCommands', 'journeyCommand'])
+  context.plan.journeyCommand = { ...context.plan.journeyCommand, executable: 'mise', args: ['run', 'test'] }
+  await save(context)
+  const created = execute(context)
+  assert.deepEqual(Object.keys(created.data), ['planDigest', 'destination', 'diff', 'scratch', 'recovery', 'fileJournal', 'directories', 'gitComplete', 'prerequisiteResults', 'commands', 'verified', 'pending'])
+  assert.deepEqual(created.problems.map((problem: { code: string }) => problem.code), ['creation-unverified'])
+  await assert.rejects(stat(join(context.destination, 'mise.toml')), { code: 'ENOENT' })
+})
+
+for (const [name, phase, command, files] of [
+  ['journey that runs mise', 'journey', { executable: 'mise', args: ['run', 'test'] }, {}],
+  ['setup that runs mise', 'setup', { executable: 'mise', args: ['install'] }, {}],
+  ['journey behind env', 'journey', { executable: 'env', args: ['CI=1', 'mise', 'exec', '--', 'node', 'journey.mjs'] }, {}],
+  ['journey in a shell string', 'journey', { executable: 'sh', args: ['-c', 'echo ready && mise run test'] }, {}],
+  ['journey through an npm script in a shell string', 'journey', { executable: 'sh', args: ['-c', 'npm run journey'] }, { 'package.json': '{"scripts":{"journey":"mise run test"}}' }],
+  ['setup through a nested npm script', 'setup', { executable: 'npm', args: ['run', 'setup'] }, { 'package.json': '{"scripts":{"setup":"npm run tools","tools":"mise install"}}' }],
+  ['journey through a make target in its directory', 'journey', { executable: 'make', args: ['journey'], cwd: 'app' }, { 'app/Makefile': 'journey:\n\tmise run test\n' }]
+] as [string, 'setup' | 'journey', Partial<Command>, Record<string, string>][]) {
+  test(`S7 a ${name} blocks before any write`, async t => {
+    const context = await setup(t)
+    await isolatePath(context, true)
+    addFile(context, 'mise.toml', '[tools]\nnode = "24.14.0"\n')
+    addFile(context, '.nvmrc', '24.14.0\n')
+    for (const [path, content] of Object.entries(files)) addFile(context, path, content)
+    const declared = { ...context.plan.journeyCommand, id: phase, ...command }
+    if (phase === 'setup') context.plan.setupCommands.push(declared)
+    else context.plan.journeyCommand = declared
+    await save(context)
+    const before = await snapshot(context.workspace)
+    for (const dryRun of [true, false]) {
+      const result = execute(context, { dryRun })
+      assert.equal(result.exit, 2, JSON.stringify(result))
+      assert.deepEqual(result.problems.map((problem: { code: string; path: string }) => [problem.code, problem.path]), [['native-requires-mise', `$/commands/${phase}`]])
+    }
+    assert.deepEqual(await snapshot(context.workspace), before)
+    await assert.rejects(stat(join(context.directory, 'mise-called')), { code: 'ENOENT' })
+  })
+}
+
+test('S7 an argument that only mentions mise does not block', async t => {
+  const context = await setup(t)
+  addFile(context, 'mise.toml', '[tools]\nnode = "24.14.0"\n')
+  addFile(context, '.nvmrc', '24.14.0\n')
+  context.plan.journeyCommand.args = ['journey.mjs', '&& mise run', 'it\'s "mise"']
+  await save(context)
+  const result = execute(context)
+  assert.equal(result.exit, 0, JSON.stringify(result))
+})
+
+test('an assessment error in the scaffold mise.toml blocks before any write', async t => {
+  const context = await setup(t)
+  addFile(context, 'mise.toml', '[tools]\nnode = "24.15.0"\n')
+  addFile(context, '.nvmrc', '24.14.0\n')
+  await save(context)
+  const before = await snapshot(context.workspace)
+  const result = execute(context)
+  assert.equal(result.exit, 2, JSON.stringify(result))
+  assert.deepEqual(result.problems.map((problem: { code: string }) => problem.code), ['pin-drift'])
   assert.deepEqual(await snapshot(context.workspace), before)
 })

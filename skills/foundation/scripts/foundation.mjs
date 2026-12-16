@@ -127,8 +127,8 @@ import { dirname as dirname3, join as join5, relative as relative3 } from "node:
 // runtime/scripts/lib/paths.ts
 import { lstat, readlink, realpath, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep, win32 } from "node:path";
-function isInside(root, path) {
-  const offset = relative(root, path);
+function isInside(root, path2) {
+  const offset = relative(root, path2);
   return offset === "" || !isAbsolute(offset) && offset !== ".." && !offset.startsWith(`..${sep}`);
 }
 async function resolvePath(root, input2, reviewedPath, allowMissingLinks = false) {
@@ -163,24 +163,24 @@ async function resolveLinks(destination, allowMissingLinks = false) {
       parent = dirname(parent);
     }
   }
-  let path;
+  let path2;
   try {
-    path = await realpath(parent);
+    path2 = await realpath(parent);
   } catch (error) {
     if (error.code !== "ENOENT" || !allowMissingLinks) throw error;
-    path = await resolveLinks(resolve(dirname(parent), await readlink(parent)), true);
+    path2 = await resolveLinks(resolve(dirname(parent), await readlink(parent)), true);
   }
-  return join(path, ...missing);
+  return join(path2, ...missing);
 }
 async function resolveFilePath(root, input2, reviewedPath, allowMissingLinks = false) {
-  const path = await resolvePath(root, input2, reviewedPath, allowMissingLinks);
+  const path2 = await resolvePath(root, input2, reviewedPath, allowMissingLinks);
   if (/[*?\[\]{}]/.test(input2)) {
     throw new CommandError("failed", [{ code: "invalid-scope", message: "Reviewed scope cannot contain globs.", fix: "List concrete file paths, including planned absent files.", path: input2 }]);
   }
   try {
-    if ((await stat(path)).isFile()) return path;
+    if ((await stat(path2)).isFile()) return path2;
   } catch (error) {
-    if (error.code === "ENOENT") return path;
+    if (error.code === "ENOENT") return path2;
     if (error.code === "ENOTDIR") throw new CommandError("blocked", [{ code: "unresolved-path", message: "An existing path or link cannot be resolved.", fix: "Repair the link or select a resolvable path.", path: input2 }]);
     throw error;
   }
@@ -288,9 +288,9 @@ async function repoFiles(root) {
   const files = [];
   async function walk(directory) {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
-      const path = join3(directory, entry.name);
-      if (entry.isDirectory() && !excludedDirectories.has(entry.name)) await walk(path);
-      else if (entry.isFile()) files.push(relative2(root, path).split(sep2).join("/"));
+      const path2 = join3(directory, entry.name);
+      if (entry.isDirectory() && !excludedDirectories.has(entry.name)) await walk(path2);
+      else if (entry.isFile()) files.push(relative2(root, path2).split(sep2).join("/"));
     }
   }
   await walk(root);
@@ -327,11 +327,11 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
     return gitlinks;
   };
   const files = [];
-  for (const path of [...new Set(paths)].sort()) {
-    const resolved = await resolvePath(root, path, void 0, true);
+  for (const path2 of [...new Set(paths)].sort()) {
+    const resolved = await resolvePath(root, path2, void 0, true);
     let linkTarget = null;
     try {
-      if ((await lstat2(resolve3(root, path))).isSymbolicLink()) linkTarget = await readlink2(resolve3(root, path));
+      if ((await lstat2(resolve3(root, path2))).isSymbolicLink()) linkTarget = await readlink2(resolve3(root, path2));
     } catch (error) {
       if (!["ENOENT", "ENOTDIR"].includes(error.code)) throw error;
     }
@@ -339,7 +339,7 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
       const info = await stat3(resolved);
       let contentHash = null;
       if (info.isFile() && resolved !== evidenceFile) contentHash = hashBytes(await readFile(resolved));
-      else if (info.isDirectory() && getGitlinks().has(path)) {
+      else if (info.isDirectory() && getGitlinks().has(path2)) {
         const head = readGit(resolved, ["rev-parse", "--show-toplevel"]);
         const initialized = head.status === 0 && await realpath4(head.stdout.trim()) === resolved;
         const contents = initialized ? await fingerprint({ root: resolved }, {
@@ -348,10 +348,10 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
           inputs: portable ? { repo: "." } : {},
           evidencePath: evidenceFile
         }) : null;
-        contentHash = hashBytes(canonicalJSON({ gitlink: getGitlinks().get(path), contents: contents?.fingerprint ?? null }));
+        contentHash = hashBytes(canonicalJSON({ gitlink: getGitlinks().get(path2), contents: contents?.fingerprint ?? null }));
       }
       files.push({
-        path,
+        path: path2,
         present: true,
         mode: portable ? info.isFile() && linkTarget === null ? info.mode & 64 : 0 : info.mode,
         linkTarget,
@@ -359,7 +359,7 @@ async function fingerprint(target, { baseCommit, paths, inputs, evidencePath }) 
       });
     } catch (error) {
       if (!["ENOENT", "ENOTDIR"].includes(error.code)) throw error;
-      files.push({ path, present: false, mode: null, linkTarget, contentHash: null });
+      files.push({ path: path2, present: false, mode: null, linkTarget, contentHash: null });
     }
   }
   const { fingerprint: derivedFingerprint, execution, ...substantive } = inputs;
@@ -391,14 +391,14 @@ function matchesType(value, type) {
 }
 function validateSchema(schema) {
   const problems = [];
-  function visit(node, path) {
-    const invalid2 = (message) => problems.push({ code: "invalid-schema", message, path, fix: "Use the documented schema subset and keyword value types." });
+  function visit(node, path2) {
+    const invalid2 = (message) => problems.push({ code: "invalid-schema", message, path: path2, fix: "Use the documented schema subset and keyword value types." });
     if (!object(node)) {
       invalid2("A schema must be an object.");
       return;
     }
     for (const key of Object.keys(node)) {
-      if (!keywords.includes(key)) problems.push({ code: "unsupported-keyword", message: `Unsupported schema keyword: ${key}`, path: `${path}/${key}`, fix: `Remove ${key} or extend the tested schema subset in its owning task.` });
+      if (!keywords.includes(key)) problems.push({ code: "unsupported-keyword", message: `Unsupported schema keyword: ${key}`, path: `${path2}/${key}`, fix: `Remove ${key} or extend the tested schema subset in its owning task.` });
     }
     for (const key of ["$schema", "title", "pattern"]) {
       if (Object.hasOwn(node, key) && typeof node[key] !== "string") invalid2(`${key} must be a string.`);
@@ -421,11 +421,11 @@ function validateSchema(schema) {
     if (Object.hasOwn(node, "required") && (!Array.isArray(node.required) || node.required.some((key) => typeof key !== "string") || new Set(node.required).size !== node.required.length)) invalid2("required must be an array of unique field names.");
     if (Object.hasOwn(node, "properties")) {
       if (!object(node.properties)) invalid2("properties must be an object of schemas.");
-      else for (const [key, child] of Object.entries(node.properties)) visit(child, `${path}/properties/${key}`);
+      else for (const [key, child] of Object.entries(node.properties)) visit(child, `${path2}/properties/${key}`);
     }
-    if (Object.hasOwn(node, "items")) visit(node.items, `${path}/items`);
+    if (Object.hasOwn(node, "items")) visit(node.items, `${path2}/items`);
     if (Object.hasOwn(node, "uniqueItems") && typeof node.uniqueItems !== "boolean") invalid2("uniqueItems must be a boolean.");
-    if (Object.hasOwn(node, "additionalProperties") && typeof node.additionalProperties !== "boolean") visit(node.additionalProperties, `${path}/additionalProperties`);
+    if (Object.hasOwn(node, "additionalProperties") && typeof node.additionalProperties !== "boolean") visit(node.additionalProperties, `${path2}/additionalProperties`);
   }
   visit(schema, "$");
   if (problems.length) throw new CommandError("failed", problems);
@@ -433,8 +433,8 @@ function validateSchema(schema) {
 function validateData(schema, data) {
   validateSchema(schema);
   const problems = [];
-  function visit(node, value, path) {
-    const problem = (code, message, at2 = path) => problems.push({ code, message, path: at2, fix: "Supply data matching the documented input schema." });
+  function visit(node, value, path2) {
+    const problem = (code, message, at2 = path2) => problems.push({ code, message, path: at2, fix: "Supply data matching the documented input schema." });
     if (node.type && !(Array.isArray(node.type) ? node.type : [node.type]).some((type) => matchesType(value, type))) {
       problem("invalid-type", `Expected ${JSON.stringify(node.type)}.`);
       return;
@@ -448,28 +448,28 @@ function validateData(schema, data) {
     if (Array.isArray(value)) {
       if (node.uniqueItems && new Set(value.map(canonicalJSON)).size !== value.length) problem("duplicate-item", "Array items must be unique.");
       if (node.minItems !== void 0 && value.length < node.minItems) problem("min-items", `Expected at least ${node.minItems} items.`);
-      if (node.items) value.forEach((item, index) => visit(node.items, item, `${path}/${index}`));
+      if (node.items) value.forEach((item, index) => visit(node.items, item, `${path2}/${index}`));
     }
     if (object(value)) {
       for (const key of node.required ?? []) {
-        if (!Object.hasOwn(value, key)) problem("missing-field", `Missing required field: ${key}`, `${path}/${key}`);
+        if (!Object.hasOwn(value, key)) problem("missing-field", `Missing required field: ${key}`, `${path2}/${key}`);
       }
       for (const [key, item] of Object.entries(value)) {
-        if (Object.hasOwn(node.properties ?? {}, key)) visit(node.properties[key], item, `${path}/${key}`);
-        else if (node.additionalProperties === false) problem("unknown-field", `Unknown input field: ${key}`, `${path}/${key}`);
-        else if (object(node.additionalProperties)) visit(node.additionalProperties, item, `${path}/${key}`);
+        if (Object.hasOwn(node.properties ?? {}, key)) visit(node.properties[key], item, `${path2}/${key}`);
+        else if (node.additionalProperties === false) problem("unknown-field", `Unknown input field: ${key}`, `${path2}/${key}`);
+        else if (object(node.additionalProperties)) visit(node.additionalProperties, item, `${path2}/${key}`);
       }
     }
   }
   visit(schema, data, "$");
   if (problems.length) throw new CommandError("failed", problems);
 }
-function validateIds(records, path) {
+function validateIds(records, path2) {
   const problems = [];
   const seen = /* @__PURE__ */ new Set();
   records.forEach((record, index) => {
     const id = record?.id;
-    const location = `${path}/${index}/id`;
+    const location = `${path2}/${index}/id`;
     if (typeof id !== "string" || !id.trim()) problems.push({ code: "missing-id", message: "Missing nonempty joining ID.", path: location, fix: "Supply a nonempty string ID for every record." });
     else if (seen.has(id)) problems.push({ code: "duplicate-id", message: `Duplicate joining ID: ${id}`, path: location, fix: "Use a unique ID for each record in this collection." });
     else seen.add(id);
@@ -492,13 +492,13 @@ async function selectCommand(executable, args, { platform = process.platform, en
     const candidates = [
       manager === "npm" ? env.npm_execpath : void 0,
       join4(dirname2(node), "node_modules", manager, "bin", entry),
-      ...(env.PATH || "").split(";").filter(Boolean).map((path) => join4(path, "node_modules", manager, "bin", entry))
+      ...(env.PATH || "").split(";").filter(Boolean).map((path2) => join4(path2, "node_modules", manager, "bin", entry))
     ];
-    for (const path of candidates) {
-      if (!path || !path.toLowerCase().endsWith(entry)) continue;
+    for (const path2 of candidates) {
+      if (!path2 || !path2.toLowerCase().endsWith(entry)) continue;
       try {
-        await access(path);
-        return { executable: node, args: [path, ...args] };
+        await access(path2);
+        return { executable: node, args: [path2, ...args] };
       } catch {
       }
     }
@@ -644,9 +644,9 @@ async function run(options) {
   validateIds(plan.checks, "$/checks");
   const check = plan.checks.find((item) => item.id === options["check-id"]);
   if (!check || check.skipReason) throw new CommandError("failed", [{ code: "unavailable-proof-check", message: "Select an existing check without a skip reason.", fix: "Review the check ID and its declared command." }]);
-  const sources = await Promise.all([options.valid, options.violation].map(async (path2) => {
-    const root = await realpath5(path2);
-    if (!(await stat5(root)).isDirectory()) throw new Error(`Fixture is not a directory: ${path2}`);
+  const sources = await Promise.all([options.valid, options.violation].map(async (path3) => {
+    const root = await realpath5(path3);
+    if (!(await stat5(root)).isDirectory()) throw new Error(`Fixture is not a directory: ${path3}`);
     return root;
   }));
   if (sources[0] === sources[1]) throw new CommandError("usage-error", [{ code: "identical-proof-fixtures", message: "Valid and violation fixtures must differ.", fix: "Supply a clean fixture and an independently seeded violation." }]);
@@ -684,7 +684,7 @@ ${execution.stderr}`;
     process.removeListener("SIGTERM", cancel);
   }
   const status = cases.some((item) => item.status === "blocked") ? "blocked" : cases.every((item) => item.status === "passed") ? "passed" : "failed";
-  const path = join5(directory, "proof.json");
+  const path2 = join5(directory, "proof.json");
   const data = {
     checkId: check.id,
     command: check.command,
@@ -693,13 +693,13 @@ ${execution.stderr}`;
     noReplacementReason: options["no-replacement"] ?? null,
     status,
     cases,
-    path,
+    path: path2,
     limitations: [
       "Proof covers only the supplied fixtures and the selected tool diagnostic. It does not establish unsupported syntax or dynamic dependencies.",
       ...options["no-replacement"] ? [`The diagnostic was not required to name a replacement: ${options["no-replacement"]}`] : []
     ]
   };
-  await writeFile(path, JSON.stringify(data, null, 2) + "\n", { flag: "wx" });
+  await writeFile(path2, JSON.stringify(data, null, 2) + "\n", { flag: "wx" });
   return { status, data, problems: cases.filter((item) => item.status !== "passed").map((item) => ({ code: "rule-proof-" + item.status, message: `${item.kind}: ${item.reason}`, fix: 'Restore native tool setup, correct the rule and fixture, or word the diagnostic as "path:line: rule-id: what is wrong. Use <replacement>.", then rerun proof.' })) };
 }
 
@@ -712,9 +712,9 @@ import { spawnSync as spawnSync4 } from "node:child_process";
 import { readFile as readFile3, open, mkdir as mkdir3, rename, unlink, stat as stat6 } from "node:fs/promises";
 import { basename, dirname as dirname4, join as join6 } from "node:path";
 import { randomUUID as randomUUID2 } from "node:crypto";
-async function fileBytes(path) {
+async function fileBytes(path2) {
   try {
-    return await readFile3(path);
+    return await readFile3(path2);
   } catch (error) {
     if (error.code === "ENOENT") return null;
     throw error;
@@ -736,8 +736,8 @@ async function inspectJournal(journal) {
   const edits = [];
   for (const edit of journal.edits) {
     try {
-      const path = await resolveFilePath(journal.target.root, edit.path, edit.resolvedPath, edit.originalHash !== null && edit.proposedHash === null);
-      const bytes = await fileBytes(path);
+      const path2 = await resolveFilePath(journal.target.root, edit.path, edit.resolvedPath, edit.originalHash !== null && edit.proposedHash === null);
+      const bytes = await fileBytes(path2);
       const actualHash = bytes === null ? null : hashBytes(bytes);
       const state = actualHash === edit.proposedHash ? "applied" : !edit.completed && actualHash === edit.originalHash ? "pending" : "conflicting";
       edits.push({ ...edit, actualHash, state });
@@ -779,8 +779,8 @@ async function syncDirectory(directory, limitations2) {
     await handle?.close();
   }
 }
-async function durableFile(path, bytes, mode) {
-  const handle = await open(path, "wx", mode);
+async function durableFile(path2, bytes, mode) {
+  const handle = await open(path2, "wx", mode);
   try {
     await handle.writeFile(bytes);
     if (mode !== void 0) await handle.chmod(mode);
@@ -792,26 +792,26 @@ async function durableFile(path, bytes, mode) {
 async function durableDirectory(directory, limitations2) {
   const created = await mkdir3(directory, { recursive: true });
   if (!created) return;
-  for (let path = directory; ; path = dirname4(path)) {
-    await syncDirectory(dirname4(path), limitations2);
-    if (path === created || path === dirname4(path)) break;
+  for (let path2 = directory; ; path2 = dirname4(path2)) {
+    await syncDirectory(dirname4(path2), limitations2);
+    if (path2 === created || path2 === dirname4(path2)) break;
   }
 }
-async function replaceFile(path, bytes, mode, limitations2, beforeReplace, prepareTemporary, prefix = ".bstack") {
-  const temporary = join6(dirname4(path), `${prefix}-${randomUUID2()}.tmp`);
+async function replaceFile(path2, bytes, mode, limitations2, beforeReplace, prepareTemporary, prefix = ".bstack") {
+  const temporary = join6(dirname4(path2), `${prefix}-${randomUUID2()}.tmp`);
   try {
     if (prepareTemporary) await prepareTemporary(temporary);
     await durableFile(temporary, bytes, mode);
     if (beforeReplace) await beforeReplace(temporary);
     try {
-      await rename(temporary, path);
+      await rename(temporary, path2);
     } catch (error) {
       if (["EXDEV", "ENOTSUP", "EPERM", "EEXIST"].includes(error.code)) {
-        throw new CommandError("blocked", [{ code: "atomic-replacement-unavailable", message: "Filesystem cannot atomically replace this file. No non-atomic fallback was attempted.", path, fix: "Use a filesystem supporting same-directory atomic replacement and resume the run." }]);
+        throw new CommandError("blocked", [{ code: "atomic-replacement-unavailable", message: "Filesystem cannot atomically replace this file. No non-atomic fallback was attempted.", path: path2, fix: "Use a filesystem supporting same-directory atomic replacement and resume the run." }]);
       }
       throw error;
     }
-    await syncDirectory(dirname4(path), limitations2);
+    await syncDirectory(dirname4(path2), limitations2);
   } finally {
     try {
       await unlink(temporary);
@@ -820,10 +820,10 @@ async function replaceFile(path, bytes, mode, limitations2, beforeReplace, prepa
     }
   }
 }
-async function saveRecovery(path, value) {
+async function saveRecovery(path2, value) {
   const limitations2 = [];
-  await durableDirectory(dirname4(path), limitations2);
-  await replaceFile(path, Buffer.from(JSON.stringify(value, null, 2) + "\n"), void 0, limitations2, void 0, void 0, `.bstack-recovery-${basename(path)}`);
+  await durableDirectory(dirname4(path2), limitations2);
+  await replaceFile(path2, Buffer.from(JSON.stringify(value, null, 2) + "\n"), void 0, limitations2, void 0, void 0, `.bstack-recovery-${basename(path2)}`);
   return limitations2;
 }
 async function applyWrites(target, plan, staged, directory, previous, affectedChecks, guard) {
@@ -856,9 +856,9 @@ async function applyWrites(target, plan, staged, directory, previous, affectedCh
       for (const [index, recorded] of journal.edits.entries()) {
         if (state.edits[index].state === "applied") recorded.completed = true;
         if (!recorded.temporary) continue;
-        const path = await resolveFilePath(target.root, recorded.path, recorded.resolvedPath);
-        if (dirname4(recorded.temporary) !== dirname4(path) || !/^\.bstack-[0-9a-f-]{36}\.tmp$/.test(basename(recorded.temporary))) throw new Error("Recovery temporary path differs from its write directory.");
-        await resolveFilePath(dirname4(path), basename(recorded.temporary), recorded.temporary);
+        const path2 = await resolveFilePath(target.root, recorded.path, recorded.resolvedPath);
+        if (dirname4(recorded.temporary) !== dirname4(path2) || !/^\.bstack-[0-9a-f-]{36}\.tmp$/.test(basename(recorded.temporary))) throw new Error("Recovery temporary path differs from its write directory.");
+        await resolveFilePath(dirname4(path2), basename(recorded.temporary), recorded.temporary);
         const bytes = await fileBytes(recorded.temporary);
         const proposed = Buffer.from(staged[index].proposedContent ?? "");
         if (bytes !== null && (bytes.length > proposed.length || !bytes.equals(proposed.subarray(0, bytes.length)))) {
@@ -891,11 +891,11 @@ async function applyWrites(target, plan, staged, directory, previous, affectedCh
       state = await inspectJournal(journal);
       if (state.conflicting.length) throw new CommandError("blocked", [{ code: "user-change", message: "A user change blocks all remaining writes.", fix: "Review conflicting target files before continuing." }]);
       if (state.edits[index].state === "applied") continue;
-      const path = edit.resolvedPath;
+      const path2 = edit.resolvedPath;
       const beforeWrite = async (temporary) => {
         if (guard) await guard(temporary);
         const current = await inspectJournal(journal);
-        const resolved = await resolveFilePath(target.root, edit.path, path);
+        const resolved = await resolveFilePath(target.root, edit.path, path2);
         const bytes = await fileBytes(resolved);
         if (current.conflicting.length || (bytes === null ? null : hashBytes(bytes)) !== edit.originalHash) {
           throw new CommandError("blocked", [{ code: "user-change", message: "A user change blocks all remaining writes.", fix: "Review conflicting target files before continuing." }]);
@@ -904,12 +904,12 @@ async function applyWrites(target, plan, staged, directory, previous, affectedCh
       await save();
       if (edit.proposedContent === null) {
         await beforeWrite();
-        await unlink(path);
-        await syncDirectory(dirname4(path), limitations2);
+        await unlink(path2);
+        await syncDirectory(dirname4(path2), limitations2);
       } else {
-        await durableDirectory(dirname4(path), limitations2);
-        const mode = edit.originalHash === null ? void 0 : (await stat6(path)).mode;
-        await replaceFile(path, Buffer.from(edit.proposedContent), mode, limitations2, beforeWrite, async (temporary) => {
+        await durableDirectory(dirname4(path2), limitations2);
+        const mode = edit.originalHash === null ? void 0 : (await stat6(path2)).mode;
+        await replaceFile(path2, Buffer.from(edit.proposedContent), mode, limitations2, beforeWrite, async (temporary) => {
           journal.edits[index].temporary = temporary;
           await save();
         });
@@ -936,6 +936,1546 @@ async function applyWrites(target, plan, staged, directory, previous, affectedCh
       fix: "Restore filesystem access, inspect state show and resume with the unchanged plan."
     }], data: { ...state, journal: journalPath, limitations: limitations2 } };
   }
+}
+
+// runtime/scripts/lib/mise.ts
+import { posix } from "node:path";
+
+// node_modules/smol-toml/dist/error.js
+function getLineColFromPtr(string, ptr) {
+  let lines = string.slice(0, ptr).split(/\r?\n/);
+  return [lines.length, lines.pop().length + 1];
+}
+function makeCodeBlock(string, line, column) {
+  let lines = string.split(/\r?\n/);
+  let codeblock = "";
+  let numberLen = (Math.log10(line + 1) | 0) + 1;
+  for (let i = line - 1; i <= line + 1; i++) {
+    let l3 = lines[i - 1];
+    if (!l3)
+      continue;
+    codeblock += i.toString().padEnd(numberLen, " ");
+    codeblock += ":  ";
+    codeblock += l3;
+    codeblock += "\n";
+    if (i === line) {
+      codeblock += " ".repeat(numberLen + column + 2);
+      codeblock += "^\n";
+    }
+  }
+  return codeblock;
+}
+var TomlError = class _TomlError extends Error {
+  line;
+  column;
+  codeblock;
+  constructor(message, options) {
+    const [line, column] = getLineColFromPtr(options.toml, options.ptr);
+    const codeblock = makeCodeBlock(options.toml, line, column);
+    super(`Invalid TOML document: ${message}
+
+${codeblock}`, options);
+    this.line = line;
+    this.column = column;
+    this.codeblock = codeblock;
+  }
+  /** @internal */
+  static x(message, ctx, ptr) {
+    throw new _TomlError(message, { toml: ctx.s, ptr: ptr ?? ctx.p });
+  }
+};
+
+// node_modules/smol-toml/dist/primitive.js
+function parseString(ctx) {
+  let startPtr = ctx.p;
+  let c = ctx.s.charCodeAt(ctx.p++);
+  let first = c;
+  let isLiteral = c === 39;
+  let isMultiline = c === ctx.s.charCodeAt(ctx.p) && c === ctx.s.charCodeAt(ctx.p + 1);
+  if (isMultiline) {
+    if ((c = ctx.s.charCodeAt(ctx.p += 2)) === 10)
+      ctx.p++;
+    else if (c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)
+      ctx.p += 2;
+  }
+  let parsed = "";
+  let sliceStart = ctx.p;
+  let state = 0;
+  for (; ctx.p < ctx.s.length; ctx.p++) {
+    c = ctx.s.charCodeAt(ctx.p);
+    if (isMultiline && (c === 10 || c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)) {
+      state = state && 3;
+    } else if (c < 32 && c !== 9 || c === 127) {
+      TomlError.x("control characters are not allowed in strings", ctx);
+    } else if ((!state || state === 3) && c === first && (!isMultiline || ctx.s.charCodeAt(ctx.p + 1) === first && ctx.s.charCodeAt(ctx.p + 2) === first)) {
+      if (isMultiline) {
+        if (ctx.s.charCodeAt(ctx.p + 3) === first)
+          ctx.p++;
+        if (ctx.s.charCodeAt(ctx.p + 3) === first)
+          ctx.p++;
+      }
+      if (!state) {
+        let s = ctx.s.slice(sliceStart, ctx.p);
+        parsed = parsed ? parsed + s : s;
+      }
+      ctx.p += isMultiline ? 3 : 1;
+      return parsed;
+    } else if (!state) {
+      if (!isLiteral && c === 92) {
+        parsed += ctx.s.slice(sliceStart, sliceStart = ctx.p);
+        state = 1;
+      }
+    } else if (state === 1) {
+      if (c === 120 || c === 117 || c === 85) {
+        let errPtr = ctx.p++ - 1;
+        let value = 0;
+        let len = c === 120 ? 2 : c === 117 ? 4 : 8;
+        for (let j2 = 0; j2 < len; j2++, ctx.p++) {
+          let hex = ctx.s.charCodeAt(ctx.p);
+          let digit = (
+            /* 0-9 */
+            hex >= 48 && hex <= 57 ? hex - 48 : (
+              /* A-F */
+              hex >= 65 && hex <= 70 ? hex - 65 + 10 : (
+                /* a-f */
+                hex >= 97 && hex <= 102 ? hex - 97 + 10 : -1
+              )
+            )
+          );
+          if (digit < 0)
+            TomlError.x("invalid non-hex character in unicode escape", ctx);
+          value = value << 4 | digit;
+        }
+        if (value < 0 || value > 1114111 || value >= 55296 && value <= 57343) {
+          TomlError.x("invalid unicode escape", ctx, errPtr);
+        }
+        parsed += String.fromCodePoint(value);
+        sliceStart = ctx.p--;
+        state = 0;
+      } else if (isMultiline && (c === 32 || c === 9)) {
+        state = 2;
+      } else {
+        if (c === 98)
+          parsed += "\b";
+        else if (c === 116)
+          parsed += "	";
+        else if (c === 110)
+          parsed += "\n";
+        else if (c === 102)
+          parsed += "\f";
+        else if (c === 114)
+          parsed += "\r";
+        else if (c === 101)
+          parsed += "\x1B";
+        else if (c === 34)
+          parsed += '"';
+        else if (c === 92)
+          parsed += "\\";
+        else
+          TomlError.x("unrecognised escape sequence", ctx);
+        sliceStart = ctx.p + 1;
+        state = 0;
+      }
+    } else if (c !== 32 && c !== 9) {
+      if (state === 2)
+        TomlError.x("invalid escape: only line-ending whitespace may be escaped", ctx, sliceStart);
+      state = !isLiteral && c === 92 ? 1 : 0;
+      sliceStart = ctx.p;
+    }
+  }
+  TomlError.x("unfinished string", ctx, startPtr);
+}
+
+// node_modules/smol-toml/dist/date.js
+var DATE_TIME_RE = /^(\d{4}-\d{2}-\d{2})?[Tt ]?(?:(\d{2}):\d{2}(?::\d{2}(?:\.\d+)?)?)?(Z|z|[-+]\d{2}:\d{2})?$/i;
+var TomlDate = class _TomlDate extends Date {
+  #hasDate = false;
+  #hasTime = false;
+  #offset = null;
+  constructor(date, fasttype, unsafeDelim) {
+    let hasDate = true;
+    let hasTime = true;
+    let offset = "Z";
+    let c;
+    if (typeof date === "string") {
+      if (fasttype)
+        prep: {
+          if (fasttype < 3) {
+            if (+date.slice(11, 13) > 23) {
+              date = "";
+              break prep;
+            }
+            if (fasttype === 2) {
+              offset = null;
+              date += "Z";
+            } else if ((c = date.charCodeAt(date.length - 1)) !== 90 && c !== 122) {
+              offset = date.slice(date.length - 6);
+            }
+            if (unsafeDelim)
+              date = date.slice(0, 10) + "T" + date.slice(11);
+          } else if (fasttype === 4) {
+            date = +date.slice(0, 2) > 23 ? "" : `0000-01-01T${date}Z`;
+          }
+          hasDate = fasttype !== 4;
+          hasTime = fasttype !== 3;
+        }
+      else {
+        let match = date.match(DATE_TIME_RE);
+        if (match) {
+          if (!match[1]) {
+            hasDate = false;
+            date = `0000-01-01T${date}`;
+          }
+          hasTime = !!match[2];
+          hasTime && date[10] === " " && (date = date.replace(" ", "T"));
+          if (match[2] && +match[2] > 23) {
+            date = "";
+          } else {
+            offset = match[3] || null;
+            if (!offset && hasTime)
+              date += "Z";
+          }
+        } else {
+          date = "";
+        }
+      }
+    }
+    super(date);
+    if (!isNaN(this.getTime())) {
+      this.#hasDate = hasDate;
+      this.#hasTime = hasTime;
+      this.#offset = offset;
+    }
+  }
+  isDateTime() {
+    return this.#hasDate && this.#hasTime;
+  }
+  isLocal() {
+    return !this.#hasDate || !this.#hasTime || !this.#offset;
+  }
+  isDate() {
+    return this.#hasDate && !this.#hasTime;
+  }
+  isTime() {
+    return this.#hasTime && !this.#hasDate;
+  }
+  isValid() {
+    return this.#hasDate || this.#hasTime;
+  }
+  toISOString() {
+    let iso = super.toISOString();
+    if (this.isDate())
+      return iso.slice(0, 10);
+    if (this.isTime())
+      return iso.slice(11, 23);
+    if (this.#offset === null)
+      return iso.slice(0, -1);
+    if (this.#offset === "Z" || this.#offset === "z")
+      return iso;
+    let offset = +this.#offset.slice(1, 3) * 60 + +this.#offset.slice(4, 6);
+    offset = this.#offset[0] === "-" ? offset : -offset;
+    let offsetDate = new Date(this.getTime() - offset * 6e4);
+    return offsetDate.toISOString().slice(0, -1) + this.#offset;
+  }
+  static wrapAsOffsetDateTime(jsDate, offset = "Z") {
+    let date = new _TomlDate(jsDate);
+    date.#offset = offset;
+    return date;
+  }
+  static wrapAsLocalDateTime(jsDate) {
+    let date = new _TomlDate(jsDate);
+    date.#offset = null;
+    return date;
+  }
+  static wrapAsLocalDate(jsDate) {
+    let date = new _TomlDate(jsDate);
+    date.#hasTime = false;
+    date.#offset = null;
+    return date;
+  }
+  static wrapAsLocalTime(jsDate) {
+    let date = new _TomlDate(jsDate);
+    date.#hasDate = false;
+    date.#offset = null;
+    return date;
+  }
+};
+
+// node_modules/smol-toml/dist/extract.js
+function isDigit(char, base = 10) {
+  return base === 16 ? char > 47 && char < 58 || char > 64 && char < 71 || char > 96 && char < 103 : char > 47 && char < 48 + base;
+}
+function isEndOfValue(char, delim) {
+  return char === 32 || char === 9 || char === 10 || char === 13 || // Structure end or next value delimiter
+  delim && (char === delim || char === 44) || // Comment
+  char === 35;
+}
+function extractValue(ctx, end) {
+  let errPtr = ctx.p;
+  let c = ctx.s.charCodeAt(ctx.p);
+  if (c === 91 || c === 123) {
+    ctx.d-- || TomlError.x("document contains excessively nested structures. aborting.", ctx);
+    let value = c === 91 ? parseArray(ctx) : parseInlineTable(ctx);
+    ctx.d++;
+    return value;
+  }
+  if (c === 34 || c === 39) {
+    return parseString(ctx);
+  }
+  if (c === 116) {
+    if (ctx.s.charCodeAt(++ctx.p) !== 114 || ctx.s.charCodeAt(++ctx.p) !== 117 || ctx.s.charCodeAt(++ctx.p) !== 101)
+      TomlError.x("invalid value", ctx, errPtr);
+    return ctx.p++, true;
+  }
+  if (c === 102) {
+    if (ctx.s.charCodeAt(++ctx.p) !== 97 || ctx.s.charCodeAt(++ctx.p) !== 108 || ctx.s.charCodeAt(++ctx.p) !== 115 || ctx.s.charCodeAt(++ctx.p) !== 101)
+      TomlError.x("invalid value", ctx, errPtr);
+    return ctx.p++, false;
+  }
+  if (c === 43 || c === 45) {
+    return parseNumber(ctx, ctx.p, ctx.s.charCodeAt(++ctx.p), 44 - c, end);
+  }
+  if (ctx.s.charCodeAt(ctx.p + 4) === 45 && ctx.s.charCodeAt(ctx.p + 7) === 45) {
+    return parseDate(ctx, c, end);
+  }
+  if (ctx.s.charCodeAt(ctx.p + 2) === 58) {
+    return parseTime(ctx, c, end);
+  }
+  return parseNumber(ctx, ctx.p, c, 0, end);
+}
+function parseNumber(ctx, startPtr, startChr, sign, endChr) {
+  let c = startChr;
+  let state = 0;
+  let hasUnderscores = false;
+  if (c === 105) {
+    if (ctx.s.charCodeAt(++ctx.p) !== 110 || ctx.s.charCodeAt(++ctx.p) !== 102)
+      TomlError.x("invalid value", ctx, startPtr);
+    return ctx.p++, (sign || 1) / 0;
+  }
+  if (c === 110) {
+    if (ctx.s.charCodeAt(++ctx.p) !== 97 || ctx.s.charCodeAt(++ctx.p) !== 110)
+      TomlError.x("invalid value", ctx, startPtr);
+    return ctx.p++, NaN;
+  }
+  if (c === 48) {
+    if (++ctx.p >= ctx.s.length || isEndOfValue(c = ctx.s.charCodeAt(ctx.p), endChr))
+      return ctx.bi === true ? 0n : 0;
+    if (!sign) {
+      if (c === 120)
+        return parseIntegerBaseN(ctx, startPtr, 16, endChr);
+      else if (c === 98)
+        return parseIntegerBaseN(ctx, startPtr, 2, endChr);
+      else if (c === 111)
+        return parseIntegerBaseN(ctx, startPtr, 8, endChr);
+    }
+    if (c === 46)
+      state = 2;
+    else if (c === 101 || c === 69)
+      state = 4;
+    else
+      TomlError.x("illegal leading zero", ctx, startPtr);
+  } else if (!isDigit(c))
+    TomlError.x("invalid value", ctx, startPtr);
+  while (++ctx.p < ctx.s.length && (c = ctx.s.charCodeAt(ctx.p), !isEndOfValue(c, endChr))) {
+    if (!state)
+      state = 1;
+    if (c === 95) {
+      if (!(state & 1))
+        TomlError.x("illegal underscore", ctx);
+      state += 11;
+      hasUnderscores = true;
+    } else if (state === 1 && c === 46)
+      state = 2;
+    else if ((state === 1 || state === 3) && (c === 101 || c === 69))
+      state = 4;
+    else if (state === 4 && (c === 43 || c === 45)) {
+      state = 6;
+    } else if (!isDigit(c))
+      TomlError.x(`illegal character in numeric literal`, ctx);
+    else if (state > 9)
+      state -= 11;
+    else if (!(state & 1))
+      state++;
+  }
+  if (!state) {
+    let val = (startChr - 48) * (sign || 1);
+    return ctx.bi === true ? BigInt(val) : val;
+  }
+  if (!(state & 1))
+    TomlError.x("unfinished numeric value", ctx, startPtr);
+  let str = ctx.s.slice(startPtr, ctx.p);
+  if (hasUnderscores)
+    str = str.replaceAll("_", "");
+  return state > 1 ? parseFloat(str) : parseInteger(ctx, str, 10, startPtr);
+}
+function parseIntegerBaseN(ctx, startPtr, base, endChr) {
+  let c, underscore = 1;
+  while (++ctx.p < ctx.s.length && (c = ctx.s.charCodeAt(ctx.p), !isEndOfValue(c, endChr))) {
+    if (c === 95) {
+      if (underscore & 1)
+        TomlError.x("illegal underscore", ctx);
+      underscore = 3;
+    } else if (!isDigit(c, base))
+      TomlError.x(`illegal character in numeric literal`, ctx);
+    else if (underscore & 1)
+      underscore--;
+  }
+  if (underscore & 1)
+    TomlError.x("unfinished numeric value", ctx);
+  let str = ctx.s.slice(startPtr + 2, ctx.p);
+  if (underscore)
+    str = str.replaceAll("_", "");
+  return parseInteger(ctx, str, base, startPtr);
+}
+function parseInteger(ctx, str, base, startPtr) {
+  if (ctx.bi !== true)
+    int: {
+      let val = parseInt(str, base);
+      if (!Number.isSafeInteger(val)) {
+        if (ctx.bi)
+          break int;
+        TomlError.x("integer value cannot be represented losslessly", ctx, startPtr);
+      }
+      return val;
+    }
+  return base === 10 ? BigInt(str) : BigInt((base === 2 ? "0b" : base === 8 ? "0o" : "0x") + str);
+}
+function parseDate(ctx, c, endChr) {
+  let startPtr = ctx.p++, unsafeSeparator;
+  if (!isDigit(c) || !isDigit(ctx.s.charCodeAt(ctx.p++)) || !isDigit(ctx.s.charCodeAt(ctx.p++)) || !isDigit(ctx.s.charCodeAt(ctx.p++))) {
+    return parseNumber(ctx, ctx.p = startPtr, c, 0, endChr);
+  }
+  ctx.p += 5;
+  if (!isDigit(ctx.s.charCodeAt(ctx.p++)))
+    TomlError.x("invalid date-time: date part is malformed", ctx, startPtr);
+  if (ctx.p >= ctx.s.length || ((c = ctx.s.charCodeAt(ctx.p)) !== 32 || (unsafeSeparator = true, !isDigit(ctx.s.charCodeAt(ctx.p + 1)))) && c !== 84 && c !== 116) {
+    let t2 = ctx.s.slice(startPtr, ctx.p);
+    return readDate(ctx, t2, 3, false, startPtr);
+  }
+  if (ctx.s.charCodeAt(ctx.p += 3) !== 58)
+    TomlError.x("invalid date-time: time part is malformed", ctx, startPtr);
+  if (ctx.s.charCodeAt(ctx.p += 3) === 58)
+    ctx.p += 3;
+  if (ctx.s.charCodeAt(ctx.p) === 46)
+    while (isDigit(ctx.s.charCodeAt(++ctx.p)))
+      ;
+  if (c = ctx.s.charCodeAt(ctx.p)) {
+    if (c === 90 || c === 122) {
+      let t2 = ctx.s.slice(startPtr, ++ctx.p);
+      return readDate(ctx, t2, 1, unsafeSeparator, startPtr, "[+00:00]");
+    }
+    if (c === 43 || c === 45) {
+      let t2 = ctx.s.slice(startPtr, ctx.p += 6);
+      return readDate(ctx, t2, 1, unsafeSeparator, startPtr, !ctx.ld && "[" + ctx.s.slice(ctx.p - 6, ctx.p) + "]");
+    }
+  }
+  let t = ctx.s.slice(startPtr, ctx.p);
+  return readDate(ctx, t, 2, unsafeSeparator, startPtr);
+}
+function parseTime(ctx, c, endChr) {
+  let start = ctx.p;
+  if (!isDigit(c) || !isDigit(ctx.s.charCodeAt(++ctx.p))) {
+    return parseNumber(ctx, --ctx.p, c, 0, endChr);
+  }
+  if (ctx.s.charCodeAt(ctx.p += 4) === 58)
+    ctx.p += 3;
+  if (ctx.s.charCodeAt(ctx.p) === 46)
+    while (isDigit(ctx.s.charCodeAt(++ctx.p)))
+      ;
+  let t = ctx.s.slice(start, ctx.p);
+  return readDate(ctx, t, 4, false, start);
+}
+function readDate(ctx, str, type, unsafeDelim, errPtr, temporalSuffix) {
+  if (ctx.ld) {
+    let date = new TomlDate(str, type, unsafeDelim);
+    if (!date.isValid())
+      TomlError.x("invalid date", ctx, errPtr);
+    return date;
+  }
+  try {
+    if (temporalSuffix)
+      str += temporalSuffix;
+    switch (type) {
+      case 1:
+        return Temporal.ZonedDateTime.from(str);
+      case 2:
+        return Temporal.PlainDateTime.from(str);
+      case 3:
+        return Temporal.PlainDate.from(str);
+      case 4:
+        return Temporal.PlainTime.from(str);
+    }
+  } catch (e) {
+    TomlError.x(e instanceof Error ? e.message : "" + e, ctx, errPtr);
+  }
+}
+
+// node_modules/smol-toml/dist/util.js
+function skipComment(ctx) {
+  for (; ctx.p < ctx.s.length; ctx.p++) {
+    let c = ctx.s.charCodeAt(ctx.p);
+    if (c === 10)
+      break;
+    if (c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10) {
+      ctx.p++;
+      break;
+    }
+    if (c < 32 && c !== 9 || c === 127) {
+      TomlError.x("control characters are not allowed in comments", ctx);
+    }
+  }
+}
+function skipVoid(ctx, banNewLines, banComments) {
+  let c;
+  while (ctx.p < ctx.s.length) {
+    while (ctx.p < ctx.s.length && ((c = ctx.s.charCodeAt(ctx.p)) === 32 || c === 9 || !banNewLines && (c === 10 || c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)))
+      ctx.p++;
+    if (banComments || c !== 35)
+      break;
+    skipComment(ctx);
+  }
+}
+
+// node_modules/smol-toml/dist/struct.js
+function parseKey(ctx, end = 61) {
+  let startPtr;
+  let state = 0;
+  let parsed = [];
+  let sliceStart;
+  let c = ctx.s.charCodeAt(startPtr = ctx.p);
+  do {
+    if (c === end) {
+      if (!state)
+        TomlError.x("unexpected end of key", ctx);
+      if (state === 1)
+        parsed.push(ctx.s.slice(sliceStart, ctx.p));
+      return ctx.p++, parsed;
+    } else if (c === 46) {
+      if (!state)
+        TomlError.x("illegal empty bare key", ctx);
+      if (state === 1)
+        parsed.push(ctx.s.slice(sliceStart, ctx.p));
+      state = 0;
+    } else if (!state && (c === 34 || c === 39)) {
+      if (c === ctx.s.charCodeAt(ctx.p + 1) && c === ctx.s.charCodeAt(ctx.p + 2))
+        TomlError.x("illegal quoted key: multiline strings are not allowed", ctx);
+      parsed.push(parseString(ctx));
+      state = 2;
+      ctx.p--;
+    } else if (c === 32 || c === 9) {
+      if (state === 1) {
+        parsed.push(ctx.s.slice(sliceStart, ctx.p));
+        state = 2;
+      }
+    } else if (state === 2 || c < 48 && c !== 45 || c > 57 && c < 65 || c > 90 && c < 97 && c !== 95 || c > 122) {
+      TomlError.x("illegal character in key", ctx);
+    } else if (!state) {
+      state = 1;
+      sliceStart = ctx.p;
+    }
+  } while (c = ctx.s.charCodeAt(++ctx.p));
+  TomlError.x("incomplete key-value: cannot find end of key", ctx, startPtr);
+}
+function parseInlineTable(ctx) {
+  let startPtr = ctx.p++;
+  let res = /* @__PURE__ */ Object.create(null);
+  let seen = /* @__PURE__ */ new Set();
+  let c;
+  while (ctx.p < ctx.s.length) {
+    skipVoid(ctx);
+    if ((c = ctx.s.charCodeAt(ctx.p)) === 125) {
+      ctx.p++;
+      return res;
+    }
+    let k2;
+    let t = res;
+    let hasOwn = false;
+    let errPtr = ctx.p;
+    let key = parseKey(ctx);
+    for (let i = 0; i < key.length; i++) {
+      if (i)
+        t = hasOwn ? t[k2] : t[k2] = /* @__PURE__ */ Object.create(null);
+      k2 = key[i];
+      if ((hasOwn = Object.hasOwn(t, k2)) && (typeof t[k2] !== "object" || seen.has(t[k2]))) {
+        TomlError.x("trying to redefine an already defined value", ctx, errPtr);
+      }
+      let unsafe = k2 === "__proto__";
+      if (ctx.uk && (unsafe || k2 === "constructor")) {
+        t = ctx.uk !== 1 && TomlError.x("document contains an unsafe property", ctx, errPtr);
+        break;
+      }
+      if (!hasOwn && unsafe) {
+        Object.defineProperty(t, k2, { enumerable: true, configurable: true, writable: true });
+      }
+    }
+    if (hasOwn) {
+      TomlError.x("trying to redefine an already defined value", ctx, errPtr);
+    }
+    skipVoid(ctx, true, true);
+    let value = extractValue(
+      ctx,
+      125
+      /* } */
+    );
+    if (t && typeof (t[k2] = value) === "object")
+      seen.add(value);
+    skipVoid(ctx);
+    if ((c = ctx.s.charCodeAt(ctx.p++)) === 125) {
+      return res;
+    }
+    if (c !== 44)
+      TomlError.x("expected comma or end of structure", ctx, ctx.p - 1);
+  }
+  TomlError.x("unfinished table", ctx, startPtr);
+}
+function parseArray(ctx) {
+  let startPtr = ctx.p++;
+  let res = [];
+  let c;
+  while (ctx.p < ctx.s.length) {
+    skipVoid(ctx);
+    if ((c = ctx.s.charCodeAt(ctx.p)) === 93) {
+      ctx.p++;
+      return res;
+    }
+    res.push(extractValue(
+      ctx,
+      93
+      /* ] */
+    ));
+    skipVoid(ctx);
+    if ((c = ctx.s.charCodeAt(ctx.p++)) === 93) {
+      return res;
+    }
+    if (c !== 44)
+      TomlError.x("expected comma or end of structure", ctx, ctx.p - 1);
+  }
+  TomlError.x("unfinished array", ctx, startPtr);
+}
+
+// node_modules/smol-toml/dist/parse.js
+function peekTable(ctx, key, table, meta, type) {
+  let t = table;
+  let m = meta;
+  let k2;
+  let hasOwn = false;
+  let state;
+  for (let i = 0; i < key.length; i++) {
+    if (i) {
+      t = hasOwn ? t[k2] : t[k2] = /* @__PURE__ */ Object.create(null);
+      m = (state = m[k2]).c;
+      if (type === 0 && (state.t === 1 || state.t === 2)) {
+        return null;
+      }
+      if (state.t === 2) {
+        let l3 = t.length - 1;
+        t = t[l3];
+        m = m[l3].c;
+      }
+    }
+    k2 = key[i];
+    if ((hasOwn = Object.hasOwn(t, k2)) && m[k2]?.t === 0 && m[k2]?.d) {
+      return null;
+    }
+    if (!hasOwn) {
+      let unsafe = k2 === "__proto__";
+      if (ctx.uk && (unsafe || k2 === "constructor"))
+        return false;
+      if (unsafe) {
+        Object.defineProperty(t, k2, { enumerable: true, configurable: true, writable: true });
+        Object.defineProperty(m, k2, { enumerable: true, configurable: true, writable: true });
+      }
+      m[k2] = {
+        t: i < key.length - 1 && type === 2 ? 3 : type,
+        d: false,
+        i: 0,
+        c: /* @__PURE__ */ Object.create(null)
+      };
+    }
+  }
+  state = m[k2];
+  if (state.t !== type && !(type === 1 && state.t === 3)) {
+    return null;
+  }
+  if (type === 2) {
+    if (!state.d) {
+      state.d = true;
+      t[k2] = [];
+    }
+    t[k2].push(t = /* @__PURE__ */ Object.create(null));
+    state.c[state.i++] = state = { t: 1, d: false, i: 0, c: /* @__PURE__ */ Object.create(null) };
+  }
+  if (state.d) {
+    return null;
+  }
+  state.d = true;
+  if (type === 1) {
+    t = hasOwn ? t[k2] : t[k2] = /* @__PURE__ */ Object.create(null);
+  } else if (type === 0 && hasOwn) {
+    return null;
+  }
+  return [k2, t, state.c];
+}
+function validateTablePeek(ctx, peek, ptr) {
+  if (peek === null || ctx.uk === 2)
+    TomlError.x(peek === null ? "trying to redefine an already defined table or value" : "document contains an unsafe property", ctx, ptr);
+}
+function parse(toml, options = {}) {
+  let ctx = {
+    s: toml,
+    p: 0,
+    d: options.maxDepth ?? 1e3,
+    bi: options.integersAsBigInt ?? false,
+    ld: options.useLegacyDate ?? true,
+    uk: options.unsafeKeyBehaviour === "throw" ? 2 : options.unsafeKeyBehaviour === "drop" ? 1 : 0
+  };
+  let res = /* @__PURE__ */ Object.create(null);
+  let meta = /* @__PURE__ */ Object.create(null);
+  let tmp;
+  let skipping = false;
+  let tbl = res;
+  let m = meta;
+  if (toml.charCodeAt(0) === 65279)
+    ctx.p++;
+  skipVoid(ctx);
+  while (ctx.p < toml.length) {
+    if (toml.charCodeAt(ctx.p) === 91) {
+      let isTableArray = toml.charCodeAt(++ctx.p) === 91;
+      tmp = ctx.p += +isTableArray;
+      skipping = false;
+      let k2 = parseKey(
+        ctx,
+        93
+        /* ] */
+      );
+      if (isTableArray) {
+        if (toml.charCodeAt(ctx.p) !== 93) {
+          TomlError.x("expected end of table array declaration", ctx);
+        }
+        ctx.p++;
+      }
+      let p = peekTable(
+        ctx,
+        k2,
+        res,
+        meta,
+        isTableArray ? 2 : 1
+        /* Type.EXPLICIT */
+      );
+      if (!p) {
+        validateTablePeek(ctx, p, tmp);
+        skipping = true;
+      } else {
+        m = p[2];
+        tbl = p[1];
+      }
+    } else {
+      tmp = ctx.p;
+      let k2 = parseKey(ctx);
+      let p = peekTable(
+        ctx,
+        k2,
+        tbl,
+        m,
+        0
+        /* Type.DOTTED */
+      );
+      if (!p && !skipping)
+        validateTablePeek(ctx, p, tmp);
+      skipVoid(ctx, true, true);
+      let v = extractValue(ctx, void 0);
+      if (p && !skipping)
+        p[1][p[0]] = v;
+    }
+    skipVoid(ctx, true);
+    if (ctx.p < toml.length && (tmp = toml.charCodeAt(ctx.p)) !== 10 && (tmp !== 13 || toml.charCodeAt(ctx.p + 1) !== 10)) {
+      TomlError.x("each key-value declaration must be followed by an end-of-line", ctx);
+    }
+    skipVoid(ctx);
+  }
+  return res;
+}
+
+// node_modules/smol-toml/dist/stringify.js
+var HAS_WELLFORMED = !!"".isWellFormed;
+
+// runtime/scripts/lib/validation-command.ts
+function makeRules(contents) {
+  const rules = /* @__PURE__ */ new Map();
+  let commands = [];
+  for (const line of contents.split(/\r?\n/)) {
+    if (line.startsWith("	")) {
+      if (line.trim() && !line.trim().startsWith("#")) commands.push(line.trim().replace(/^[@+-]+/, "").replaceAll("$(MAKE)", "make"));
+      continue;
+    }
+    const rule = /^([^:#=]+):([^;#]*)(?:;([^#]*))?/.exec(line);
+    if (!rule) continue;
+    commands = rule[2].trim().split(/\s+/).filter(Boolean).map((name) => `make ${name}`);
+    if (rule[3]?.trim()) commands.push(rule[3]);
+    for (const target of rule[1].trim().split(/\s+/)) rules.set(target, commands);
+  }
+  return rules;
+}
+function substitutionAt(command, start) {
+  if (command[start] === "`") {
+    for (let index = start + 1; index < command.length; index++) {
+      if (command[index] === "\\") index++;
+      else if (command[index] === "`") return { body: command.slice(start + 1, index).replace(/\\([`\\$"])/g, "$1"), end: index };
+    }
+    return void 0;
+  }
+  if (!command.startsWith("$(", start)) return void 0;
+  let quote = "";
+  let depth = 0;
+  for (let index = start + 2; index < command.length; index++) {
+    const char = command[index];
+    if (quote === "'") {
+      if (char === quote) quote = "";
+      continue;
+    }
+    if (char === "\\") {
+      index++;
+      continue;
+    }
+    const nested = substitutionAt(command, index);
+    if (nested) index = nested.end;
+    else if (quote) {
+      if (char === quote) quote = "";
+    } else if (char === '"' || char === "'") quote = char;
+    else if (char === "(") depth++;
+    else if (char === ")" && depth-- === 0) return { body: command.slice(start + 2, index), end: index };
+  }
+  return void 0;
+}
+function splitShell(command, operators, substituted) {
+  const parts = [];
+  let current = "";
+  let quote = "";
+  for (let index = 0; index < command.length; index++) {
+    const char = command[index];
+    if (quote) {
+      const substitution = quote === '"' ? substitutionAt(command, index) : void 0;
+      if (substitution) {
+        substituted?.(substitution.body);
+        current += command.slice(index, substitution.end + 1);
+        index = substitution.end;
+        continue;
+      }
+      current += char;
+      if (char === quote) quote = "";
+      else if (char === "\\" && quote === '"' && index + 1 < command.length) current += command[++index];
+      continue;
+    }
+    if (char === "\\" && index + 1 < command.length) {
+      current += char + command[++index];
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      current += char;
+      continue;
+    }
+    const operator = operators.find((item) => command.startsWith(item, index));
+    if (operator) {
+      parts.push(current);
+      current = "";
+      index += operator.length - 1;
+    } else current += char;
+  }
+  parts.push(current);
+  return parts;
+}
+var scriptCommands = ["run", "run-script", "test", "t", "start"];
+var managerBuiltins = /* @__PURE__ */ new Set(["add", "install", "i", "remove", "rm", "update", "up", "upgrade", "dlx", "exec", "init", "publish", "pack", "link", "audit", "outdated", "list", "ls", "why", "store", "config", "env", "rebuild", "prune", "dedupe", "fetch", "import", "create", "patch", "cache", "set", "info", "bin", "help", "version", "workspaces", "node", "unlink", "login", "logout", "whoami", "deploy", "self-update", "setup", "doctor", "licenses", "server", "root", "unplug", "plugin", "constraints"]);
+function scriptId(tool, first, second, managers) {
+  if (!managers.includes(tool)) return void 0;
+  if (first !== void 0 && scriptCommands.includes(first)) return first.startsWith("run") ? second : first === "t" ? "test" : first;
+  if (tool !== "npm" && first && !first.startsWith("-") && !managerBuiltins.has(first)) return first;
+  return void 0;
+}
+function* walkCommand(entry, sources, options = {}) {
+  const managers = options.managers ?? ["npm"];
+  const visiting = /* @__PURE__ */ new Set();
+  const resolved = /* @__PURE__ */ new Set();
+  function* check(command, npm) {
+    for (const part of splitShell(command, ["&&"])) {
+      const args = (part.match(/"[^"]*"|'[^']*'|[^\s]+/g) ?? []).map((word) => word.replace(/^(['"])(.*)\1$/, "$2"));
+      const [tool, first, second] = args;
+      const key = args.join(" ");
+      yield { type: "command", command, text: part, key, args, npm };
+      if (resolved.has(key)) continue;
+      if (!tool || visiting.has(key)) {
+        yield { type: "unresolved", key: key || command };
+        continue;
+      }
+      visiting.add(key);
+      const id = scriptId(tool, first, second, managers);
+      if (managers.includes(tool) && (id !== void 0 || first !== void 0 && scriptCommands.includes(first))) {
+        const body = id === void 0 ? void 0 : sources.scripts?.[id];
+        if (typeof body === "string" && body.trim()) yield* check(body, true);
+        else yield { type: "unresolved", key };
+      } else if (tool === "make") {
+        const targets = args.slice(1).filter((arg) => !arg.startsWith("-") && !arg.includes("="));
+        if (!sources.rules || !targets.length) yield { type: "unresolved", key };
+        else {
+          for (const target of targets) {
+            yield { type: "target", target };
+            const commands = sources.rules.get(target);
+            if (!commands) yield { type: "unresolved", key: `make ${target}` };
+            else {
+              for (const recipe of commands) {
+                if (options.allRecipes || /^(?:make|npm|node|python[\d.]*|bash|sh|ruby|\.\/)\b/.test(recipe)) yield* check(recipe, npm);
+              }
+            }
+          }
+        }
+      } else if (/^(?:node|python[\d.]*|bash|sh|ruby)$/.test(tool) && first && !first.startsWith("-")) {
+        yield { type: "file", path: first };
+      }
+      visiting.delete(key);
+      resolved.add(key);
+    }
+  }
+  yield* check(entry, false);
+}
+
+// runtime/scripts/lib/version-range.ts
+var completeVersion = /^\d+\.\d+\.\d+$/;
+function parseTriple(text2) {
+  return completeVersion.test(text2) ? text2.split(".").map(Number) : null;
+}
+function compare(left, right) {
+  for (let index = 0; index < Math.max(left.length, right.length); index++) {
+    const difference = (left[index] ?? 0) - (right[index] ?? 0);
+    if (difference) return difference;
+  }
+  return 0;
+}
+function partial(text2) {
+  const parts = text2.split(".");
+  if (parts.length > 3 || !parts[0]) return null;
+  const numbers = [];
+  let wildcard = false;
+  for (const part of parts) {
+    if (/^[xX*]$/.test(part)) wildcard = true;
+    else if (wildcard || !/^\d+$/.test(part)) return null;
+    else numbers.push(Number(part));
+  }
+  return numbers.length || wildcard ? { numbers, wildcard } : null;
+}
+var lower = (numbers) => [numbers[0] ?? 0, numbers[1] ?? 0, numbers[2] ?? 0];
+function bump(numbers, index) {
+  const result = lower(numbers);
+  result[index]++;
+  for (let rest = index + 1; rest < 3; rest++) result[rest] = 0;
+  return result;
+}
+function semverTerm(term) {
+  const match = /^(>=|<=|>|<|=|\^|~)?v?(.*)$/.exec(term);
+  if (!match) return null;
+  const [, op = "", body] = match;
+  if (body === "" || /^[xX*]$/.test(body)) return ["", "=", ">=", "^", "~"].includes(op) ? [{ op: ">=", version: [0, 0, 0] }] : null;
+  const parsed = partial(body);
+  if (!parsed) return null;
+  const { numbers } = parsed;
+  const depth = numbers.length;
+  if (op === "" || op === "=") {
+    if (depth === 3) return [{ op: ">=", version: lower(numbers) }, { op: "<", version: bump(numbers, 2) }];
+    return [{ op: ">=", version: lower(numbers) }, { op: "<", version: bump(numbers, Math.max(depth - 1, 0)) }];
+  }
+  if (op === ">=") return [{ op: ">=", version: lower(numbers) }];
+  if (op === ">") return [{ op: ">=", version: depth === 3 ? bump(numbers, 2) : bump(numbers, Math.max(depth - 1, 0)) }];
+  if (op === "<") return [{ op: "<", version: lower(numbers) }];
+  if (op === "<=") return [{ op: "<", version: depth === 3 ? bump(numbers, 2) : bump(numbers, Math.max(depth - 1, 0)) }];
+  if (op === "~") return [{ op: ">=", version: lower(numbers) }, { op: "<", version: depth >= 2 ? bump(numbers, 1) : bump(numbers, 0) }];
+  if (op === "^") {
+    const first = numbers.findIndex((value) => value !== 0);
+    const index = first === -1 ? depth - 1 : first;
+    return [{ op: ">=", version: lower(numbers) }, { op: "<", version: bump(numbers, Math.min(index, 2)) }];
+  }
+  return null;
+}
+function semverSets(range) {
+  const sets = [];
+  for (const alternative of range.split("||")) {
+    const text2 = alternative.trim().replace(/(>=|<=|>|<|=|\^|~)\s+/g, "$1");
+    const hyphen = /^(\S+)\s+-\s+(\S+)$/.exec(text2);
+    const comparators = [];
+    if (hyphen) {
+      const low = partial(hyphen[1].replace(/^v/, ""));
+      const high = partial(hyphen[2].replace(/^v/, ""));
+      if (!low || !high || low.wildcard || high.wildcard) return null;
+      comparators.push({ op: ">=", version: lower(low.numbers) }, { op: "<", version: high.numbers.length === 3 ? bump(high.numbers, 2) : bump(high.numbers, high.numbers.length - 1) });
+    } else {
+      for (const term of text2.split(/\s+/).filter(Boolean)) {
+        const parsed = semverTerm(term);
+        if (!parsed) return null;
+        comparators.push(...parsed);
+      }
+      if (!comparators.length) comparators.push({ op: ">=", version: [0, 0, 0] });
+    }
+    sets.push(comparators);
+  }
+  return sets;
+}
+function satisfiesSemver(version, range) {
+  const sets = semverSets(range);
+  if (!sets) return "unsupported";
+  return sets.some((set) => set.every(({ op, version: bound }) => op === ">=" ? compare(version, bound) >= 0 : compare(version, bound) < 0)) ? "satisfied" : "unsatisfied";
+}
+function satisfiesPep440(version, range) {
+  let result = "satisfied";
+  for (const raw of range.split(",")) {
+    const match = /^\s*(~=|==|!=|<=|>=|<|>)\s*(\d+(?:\.\d+)*)(\.\*)?\s*$/.exec(raw);
+    if (!match) return "unsupported";
+    const [, op, text2, star] = match;
+    const numbers = text2.split(".").map(Number);
+    if (star && op !== "==" && op !== "!=") return "unsupported";
+    let holds;
+    if (op === "~=") {
+      if (numbers.length < 2) return "unsupported";
+      const prefix = numbers.slice(0, -1);
+      holds = compare(version, numbers) >= 0 && compare(version.slice(0, prefix.length), prefix) === 0;
+    } else if (op === "==" || op === "!=") {
+      const equal = star ? compare(version.slice(0, numbers.length), numbers) === 0 : compare(version, numbers) === 0;
+      holds = op === "==" ? equal : !equal;
+    } else {
+      const order = compare(version, numbers);
+      holds = op === ">=" ? order >= 0 : op === ">" ? order > 0 : op === "<=" ? order <= 0 : order < 0;
+    }
+    if (!holds) result = "unsatisfied";
+  }
+  return result;
+}
+function satisfies(version, range, syntax) {
+  const triple = parseTriple(version);
+  if (!triple) return "unsupported";
+  if (syntax === "prefix" || syntax === "minimum") {
+    const text2 = range.trim();
+    if (!/^\d+(\.\d+){0,2}$/.test(text2)) return "unsupported";
+    const numbers = text2.split(".").map(Number);
+    return (syntax === "minimum" ? compare(triple, lower(numbers)) >= 0 : compare(triple.slice(0, numbers.length), numbers) === 0) ? "satisfied" : "unsatisfied";
+  }
+  return syntax === "semver" ? satisfiesSemver(triple, range) : satisfiesPep440(triple, range);
+}
+
+// runtime/scripts/lib/mise.ts
+var configFile = "mise.toml";
+var lockFile = "mise.lock";
+var reservedTasks = ["lint", "test", "validate"];
+var profileKeys = ["tools", "tasks", "min_version"];
+var taskKeys = ["run", "description"];
+var manifestFiles = [".nvmrc", ".node-version", "package.json", "go.work", "go.mod", ".go-version", ".python-version", "pyproject.toml", ".tool-versions", "Makefile"];
+var aliases = { nodejs: "node", golang: "go" };
+var kitPattern = /^\.agents\/skills\/verify-[^/]+\/kit\.json$/;
+var confDirectory = /^\.config\/mise\/conf\.d\/[^/]+\.toml$/;
+var limitations = [
+  "Only the repository root is assessed, so nested mise files and package-level pins are not read.",
+  "Parent directory, user, system and environment-selected mise configuration is not read and can change the tools mise selects.",
+  "mise is never started, so installed tool versions and trust state are not observed."
+];
+var miseConfigPaths = [
+  "mise.toml",
+  ".mise.toml",
+  "mise.local.toml",
+  ".mise.local.toml",
+  ".mise/config.toml",
+  "mise/config.toml",
+  ".config/mise.toml",
+  ".config/mise/config.toml",
+  ".config/mise/config.local.toml",
+  ".miserc.toml",
+  "mise.lock"
+];
+var miseInputNames = [...miseConfigPaths, ...manifestFiles];
+function isMiseCandidate(path2) {
+  return miseInputNames.includes(path2) || kitPattern.test(path2) || /^\.?mise\.[^/.]+\.toml$/.test(path2) || confDirectory.test(path2);
+}
+function isMiseConfig(path2) {
+  return miseConfigPaths.includes(path2) || /^\.?mise\.[^/.]+\.toml$/.test(path2) || confDirectory.test(path2);
+}
+function compare2(left, right) {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+function text(value) {
+  return typeof value === "string" ? value : new TextDecoder().decode(value);
+}
+function isTable(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function escapePointer(segment) {
+  return segment.replaceAll("~", "~0").replaceAll("/", "~1");
+}
+var wrappers = {
+  sudo: { valued: ["-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U", "-r", "-t"] },
+  doas: { valued: ["-u", "-C"] },
+  env: { valued: ["-u", "-C", "-S", "--unset", "--chdir", "--split-string"] },
+  nice: { valued: ["-n", "--adjustment"] },
+  ionice: { valued: ["-c", "-n", "-p", "-t", "--class", "--classdata"] },
+  time: { valued: ["-f", "-o", "--format", "--output"] },
+  timeout: { valued: ["-s", "-k", "--signal", "--kill-after"], positional: 1 },
+  xargs: { valued: ["-n", "-I", "-P", "-L", "-d", "-E", "-s", "-a", "-l", "--max-args", "--max-procs", "--max-lines", "--delimiter", "--arg-file"] },
+  flock: { valued: ["-w", "-E", "--timeout", "--conflict-exit-code"], positional: 1 },
+  stdbuf: { valued: ["-i", "-o", "-e"] },
+  exec: { valued: ["-a"] },
+  command: { valued: [] },
+  builtin: { valued: [] },
+  nohup: { valued: [] },
+  setsid: { valued: [] },
+  chronic: { valued: [] }
+};
+var shells = /* @__PURE__ */ new Set(["sh", "bash", "zsh", "dash", "ksh", "ash"]);
+var leaders = /* @__PURE__ */ new Set(["{", "!", "if", "then", "else", "elif", "do", "while", "until"]);
+var programName = (word) => word.replace(/^.*\//, "").replace(/\.exe$/i, "");
+function callsMise(words) {
+  let index = 0;
+  while (index < words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index]) || leaders.has(words[index]))) index++;
+  const word = words[index];
+  if (!word) return false;
+  if (/\/mise\/(?:shims|installs)\/|\.local\/share\/mise\b/.test(word)) return true;
+  const program = programName(word);
+  if (program === "mise") return true;
+  if (shells.has(program)) {
+    const flag = words.findIndex((item, at2) => at2 > index && /^-[A-Za-z]*c[A-Za-z]*$/.test(item));
+    return flag !== -1 && words[flag + 1] !== void 0 && reachesMise(words[flag + 1]);
+  }
+  if (program === "eval") return reachesMise(words.slice(index + 1).join(" "));
+  const wrapper = Object.hasOwn(wrappers, program) ? wrappers[program] : void 0;
+  if (!wrapper) return false;
+  let next = index + 1;
+  let positional = wrapper.positional ?? 0;
+  while (next < words.length) {
+    const item = words[next];
+    if (item === "--") {
+      next++;
+      break;
+    }
+    if (item.startsWith("-")) next += wrapper.valued.includes(item) ? 2 : 1;
+    else if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(item)) next++;
+    else if (positional > 0) {
+      positional--;
+      next++;
+    } else break;
+  }
+  return callsMise(words.slice(next));
+}
+function reachesMise(commandText) {
+  const substitutions = [];
+  const segments = splitShell(commandText, [";", "&&", "||", "|", "&", "(", ")", "`", "\n"], (body) => substitutions.push(body));
+  return substitutions.some(reachesMise) || segments.some((segment) => {
+    const words = segment.match(/"(?:[^"\\]|\\.)*"|'[^']*'|(?:[^\s"'\\]|\\.)+/g)?.map((word) => word.replace(/^(['"])(.*)\1$/s, "$2")) ?? [];
+    return callsMise(words);
+  });
+}
+function assessMise(files) {
+  const findings = [];
+  const add = (code, severity, path2, pointer, message, fix) => {
+    if (!findings.some((item) => item.code === code && item.path === path2 && item.pointer === pointer && item.message === message)) {
+      findings.push({ code, severity, path: path2, pointer, message, fix });
+    }
+  };
+  const present = (path2) => files.has(path2);
+  const read = (path2) => text(files.get(path2));
+  const configs = [...files.keys()].filter(isMiseConfig).sort();
+  const has = present(configFile);
+  const used = new Set(configs);
+  const finish = (state, profile, tools2, tasks2) => {
+    const inputs = [...used].filter(present).sort().map((path2) => ({ path: path2, sha256: hashBytes(files.get(path2)) }));
+    const order = (left, right) => (left.severity === right.severity ? 0 : left.severity === "error" ? -1 : 1) || compare2(left.path ?? "", right.path ?? "") || compare2(left.pointer ?? "", right.pointer ?? "") || compare2(left.code, right.code);
+    return {
+      schema_version: 1,
+      state,
+      profile,
+      config_digest: hashBytes(canonicalJSON(inputs)),
+      inputs,
+      tools: tools2.sort((left, right) => compare2(left.name, right.name)),
+      tasks: tasks2.sort((left, right) => compare2(left.name, right.name)),
+      findings: findings.sort(order),
+      limitations: [...limitations]
+    };
+  };
+  for (const path2 of configs) {
+    if (path2 === configFile || path2 === lockFile) continue;
+    add("additional-config", "notice", path2, null, `${path2} can change the tools or tasks mise selects.`, `Review ${path2} by hand. bstack does not assess it.`);
+  }
+  if (!has) return finish("absent", null, [], []);
+  const jsonCache = /* @__PURE__ */ new Map();
+  const tomlCache = /* @__PURE__ */ new Map();
+  const need = (path2) => {
+    used.add(path2);
+  };
+  const json = (path2) => {
+    need(path2);
+    if (!present(path2)) return null;
+    if (jsonCache.has(path2)) return jsonCache.get(path2);
+    let value = null;
+    try {
+      const parsed = JSON.parse(read(path2));
+      if (!isTable(parsed)) throw new Error("Not an object.");
+      value = parsed;
+    } catch (error) {
+      add("config-unreadable", "error", path2, null, `${path2} cannot be parsed: ${error.message}`, `Restore a valid ${path2} so its declarations can be checked.`);
+    }
+    jsonCache.set(path2, value);
+    return value;
+  };
+  const toml = (path2) => {
+    need(path2);
+    if (!present(path2)) return null;
+    if (tomlCache.has(path2)) return tomlCache.get(path2);
+    let value = null;
+    try {
+      value = parse(read(path2));
+    } catch (error) {
+      add("config-unreadable", "error", path2, null, `${path2} cannot be parsed: ${error.message}`, `Restore a valid ${path2}.`);
+    }
+    tomlCache.set(path2, value);
+    return value;
+  };
+  let config = null;
+  try {
+    config = parse(read(configFile));
+  } catch (error) {
+    add("config-unreadable", "error", configFile, null, `${configFile} cannot be parsed: ${error.message}`, `Restore a valid ${configFile}.`);
+  }
+  if (present(lockFile)) used.add(lockFile);
+  if (!config) return finish("assessed", "extended", [], []);
+  let outside = false;
+  const note = (pointer, message) => {
+    outside = true;
+    add("outside-profile", "notice", configFile, pointer, message, `Keep ${configFile} within the portable profile or review ${pointer} by hand.`);
+  };
+  for (const key of Object.keys(config)) {
+    if (!profileKeys.includes(key)) note(`/${escapePointer(key)}`, `${configFile} uses [${key}], which is outside the portable profile.`);
+  }
+  if (Object.hasOwn(config, "min_version") && typeof config.min_version !== "string" && !isTable(config.min_version)) note("/min_version", "min_version has an unsupported shape.");
+  const tools = [];
+  const toolsTable = config.tools;
+  const pinned = /* @__PURE__ */ new Map();
+  if (Object.hasOwn(config, "tools") && !isTable(toolsTable)) note("/tools", "[tools] must be a table of plain version strings.");
+  const exactDeclarations = /* @__PURE__ */ new Map();
+  const constraintDeclarations = /* @__PURE__ */ new Map();
+  const unreadableFamilies = /* @__PURE__ */ new Set();
+  const record = (list, constraints, path2, pointer, raw) => {
+    if (typeof raw !== "string") return;
+    const value = raw.trim();
+    if (completeVersion.test(value)) list.push({ path: path2, pointer, value });
+    else if (/^\d+(\.\d+)?$/.test(value)) constraints.push({ path: path2, pointer, value, syntax: "prefix" });
+    else if (value) constraints.push({ path: path2, pointer, value, syntax: "semver" });
+  };
+  const collect = (tool) => {
+    const exact = [];
+    const constraints = [];
+    const lineOf = (path2, pattern) => {
+      const lines = read(path2).split(/\r?\n/);
+      const index = lines.findIndex((line) => pattern.test(line));
+      return index === -1 ? null : { number: index + 1, match: pattern.exec(lines[index]) };
+    };
+    const toolVersions = () => {
+      if (!present(".tool-versions")) return;
+      need(".tool-versions");
+      read(".tool-versions").split(/\r?\n/).forEach((line, index) => {
+        const [name, version] = line.replace(/#.*/, "").trim().split(/\s+/);
+        if (!name || !version || (aliases[name] ?? name) !== tool) return;
+        const bare = version.replace(/^v/, "");
+        const pointer = `line ${index + 1}`;
+        if (completeVersion.test(bare)) exact.push({ path: ".tool-versions", pointer, value: bare });
+        else if (/^\d+(\.\d+)?$/.test(bare)) constraints.push({ path: ".tool-versions", pointer, value: bare, syntax: "prefix" });
+        else constraints.push({ path: ".tool-versions", pointer, value: version, syntax: null });
+      });
+    };
+    const idiomatic = (path2, strip) => {
+      if (!present(path2)) return;
+      need(path2);
+      const lines = read(path2).split(/\r?\n/);
+      const index = lines.findIndex((line) => line.trim() && !line.trim().startsWith("#"));
+      if (index === -1) return;
+      const raw = strip ? lines[index].trim().replace(strip, "") : lines[index].trim();
+      const pointer = `line ${index + 1}`;
+      if (completeVersion.test(raw)) exact.push({ path: path2, pointer, value: raw });
+      else if (/^\d+(\.\d+)?$/.test(raw)) constraints.push({ path: path2, pointer, value: raw, syntax: "prefix" });
+      else constraints.push({ path: path2, pointer, value: lines[index].trim(), syntax: null });
+    };
+    const devEngine = (manifest2, section, name) => {
+      const value = manifest2.devEngines?.[section];
+      const entries = Array.isArray(value) ? value.map((item, index) => [`/devEngines/${section}/${index}`, item]) : isTable(value) ? [[`/devEngines/${section}`, value]] : [];
+      for (const [pointer, item] of entries) {
+        if (isTable(item) && item.name === name) record(exact, constraints, "package.json", `${pointer}/version`, item.version);
+      }
+    };
+    if (tool === "node") {
+      idiomatic(".nvmrc", /^v/);
+      idiomatic(".node-version", /^v/);
+      const manifest2 = json("package.json");
+      if (manifest2) {
+        devEngine(manifest2, "runtime", "node");
+        if (typeof manifest2.engines?.node === "string") constraints.push({ path: "package.json", pointer: "/engines/node", value: manifest2.engines.node, syntax: "semver" });
+      } else if (present("package.json")) unreadableFamilies.add(tool);
+    } else if (["npm", "pnpm", "yarn"].includes(tool)) {
+      const manifest2 = json("package.json");
+      if (manifest2) {
+        const declared2 = typeof manifest2.packageManager === "string" ? /^([^@]+)@([^+]+)(?:\+.*)?$/.exec(manifest2.packageManager) : null;
+        if (declared2?.[1] === tool) record(exact, constraints, "package.json", "/packageManager", declared2[2]);
+        devEngine(manifest2, "packageManager", tool);
+        if (typeof manifest2.engines?.[tool] === "string") constraints.push({ path: "package.json", pointer: `/engines/${tool}`, value: manifest2.engines[tool], syntax: "semver" });
+      } else if (present("package.json")) unreadableFamilies.add(tool);
+    } else if (tool === "go") {
+      const module = present("go.work") ? "go.work" : present("go.mod") ? "go.mod" : null;
+      if (module) {
+        need(module);
+        const toolchain = lineOf(module, /^\s*toolchain\s+go(\d+\.\d+\.\d+)\s*(?:\/\/.*)?$/);
+        const directive = lineOf(module, /^\s*go\s+(\d+\.\d+(?:\.\d+)?)\s*(?:\/\/.*)?$/);
+        if (toolchain) exact.push({ path: module, pointer: `line ${toolchain.number}`, value: toolchain.match[1] });
+        if (directive) {
+          const pointer = `line ${directive.number}`;
+          if (completeVersion.test(directive.match[1]) && !toolchain) exact.push({ path: module, pointer, value: directive.match[1] });
+          constraints.push({ path: module, pointer, value: directive.match[1], syntax: "minimum" });
+        }
+      }
+      idiomatic(".go-version", /^go/);
+    } else if (tool === "python") {
+      idiomatic(".python-version");
+      const manifest2 = toml("pyproject.toml");
+      if (manifest2 && typeof manifest2.project?.["requires-python"] === "string") constraints.push({ path: "pyproject.toml", pointer: "/project/requires-python", value: manifest2.project["requires-python"], syntax: "pep440" });
+      else if (present("pyproject.toml") && !manifest2) unreadableFamilies.add(tool);
+    } else if (tool === "uv") {
+      const manifest2 = toml("pyproject.toml");
+      if (manifest2 && typeof manifest2.tool?.uv?.["required-version"] === "string") constraints.push({ path: "pyproject.toml", pointer: "/tool/uv/required-version", value: manifest2.tool.uv["required-version"], syntax: "pep440" });
+      else if (present("pyproject.toml") && !manifest2) unreadableFamilies.add(tool);
+    }
+    if (["node", "npm", "pnpm", "yarn", "go", "python", "uv"].includes(tool)) toolVersions();
+    exactDeclarations.set(tool, exact);
+    constraintDeclarations.set(tool, constraints);
+  };
+  const priority = ["unreadable", "conflict", "drift", "incompatible", "missing", "unsourced", "matched"];
+  const known = /* @__PURE__ */ new Set(["node", "npm", "pnpm", "yarn", "go", "python", "uv"]);
+  if (isTable(toolsTable)) {
+    for (const [name, raw] of Object.entries(toolsTable)) {
+      const pointer = `/tools/${escapePointer(name)}`;
+      const canonical = aliases[name] ?? name;
+      let status = "matched";
+      const raise = (next) => {
+        if (priority.indexOf(next) < priority.indexOf(status)) status = next;
+      };
+      let pin = null;
+      if (typeof raw !== "string" || /^(?:path|ref|rev|branch|tag|prefix):/.test(raw)) {
+        note(pointer, `${name} uses a version form outside the portable profile.`);
+        tools.push({ name, pin: null, status: "unreadable", exact: [], constraints: [] });
+        continue;
+      }
+      pin = raw;
+      if (!completeVersion.test(raw)) {
+        add("pin-inexact", "error", configFile, pointer, `${name} is pinned to "${raw}", which is not a complete X.Y.Z version.`, `Pin ${name} to an exact version such as the one its native manifest declares.`);
+        raise("unreadable");
+      }
+      pinned.set(canonical, raw);
+      if (known.has(canonical)) collect(canonical);
+      const exact = exactDeclarations.get(canonical) ?? [];
+      const constraints = constraintDeclarations.get(canonical) ?? [];
+      if (unreadableFamilies.has(canonical)) raise("unreadable");
+      const values = [...new Set(exact.map((item) => item.value))];
+      if (values.length > 1) {
+        add("manifest-conflict", "error", exact[0].path, exact[0].pointer, `Native sources name different ${canonical} versions: ${exact.map((item) => `${item.path} ${item.pointer} is ${item.value}`).join("; ")}.`, "Make every native declaration agree. bstack never picks one.");
+        raise("conflict");
+      } else if (values.length === 1 && completeVersion.test(raw) && values[0] !== raw) {
+        add("pin-drift", "error", configFile, pointer, `${name} is pinned to ${raw} but ${exact[0].path} ${exact[0].pointer} declares ${values[0]}.`, `Set ${name} to ${values[0]} or update the native declaration.`);
+        raise("drift");
+      }
+      if (completeVersion.test(raw)) {
+        for (const constraint of constraints) {
+          const result = constraint.syntax ? satisfies(raw, constraint.value, constraint.syntax) : "unsupported";
+          if (result === "unsatisfied") {
+            add("pin-incompatible", "error", configFile, pointer, `${name} is pinned to ${raw}, which fails ${constraint.path} ${constraint.pointer} (${constraint.value}).`, `Pin a version that satisfies ${constraint.value} or change the constraint.`);
+            raise("incompatible");
+          } else if (result === "unsupported") {
+            add("constraint-unreadable", "notice", constraint.path, constraint.pointer, `The range "${constraint.value}" uses syntax bstack cannot evaluate, so compatibility is unverified.`, "Use a simpler range or review compatibility by hand.");
+          }
+        }
+      }
+      if (!completeVersion.test(raw)) {
+        tools.push({ name, pin, status, exact: [], constraints: [] });
+        continue;
+      }
+      if (unreadableFamilies.has(canonical)) {
+        tools.push({ name, pin, status, exact: [], constraints: [] });
+        continue;
+      }
+      if (!exact.length && !constraints.length) {
+        add("unsourced-pin", "notice", configFile, pointer, `${name} has no recognised native declaration, so bstack cannot check it for drift.`, `Declare ${name} in a native manifest or review the pin by hand.`);
+        raise("unsourced");
+      } else if (!exact.length) {
+        add("declaration-missing", "notice", configFile, pointer, `${name} is pinned but no native source declares an exact version.`, `Declare ${raw} in the native manifest so drift can be checked.`);
+        raise("missing");
+      }
+      tools.push({
+        name,
+        pin,
+        status,
+        exact: exact.map(({ path: path2, pointer: at2, value }) => ({ path: path2, pointer: at2, value })),
+        constraints: constraints.map(({ path: path2, pointer: at2, value }) => ({ path: path2, pointer: at2, value }))
+      });
+    }
+  }
+  if (present(lockFile)) {
+    let lock = null;
+    try {
+      lock = parse(read(lockFile));
+    } catch (error) {
+      add("config-unreadable", "error", lockFile, null, `${lockFile} cannot be parsed: ${error.message}`, `Restore a valid ${lockFile}.`);
+    }
+    if (lock) {
+      const entries = isTable(lock.tools) ? lock.tools : {};
+      const versionsOf = (name) => (Array.isArray(entries[name]) ? entries[name] : isTable(entries[name]) ? [entries[name]] : []).map((item) => item?.version);
+      const pins = new Map(tools.filter((tool) => tool.pin && completeVersion.test(tool.pin)).map((tool) => [tool.name, tool.pin]));
+      const named = new Set(tools.map((tool) => tool.name));
+      for (const [name, pin] of pins) {
+        const versions = versionsOf(name);
+        if (!versions.length || versions.some((version) => version !== pin)) {
+          add("lock-drift", "error", lockFile, `/tools/${escapePointer(name)}`, `${lockFile} records ${versions.length ? [...new Set(versions)].join(", ") : "no version"} for ${name} but ${configFile} pins ${pin}.`, "Regenerate mise.lock with mise lock, outside bstack, after updating the pin.");
+        }
+      }
+      for (const name of Object.keys(entries)) {
+        if (!named.has(name)) add("lock-drift", "error", lockFile, `/tools/${escapePointer(name)}`, `${lockFile} records ${name}, which ${configFile} does not pin.`, "Regenerate mise.lock with mise lock, outside bstack, or restore the pin.");
+      }
+    }
+  }
+  const kits = [...files.keys()].filter((path2) => kitPattern.test(path2)).sort();
+  const declared = [];
+  for (const path2 of kits) {
+    need(path2);
+    try {
+      const kit = JSON.parse(read(path2));
+      for (const mode of ["full", "selective"]) if (typeof kit?.validation?.[mode] === "string") declared.push({ path: path2, pointer: `/validation/${mode}`, value: kit.validation[mode], mode });
+    } catch {
+      add("config-unreadable", "error", path2, null, `${path2} cannot be parsed.`, `Restore a valid ${path2}.`);
+    }
+  }
+  const manifest = present("package.json") ? json("package.json") : null;
+  if (!declared.length) {
+    for (const mode of ["full", "selective"]) {
+      if (typeof manifest?.validation?.[mode] === "string") declared.push({ path: "package.json", pointer: `/validation/${mode}`, value: manifest.validation[mode], mode });
+    }
+  }
+  const sources = { scripts: isTable(manifest?.scripts) ? manifest.scripts : void 0 };
+  if (present("Makefile")) {
+    need("Makefile");
+    sources.rules = makeRules(read("Makefile"));
+  }
+  const walk = (entry) => [...walkCommand(entry, sources, { managers: ["npm", "pnpm", "yarn"], allRecipes: true })];
+  for (const item of declared) {
+    for (const step of walk(item.value)) {
+      if (step.type === "command" && reachesMise(step.command)) {
+        add("native-requires-mise", "error", item.path, item.pointer, `The declared ${item.mode} validation command reaches mise through "${step.command.trim()}".`, "Replace it with the native command so validation runs without mise.");
+        break;
+      }
+    }
+  }
+  const tasks = [];
+  const taskTable = config.tasks;
+  if (Object.hasOwn(config, "tasks") && !isTable(taskTable)) note("/tasks", "[tasks] must be a table of task tables.");
+  const declaredFull = declared.find((item) => item.mode === "full")?.value;
+  if (isTable(taskTable)) {
+    for (const [name, raw] of Object.entries(taskTable)) {
+      const pointer = `/tasks/${escapePointer(name)}`;
+      if (!reservedTasks.includes(name)) {
+        note(pointer, `Task ${name} is outside the portable profile, which reserves lint, test and validate.`);
+        continue;
+      }
+      if (!isTable(raw) || typeof raw.run !== "string") {
+        note(pointer, `Task ${name} must be a table with one run string.`);
+        continue;
+      }
+      for (const key of taskKeys) if (typeof raw[key] === "string" && /\{[{%#]/.test(raw[key])) note(`${pointer}/${key}`, `Task ${name} uses template syntax in ${key}, which mise expands and the portable profile excludes.`);
+      for (const key of Object.keys(raw)) if (!taskKeys.includes(key)) note(`${pointer}/${escapePointer(key)}`, `Task ${name} uses ${key}, which is outside the portable profile.`);
+      let status = "matched";
+      let missing = !raw.run.trim();
+      if (!missing) {
+        for (const step of walk(raw.run)) {
+          if (step.type === "unresolved") missing = true;
+          else if (step.type === "command" && reachesMise(step.command)) {
+            add("native-requires-mise", "error", configFile, `${pointer}/run`, `Task ${name} reaches mise through "${step.command.trim()}".`, "Wrap an existing native command instead.");
+          }
+        }
+      }
+      if (missing) {
+        add("task-native-missing", "error", configFile, `${pointer}/run`, `Task ${name} has no existing native entry point for "${raw.run}".`, "Point the task at an existing script, target or command, or remove it.");
+        status = "missing-native";
+      } else if (name === "validate" && declaredFull !== void 0 && raw.run !== declaredFull) {
+        add("task-drift", "error", configFile, `${pointer}/run`, `Task validate runs "${raw.run}" but the declared full validation command is "${declaredFull}".`, `Set the validate task to exactly "${declaredFull}".`);
+        status = "drift";
+      }
+      tasks.push({ name, run: raw.run, status });
+    }
+  }
+  return finish("assessed", outside ? "extended" : "portable", tools, tasks);
+}
+var scaffoldBlockingNotices = ["outside-profile", "additional-config", "constraint-unreadable"];
+function findingProblem({ code, path: path2, pointer, message, fix }) {
+  return { code, message: pointer ? `${message} (${pointer})` : message, fix, ...path2 ? { path: path2 } : {} };
+}
+function renderMise(tools, tasks) {
+  const key = (name) => /^[A-Za-z0-9_-]+$/.test(name) ? name : JSON.stringify(name);
+  const pins = tools.toSorted((left, right) => compare2(left.name, right.name)).map((tool) => `${key(tool.name)} = ${JSON.stringify(tool.version)}`);
+  const sections = tasks.toSorted((left, right) => compare2(left.name, right.name)).map((task) => [
+    `[tasks.${task.name}]`,
+    ...task.description === void 0 ? [] : [`description = ${JSON.stringify(task.description)}`],
+    `run = ${JSON.stringify(task.run)}`
+  ]);
+  return `${[...pins.length ? [["[tools]", ...pins]] : [], ...sections].map((lines) => lines.join("\n")).join("\n\n")}
+`;
+}
+function declaredPins(files, tools) {
+  const pending = tools.filter((tool) => tool.version === void 0);
+  const probe = assessMise(new Map([...files, [configFile, renderMise(pending.map(({ name }) => ({ name, version: "0.0.0" })), [])]]));
+  const unreadable = probe.findings.filter((finding) => ["config-unreadable", "manifest-conflict"].includes(finding.code));
+  if (unreadable.length) throw new CommandError("failed", unreadable.map(findingProblem));
+  const undeclared = probe.tools.filter((tool) => !tool.exact.length);
+  if (undeclared.length) {
+    throw new CommandError("failed", undeclared.map(({ name, constraints }) => ({
+      code: "version-required",
+      path: `$/tools/${name}`,
+      message: constraints.length ? `${name} has only constraints: ${constraints.map((item) => `${item.path} ${item.value}`).join("; ")}.` : `${name} has no exact native declaration.`,
+      fix: `Ask the owner for an exact ${name} version and add it to the plan.`
+    })));
+  }
+  return new Map(probe.tools.map((tool) => [tool.name, tool.exact[0].value]));
+}
+function scaffoldMise(files, plan) {
+  if (!plan.tools.length && !plan.tasks.length) {
+    throw new CommandError("failed", [{ code: "empty-plan", message: "The mise plan names no tool and no task.", fix: "Name at least one tool or native task command." }]);
+  }
+  for (const names2 of [plan.tools.map((tool) => aliases[tool.name] ?? tool.name), plan.tasks.map((task) => task.name)]) {
+    const repeated = names2.find((name, index) => names2.indexOf(name) !== index);
+    if (repeated) throw new CommandError("failed", [{ code: "duplicate-entry", message: `The mise plan names ${repeated} more than once.`, fix: "Keep one entry per tool and per task." }]);
+  }
+  const exists2 = (path2) => {
+    throw new CommandError("blocked", [{ code: "mise-config-exists", path: path2, message: `${path2} already exists and scaffolding is create-only.`, fix: "Run mise check for findings and edit the existing configuration by hand." }]);
+  };
+  const other = [...files.keys()].filter((path2) => isMiseConfig(path2) && path2 !== configFile && path2 !== lockFile).sort()[0];
+  if (other) exists2(other);
+  const pins = declaredPins(files, plan.tools);
+  const content = renderMise(plan.tools.map(({ name, version }) => ({ name, version: version ?? pins.get(name) })), plan.tasks);
+  const current = files.get(configFile);
+  if (current !== void 0 && hashBytes(current) !== hashBytes(content)) exists2(configFile);
+  const assessment = assessMise(new Map([...files, [configFile, content]]));
+  const blocking = assessment.findings.filter((finding) => finding.severity === "error" || scaffoldBlockingNotices.includes(finding.code));
+  if (blocking.length) throw new CommandError("failed", blocking.map(findingProblem));
+  return { content, assessment, unchanged: current !== void 0 };
+}
+function nativeCommandReachesMise({ executable, args, cwd }, files) {
+  const words = [executable, ...args];
+  if (callsMise(words)) return true;
+  const flag = shells.has(programName(executable)) ? args.findIndex((item) => /^-[A-Za-z]*c[A-Za-z]*$/.test(item)) : -1;
+  const entry = flag === -1 ? words.map((word) => /^[\w@%+=:,./-]+$/.test(word) ? word : JSON.stringify(word)).join(" ") : args[flag + 1] ?? "";
+  let scripts;
+  try {
+    scripts = JSON.parse(text(files.get(posix.join(cwd, "package.json")) ?? "{}")).scripts;
+  } catch {
+    scripts = void 0;
+  }
+  const makefile = files.get(posix.join(cwd, "Makefile"));
+  const sources = { scripts, rules: makefile === void 0 ? void 0 : makeRules(text(makefile)) };
+  return [...walkCommand(entry, sources, { managers: ["npm", "pnpm", "yarn"], allRecipes: true })].some((step) => step.type === "command" && step.command !== entry && reachesMise(step.command));
 }
 
 // runtime/scripts/commands/apply.ts
@@ -2479,7 +4019,7 @@ function proposedEdit(edit, original) {
   validateData({ type: "object", additionalProperties: false, required: Object.keys(fields), properties: fields }, edit.payload);
   if (edit.operation === "move-rule") {
     const { sourcePath, destinationPath, rule, link, destinationAnchor } = edit.payload;
-    if (sourcePath === destinationPath || ![sourcePath, destinationPath].includes(edit.path) || ![sourcePath, destinationPath].every((path) => extname2(path).toLowerCase() === ".md")) reject("invalid-rule-move", "Rule moves require two distinct Markdown paths.");
+    if (sourcePath === destinationPath || ![sourcePath, destinationPath].includes(edit.path) || ![sourcePath, destinationPath].every((path2) => extname2(path2).toLowerCase() === ".md")) reject("invalid-rule-move", "Rule moves require two distinct Markdown paths.");
     if (!rule.endsWith("\n") || !isMarkdownLinkLine(link)) reject("invalid-rule-move", "Supply a complete newline-terminated rule block and an exact Markdown link line.");
     if (edit.path === sourcePath) {
       if (original === null) reject("missing-original", "The source rule must exist.");
@@ -2537,14 +4077,14 @@ function proposedEdit(edit, original) {
   const newline = original.includes("\r\n") ? "\r\n" : "\n";
   return original + (original && !original.endsWith("\n") ? newline : "") + edit.payload.line + newline;
 }
-function exactDiff(path, original, proposed) {
+function exactDiff(path2, original, proposed) {
   if (original === proposed) return "";
   const lines = (text2) => text2 === null ? [] : text2.match(/[^\n]*\n|[^\n]+$/g) ?? [];
   const before = lines(original);
   const after = lines(proposed);
   const output = [
-    `--- ${original === null ? "/dev/null" : "a/" + path}`,
-    `+++ ${proposed === null ? "/dev/null" : "b/" + path}`,
+    `--- ${original === null ? "/dev/null" : "a/" + path2}`,
+    `+++ ${proposed === null ? "/dev/null" : "b/" + path2}`,
     `@@ -${before.length ? 1 : 0},${before.length} +${after.length ? 1 : 0},${after.length} @@`
   ];
   for (const [prefix, content] of [["-", before], ["+", after]]) {
@@ -2860,22 +4400,22 @@ var findings_schema_default = {
 
 // runtime/scripts/commands/findings.ts
 var stageOutcomes = { audit: ["starting-checks"], foundation: ["journey", "foundation-review"] };
-function invalid(code, message, path) {
-  throw new CommandError("failed", [{ code, message, path, fix: "Regenerate findings for the reviewed target, scope and selections." }]);
+function invalid(code, message, path2) {
+  throw new CommandError("failed", [{ code, message, path: path2, fix: "Regenerate findings for the reviewed target, scope and selections." }]);
 }
 async function validateFindings(findings, target, deletionScope = []) {
   validateData(findings_schema_default, findings);
   for (const collection of ["sources", "findings", "execution"]) validateIds(findings[collection], `$/` + collection);
   if (findings.target.root !== target.root || findings.target.mode !== target.mode) invalid("target-mismatch", "Reviewed identity differs from the selected target.", "$/target");
   if (target.mode === "workspace" && findings.target.revision !== null) invalid("target-mismatch", "A draft workspace has no Git revision.", "$/target/revision");
-  for (const path of findings.reviewedScope) {
-    const deleted = deletionScope.find((entry) => entry.path === path);
-    await resolveFilePath(target.root, path, deleted?.resolvedPath, deleted !== void 0);
+  for (const path2 of findings.reviewedScope) {
+    const deleted = deletionScope.find((entry) => entry.path === path2);
+    await resolveFilePath(target.root, path2, deleted?.resolvedPath, deleted !== void 0);
   }
   for (const finding of findings.findings) {
     if (!finding.files.length && finding.command === null) invalid("missing-location", "A finding needs files or a failing command.", finding.id);
-    for (const path of [...finding.scope, ...finding.files]) {
-      if (!findings.reviewedScope.includes(path)) invalid("scope-mismatch", "Finding paths must be inside the reviewed file scope.", finding.id);
+    for (const path2 of [...finding.scope, ...finding.files]) {
+      if (!findings.reviewedScope.includes(path2)) invalid("scope-mismatch", "Finding paths must be inside the reviewed file scope.", finding.id);
     }
     for (const id of finding.sourceIds) {
       if (!findings.sources.some((source) => source.id === id)) invalid("unknown-source", `Unknown source ID: ${id}`, finding.id);
@@ -2891,10 +4431,10 @@ async function validateFindings(findings, target, deletionScope = []) {
 
 // runtime/scripts/lib/check-integration.ts
 import { basename as basename2 } from "node:path";
-function reject2(path) {
+function reject2(path2) {
   throw new CommandError("failed", [{
     code: "ignored-check-failure",
-    path,
+    path: path2,
     message: "Check integration must preserve failures. Use simple commands joined with && and disable failure-tolerance settings.",
     fix: "Review selected command paths and failure-preserving commands, use JSON syntax for marked CI edits, and prove exit codes in disposable controls."
   }]);
@@ -2944,36 +4484,36 @@ function isIndirectExecutable(executable) {
     "start"
   ].includes(name);
 }
-function integrationCommand(text2, path) {
-  if (text2.includes("\r")) reject2(path);
+function integrationCommand(text2, path2) {
+  if (text2.includes("\r")) reject2(path2);
   text2 = text2.replace(/^[ \t\n]+|[ \t\n]+$/g, "");
   let quote = null;
   let word = "";
   const words = [];
   const flush = () => {
-    if (/[|;&`\n]|\$\(/.test(word)) reject2(path);
+    if (/[|;&`\n]|\$\(/.test(word)) reject2(path2);
     if (word) words.push(word);
     word = "";
   };
   for (let i = 0; i < text2.length; i++) {
     const char = text2[i];
-    if ("\\%!'".includes(char) || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(char)) reject2(path);
+    if ("\\%!'".includes(char) || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(char)) reject2(path2);
     if (char === quote) {
-      if (!word || i + 1 < text2.length && !/[ \t\n]/.test(text2[i + 1])) reject2(path);
+      if (!word || i + 1 < text2.length && !/[ \t\n]/.test(text2[i + 1])) reject2(path2);
       quote = null;
       continue;
     }
     if (char === '"') {
-      if (word || i > 0 && !/[ \t\n]/.test(text2[i - 1])) reject2(path);
+      if (word || i > 0 && !/[ \t\n]/.test(text2[i - 1])) reject2(path2);
       quote = char;
       continue;
     }
-    if (char === "`" || char === "$") reject2(path);
+    if (char === "`" || char === "$") reject2(path2);
     if (quote) {
       word += char;
       continue;
     }
-    if (char === "@" && !word && (!words.length || words.at(-1) === "&&")) reject2(path);
+    if (char === "@" && !word && (!words.length || words.at(-1) === "&&")) reject2(path2);
     if (char === "&" && text2[i + 1] === "&") {
       flush();
       words.push("&&");
@@ -2982,64 +4522,64 @@ function integrationCommand(text2, path) {
     }
     if (char === "\n") {
       flush();
-      if (words.at(-1) !== "&&") reject2(path);
+      if (words.at(-1) !== "&&") reject2(path2);
       continue;
     }
-    if ("#|;&<>(){}*?[]~^".includes(char)) reject2(path);
+    if ("#|;&<>(){}*?[]~^".includes(char)) reject2(path2);
     if (char === " " || char === "	") flush();
     else word += char;
   }
-  if (quote) reject2(path);
+  if (quote) reject2(path2);
   flush();
-  if (!words.length || words[0] === "&&" || words.at(-1) === "&&") reject2(path);
+  if (!words.length || words[0] === "&&" || words.at(-1) === "&&") reject2(path2);
   let first = true;
   for (const [index, word2] of words.entries()) {
-    if (word2 === "&&" && words[index - 1] === "&&") reject2(path);
+    if (word2 === "&&" && words[index - 1] === "&&") reject2(path2);
     if (word2 === "&&") {
       first = true;
       continue;
     }
-    if (first && /^[A-Za-z_][A-Za-z0-9_]*=/.test(word2)) reject2(path);
+    if (first && /^[A-Za-z_][A-Za-z0-9_]*=/.test(word2)) reject2(path2);
     if (!first) continue;
     const executable = word2.split(/[\\/]/).at(-1).toLowerCase().replace(/\.(exe|cmd|bat)$/, "");
-    if (isIndirectExecutable(word2)) reject2(path);
+    if (isIndirectExecutable(word2)) reject2(path2);
     const next = words.indexOf("&&", index + 1);
     const args = words.slice(index + 1, next === -1 ? words.length : next);
-    if ((executable === "npx" || executable === "npm" && args.some((arg) => ["exec", "x"].includes(arg))) && args.some((arg) => /^--call(?:=|$)|^-[^-]*c/.test(arg))) reject2(path);
+    if ((executable === "npx" || executable === "npm" && args.some((arg) => ["exec", "x"].includes(arg))) && args.some((arg) => /^--call(?:=|$)|^-[^-]*c/.test(arg))) reject2(path2);
     first = false;
   }
   return words;
 }
-function validateCheckIntegration(path, proposed, selected) {
+function validateCheckIntegration(path2, proposed, selected) {
   if (!selected) return;
-  const packageScript = basename2(path) === "package.json";
-  if (proposed === null || !packageScript && !/\.ya?ml$/i.test(path)) reject2(path);
+  const packageScript = basename2(path2) === "package.json";
+  if (proposed === null || !packageScript && !/\.ya?ml$/i.test(path2)) reject2(path2);
   let document;
   try {
     document = inspectJSON(proposed).value;
   } catch {
-    reject2(path);
+    reject2(path2);
   }
   for (const keys of selected) {
-    if (packageScript ? keys.length !== 2 || keys[0] !== "scripts" : !["run", "script"].includes(keys.at(-1))) reject2(path);
+    if (packageScript ? keys.length !== 2 || keys[0] !== "scripts" : !["run", "script"].includes(keys.at(-1))) reject2(path2);
     let value = document;
     for (const key of keys) {
-      if (value === null || typeof value !== "object" || !Object.hasOwn(value, key)) reject2(path);
+      if (value === null || typeof value !== "object" || !Object.hasOwn(value, key)) reject2(path2);
       if (!packageScript) {
         for (const setting of ["continue-on-error", "allow_failure"]) {
-          if (Object.hasOwn(value, setting) && value[setting] !== false) reject2(path);
+          if (Object.hasOwn(value, setting) && value[setting] !== false) reject2(path2);
         }
       }
       value = value[key];
     }
-    if (typeof value !== "string") reject2(path);
-    integrationCommand(value, path);
+    if (typeof value !== "string") reject2(path2);
+    integrationCommand(value, path2);
   }
 }
 
 // runtime/scripts/commands/apply.ts
-function reject3(code, message, path) {
-  throw new CommandError("failed", [{ code, message, path, fix: "Regenerate the plan from current findings and resolved scope, then review the exact proposed bytes again." }]);
+function reject3(code, message, path2) {
+  throw new CommandError("failed", [{ code, message, path: path2, fix: "Regenerate the plan from current findings and resolved scope, then review the exact proposed bytes again." }]);
 }
 async function input(file) {
   try {
@@ -3075,15 +4615,15 @@ async function prepareChangeSet(options, target) {
   const problems = [];
   for (const entry of plan.reviewedScope) {
     try {
-      const path = await resolveFilePath(target.root, entry.path, entry.resolvedPath, deletionScope.includes(entry));
+      const path2 = await resolveFilePath(target.root, entry.path, entry.resolvedPath, deletionScope.includes(entry));
       if (scope.has(entry.path)) reject3("overlapping-scope", "Reviewed scope paths must be unique.", entry.path);
-      scope.set(entry.path, path);
+      scope.set(entry.path, path2);
     } catch (error) {
       if (!(error instanceof CommandError)) throw error;
       problems.push(...error.problems);
     }
   }
-  if (scope.size !== findings.reviewedScope.length || findings.reviewedScope.some((path) => !scope.has(path))) problems.push({ code: "scope-mismatch", message: "Resolved scope must match reviewed findings scope.", fix: "Review the complete scope again." });
+  if (scope.size !== findings.reviewedScope.length || findings.reviewedScope.some((path2) => !scope.has(path2))) problems.push({ code: "scope-mismatch", message: "Resolved scope must match reviewed findings scope.", fix: "Review the complete scope again." });
   const staged = [];
   const destinations = /* @__PURE__ */ new Set();
   for (const [index, edit] of plan.edits.entries()) {
@@ -3091,10 +4631,10 @@ async function prepareChangeSet(options, target) {
       const finding = findings.findings.find((finding2) => finding2.id === edit.findingId);
       if (!plan.selectedFindingIds.includes(edit.findingId)) reject3("unselected-finding", "Every edit requires a selected finding.", edit.path);
       if (!scope.has(edit.path) || !finding.scope.includes(edit.path)) reject3("scope-mismatch", "Edit is outside its reviewed finding scope.", edit.path);
-      const path = scope.get(edit.path);
-      if (destinations.has(path)) reject3("overlapping-edits", "Use one complete proposed edit per resolved file.", edit.path);
-      destinations.add(path);
-      const bytes = journal ? await journalOriginal(directory, journal, plan, edit, index) : await fileBytes(path);
+      const path2 = scope.get(edit.path);
+      if (destinations.has(path2)) reject3("overlapping-edits", "Use one complete proposed edit per resolved file.", edit.path);
+      destinations.add(path2);
+      const bytes = journal ? await journalOriginal(directory, journal, plan, edit, index) : await fileBytes(path2);
       if ((bytes === null ? null : hashBytes(bytes)) !== edit.originalHash) reject3("changed-precondition", "Original file bytes no longer match review.", edit.path);
       let original = null;
       try {
@@ -3114,7 +4654,7 @@ async function prepareChangeSet(options, target) {
         proposedHash: edit.proposedHash,
         proposedContent: proposed,
         originalBytes: bytes,
-        resolvedPath: path,
+        resolvedPath: path2,
         diff: exactDiff(edit.path, original, proposed)
       });
     } catch (error) {
@@ -3192,9 +4732,9 @@ async function run2(options) {
   } };
   if (journal) {
     const state = await inspectJournal(journal);
-    if (state.conflicting.length) return { inputs, status: "blocked", problems: state.conflicting.map((path) => ({
+    if (state.conflicting.length) return { inputs, status: "blocked", problems: state.conflicting.map((path2) => ({
       code: "user-change",
-      path,
+      path: path2,
       message: "Target bytes conflict with the recorded edit state.",
       fix: "Review the user change before continuing."
     })), data: state };
@@ -3204,12 +4744,12 @@ async function run2(options) {
 }
 
 // runtime/scripts/commands/project.ts
-function block(code, message, path) {
-  throw new CommandError("blocked", [{ code, message, path, fix: "Inspect the retained scratch plan and project, resolve the conflict and resume the unchanged approved plan." }]);
+function block(code, message, path2) {
+  throw new CommandError("blocked", [{ code, message, path: path2, fix: "Inspect the retained scratch plan and project, resolve the conflict and resume the unchanged approved plan." }]);
 }
-async function exists(path) {
+async function exists(path2) {
   try {
-    return await lstat3(path);
+    return await lstat3(path2);
   } catch (error) {
     if (error.code === "ENOENT") return null;
     throw error;
@@ -3219,14 +4759,25 @@ async function inventory(root, files, directories, gitAllowed = false, temporari
   if (!await exists(root)) return;
   async function visit(directory, prefix = "") {
     for (const entry of await readdir4(directory, { withFileTypes: true })) {
-      const path = prefix + entry.name;
-      if (temporaries.includes(join8(root, path)) && entry.isFile()) continue;
-      if (gitAllowed && path === ".git" && entry.isDirectory()) continue;
-      if (entry.isDirectory() && directories.has(path)) await visit(join8(directory, entry.name), path + "/");
-      else if (!entry.isFile() || !files.has(path)) block("destination-collision", "Unrelated paths block project creation.", path);
+      const path2 = prefix + entry.name;
+      if (temporaries.includes(join8(root, path2)) && entry.isFile()) continue;
+      if (gitAllowed && path2 === ".git" && entry.isDirectory()) continue;
+      if (entry.isDirectory() && directories.has(path2)) await visit(join8(directory, entry.name), path2 + "/");
+      else if (!entry.isFile() || !files.has(path2)) block("destination-collision", "Unrelated paths block project creation.", path2);
     }
   }
   await visit(root);
+}
+function assessScaffold(contents, commands) {
+  const assessment = assessMise(contents);
+  const problems = assessment.findings.filter((finding) => finding.severity === "error").map(findingProblem);
+  for (const command of commands) {
+    if (nativeCommandReachesMise(command, contents)) {
+      problems.push({ code: "native-requires-mise", path: `$/commands/${command.id}`, message: `Command ${command.id} calls mise, so the project would not run without it.`, fix: "Declare the native command that the mise task wraps." });
+    }
+  }
+  if (problems.length) throw new CommandError("blocked", problems);
+  return assessment;
 }
 async function run3(options) {
   if (!options.workspace || !options.plan) throw new CommandError("usage-error", [{ code: "missing-project-input", message: "project create requires --workspace and --plan.", fix: "Select the existing idea workspace and reviewed creation plan." }]);
@@ -3250,17 +4801,17 @@ async function run3(options) {
   if (changeSet.planDigest !== plan.changeSetDigest || findings.stage !== "foundation" || staged.some((edit) => edit.originalHash !== null || edit.proposedContent === null || changeSet.edits.find((item) => item.id === edit.id).operation !== "create")) {
     block("invalid-scaffold", "Creation requires the reviewed foundation findings and complete create-only file payloads.");
   }
-  for (const path of [plan.visionPath, plan.glossaryPath].filter(Boolean)) {
-    if (!staged.some((edit) => edit.path === path && edit.proposedContent.trim())) block("missing-approved-document", "The approved vision and any confirmed glossary must be in the same change set.", path);
+  for (const path2 of [plan.visionPath, plan.glossaryPath].filter(Boolean)) {
+    if (!staged.some((edit) => edit.path === path2 && edit.proposedContent.trim())) block("missing-approved-document", "The approved vision and any confirmed glossary must be in the same change set.", path2);
   }
   const files = new Set(staged.map((edit) => edit.path));
   const directories = /* @__PURE__ */ new Set();
-  for (const path of files) {
-    if (path.split(/[\\/]/).includes(".git")) block("invalid-scaffold", "Git metadata is created only by git init.", path);
-    if (path !== path.split("/").filter((part) => part && part !== ".").join("/") || path.includes("\\")) block("unsupported-path", "Scaffold paths require canonical forward-slash names.", path);
-    for (let directory2 = dirname7(path); directory2 !== "."; directory2 = dirname7(directory2)) directories.add(directory2);
+  for (const path2 of files) {
+    if (path2.split(/[\\/]/).includes(".git")) block("invalid-scaffold", "Git metadata is created only by git init.", path2);
+    if (path2 !== path2.split("/").filter((part) => part && part !== ".").join("/") || path2.includes("\\")) block("unsupported-path", "Scaffold paths require canonical forward-slash names.", path2);
+    for (let directory2 = dirname7(path2); directory2 !== "."; directory2 = dirname7(directory2)) directories.add(directory2);
   }
-  if ([...files].some((path) => directories.has(path))) block("invalid-scaffold", "A scaffold file cannot also be a parent directory.");
+  if ([...files].some((path2) => directories.has(path2))) block("invalid-scaffold", "A scaffold file cannot also be a parent directory.");
   validateIds([...plan.prerequisites, ...plan.setupCommands, plan.journeyCommand], "$/commands");
   if ([...plan.prerequisites, ...plan.setupCommands, plan.journeyCommand].some((command) => !Number.isSafeInteger(command.timeoutMs) || command.timeoutMs <= 0)) block("invalid-command", "Commands require positive safe-integer timeouts.");
   for (const command of [...plan.setupCommands, plan.journeyCommand]) {
@@ -3268,6 +4819,7 @@ async function run3(options) {
     if (cwd !== destination && !directories.has(command.cwd)) block("invalid-command-directory", "Command directory must belong to the reviewed scaffold.", command.cwd);
     await selectCommand(command.executable, command.args);
   }
+  const mise = files.has("mise.toml") ? { mise: assessScaffold(new Map(staged.map((edit) => [edit.path, edit.proposedContent])), [...plan.setupCommands, plan.journeyCommand]) } : {};
   const directory = await scratchDirectory(target, planDigest);
   const recoveryPath = join8(directory, "creation.json");
   const bytes = await fileBytes(recoveryPath);
@@ -3310,20 +4862,20 @@ async function run3(options) {
   }
   const scratch = await createScratch(workspace);
   for (const edit of staged) {
-    const path = await resolveFilePath(scratch, edit.path);
-    await mkdir4(dirname7(path), { recursive: true });
-    await writeFile2(path, edit.proposedContent, { flag: "wx" });
+    const path2 = await resolveFilePath(scratch, edit.path);
+    await mkdir4(dirname7(path2), { recursive: true });
+    await writeFile2(path2, edit.proposedContent, { flag: "wx" });
   }
   const diff = staged.map((edit) => edit.diff).join("");
   const inputs = { workspace, plan: options.plan };
-  if (options["dry-run"]) return { inputs, data: { dryRun: true, planDigest, destination, scratch, diff, prerequisiteResults, setupCommands: plan.setupCommands, journeyCommand: plan.journeyCommand } };
+  if (options["dry-run"]) return { inputs, data: { dryRun: true, planDigest, destination, scratch, diff, prerequisiteResults, setupCommands: plan.setupCommands, journeyCommand: plan.journeyCommand, ...mise } };
   const recovery = previous ?? { schemaVersion: 1, planDigest, destination, directories: ["", ...directories].sort((a, b) => a.split("/").length - b.split("/").length), gitStarted: false, gitComplete: false, commandsStarted: false, commands: [] };
   const save = () => saveRecovery(recoveryPath, recovery);
   try {
     await save();
-    for (const path of recovery.directories) {
-      const resolved = await resolvePath(destination, path || ".");
-      if (resolved !== join8(destination, path)) block("changed-directory", "Creation directory resolution changed.", path);
+    for (const path2 of recovery.directories) {
+      const resolved = await resolvePath(destination, path2 || ".");
+      if (resolved !== join8(destination, path2)) block("changed-directory", "Creation directory resolution changed.", path2);
       try {
         await mkdir4(resolved);
       } catch (error) {
@@ -3383,7 +4935,8 @@ async function run3(options) {
         prerequisiteResults,
         commands: recovery.commands,
         verified,
-        pending: ["maintained enforcement (T3.4)", "portable maintenance (Phase 3a)"]
+        pending: ["maintained enforcement (T3.4)", "portable maintenance (Phase 3a)"],
+        ...mise
       }
     };
   } catch (error) {
@@ -3396,9 +4949,9 @@ import { readFile as readFile8, stat as stat9, writeFile as writeFile3 } from "n
 import { basename as basename3, join as join10, relative as relative7, resolve as resolve8 } from "node:path";
 
 // runtime/scripts/lib/glob.ts
-import { posix, win32 as win322 } from "node:path";
+import { posix as posix2, win32 as win322 } from "node:path";
 function pathGlob(pattern) {
-  if (!pattern || pattern.includes("\0") || pattern.includes("\\") || posix.isAbsolute(pattern) || win322.isAbsolute(pattern) || /^[A-Za-z]:/.test(pattern) || pattern.split("/").some((part) => !part || part === "." || part === "..") || /[\[\]{}()!]/u.test(pattern) || pattern.split("/").some((part) => part.includes("**") && part !== "**")) {
+  if (!pattern || pattern.includes("\0") || pattern.includes("\\") || posix2.isAbsolute(pattern) || win322.isAbsolute(pattern) || /^[A-Za-z]:/.test(pattern) || pattern.split("/").some((part) => !part || part === "." || part === "..") || /[\[\]{}()!]/u.test(pattern) || pattern.split("/").some((part) => part.includes("**") && part !== "**")) {
     throw new CommandError("failed", [{ code: "invalid-glob", path: pattern, message: "Expected a relative forward-slash path using only * and ? within segments, or ** as a whole segment.", fix: "Remove unsupported glob syntax, absolute paths and traversal." }]);
   }
   const states = [[]];
@@ -3430,9 +4983,9 @@ function pathGlob(pattern) {
 function accepts(symbol, character) {
   return symbol === "any" || (symbol === "segment" ? character !== "/" : symbol === character);
 }
-function validPath(path) {
-  if (!path) return false;
-  const segments = path.split("/");
+function validPath(path2) {
+  if (!path2) return false;
+  const segments = path2.split("/");
   for (const segment of segments) {
     if (!segment || segment === "." || segment === "..") return false;
   }
@@ -3447,15 +5000,15 @@ function addClosure(states, state, target, seen, stamp) {
     if (edges[index].symbol === null) addClosure(states, edges[index].to, target, seen, stamp);
   }
 }
-function matchesPath(glob, path) {
-  if (!validPath(path)) return false;
+function matchesPath(glob, path2) {
+  if (!validPath(path2)) return false;
   const { states, end } = glob;
   const seen = new Uint8Array(states.length);
   let stamp = 1;
   let active = [];
   let next = [];
   addClosure(states, 0, active, seen, stamp);
-  for (const character of path) {
+  for (const character of path2) {
     stamp = stamp === 255 ? 1 : stamp + 1;
     if (stamp === 1) seen.fill(0);
     next.length = 0;
@@ -3479,8 +5032,8 @@ function matchesPath(glob, path) {
 // runtime/scripts/commands/contract.ts
 import { readFile as readFile7, readdir as readdir5, stat as stat8 } from "node:fs/promises";
 import { dirname as dirname8, join as join9, relative as relative6, resolve as resolve7, sep as sep3 } from "node:path";
-function reject4(code, path, message, status = "failed") {
-  throw new CommandError(status, [{ code, path, message, fix: "Review the version 1 project contract and its authoritative source pointers." }]);
+function reject4(code, path2, message, status = "failed") {
+  throw new CommandError(status, [{ code, path: path2, message, fix: "Review the version 1 project contract and its authoritative source pointers." }]);
 }
 async function packageManifestPath(root, cwd, name) {
   let directory = cwd;
@@ -3516,18 +5069,18 @@ async function leafCommand(root, command, stack = [], discovery = false) {
     else if (args[0] === "run" && (args.length === 2 || discovery && args.length >= 2)) script = args[1];
     else if (args.length === 1 && ["--version", "-v"].includes(args[0])) return;
     else reject4("unsupported-leaf", executable, "Package script leaves support run <script>, lifecycle aliases and --version only.");
-    const path = await packageManifestPath(root, cwd, name);
-    const packageDirectory = dirname8(path);
-    configPaths.push(path);
-    const scripts = inspectJSON(await readFile7(path, "utf8")).value.scripts ?? {};
-    if (typeof scripts[script] !== "string") reject4("missing-script", path, `Missing package script: ${script}`);
-    const key = `${path}:${script}`;
-    if (stack.includes(key)) reject4("recursive-check", path, "Package script graph contains a cycle.");
+    const path2 = await packageManifestPath(root, cwd, name);
+    const packageDirectory = dirname8(path2);
+    configPaths.push(path2);
+    const scripts = inspectJSON(await readFile7(path2, "utf8")).value.scripts ?? {};
+    if (typeof scripts[script] !== "string") reject4("missing-script", path2, `Missing package script: ${script}`);
+    const key = `${path2}:${script}`;
+    if (stack.includes(key)) reject4("recursive-check", path2, "Package script graph contains a cycle.");
     for (const id of [`pre${script}`, script, `post${script}`]) {
       if (scripts[id] === void 0) continue;
       let words;
       try {
-        words = integrationCommand(scripts[id], path);
+        words = integrationCommand(scripts[id], path2);
       } catch (error) {
         if (!discovery) throw error;
         continue;
@@ -3590,9 +5143,9 @@ async function checkCommandPaths(target, checks, paths = [], cache) {
       const arguments_ = [...command.args, ...command.versionArgs ?? []].map((arg) => arg.startsWith("-") ? arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : "" : arg);
       return [...executable, ...arguments_].filter(Boolean).flatMap((input2) => [resolve8(target.root, command.cwd, input2), resolve8(cwd, input2)]);
     }))).flat();
-    const internal = [...resolved.configPaths, ...named].filter((path) => isInside(target.root, path));
-    const actual = await Promise.all(internal.map((path) => resolvePath(target.root, relative7(target.root, path) || ".", void 0, true)));
-    return [check, [...new Set([...internal, ...actual].filter((path) => isInside(target.root, path)).map((path) => relative7(target.root, path).split("\\").join("/")).flatMap((path) => [...known].filter((file) => file === path || file.startsWith(path ? `${path}/` : ""))))]];
+    const internal = [...resolved.configPaths, ...named].filter((path2) => isInside(target.root, path2));
+    const actual = await Promise.all(internal.map((path2) => resolvePath(target.root, relative7(target.root, path2) || ".", void 0, true)));
+    return [check, [...new Set([...internal, ...actual].filter((path2) => isInside(target.root, path2)).map((path2) => relative7(target.root, path2).split("\\").join("/")).flatMap((path2) => [...known].filter((file) => file === path2 || file.startsWith(path2 ? `${path2}/` : ""))))]];
   })));
 }
 async function checkInputState(target, plan, planPath, cache) {
@@ -3602,7 +5155,7 @@ async function checkInputState(target, plan, planPath, cache) {
   const files = stateCache.files ?? (stateCache.files = await repoFiles(target.root));
   const declaredPaths = [...scopes.filter((scope) => !/[*?]/.test(scope)), ...plan.acceptanceSources.map((source) => source.path)];
   const commandPaths = await checkCommandPaths(target, plan.checks, [], stateCache);
-  const paths = [...declaredPaths, ...[...commandPaths.values()].flat(), ...files.filter((path) => globs.some((glob) => matchesPath(glob, path)))];
+  const paths = [...declaredPaths, ...[...commandPaths.values()].flat(), ...files.filter((path2) => globs.some((glob) => matchesPath(glob, path2)))];
   const baseCommit = stateCache.head !== void 0 ? stateCache.head : (() => {
     const head = readGit(target.root, ["rev-parse", "--verify", "HEAD"]);
     stateCache.head = head.status === 0 ? head.stdout.trim() : null;
@@ -3645,10 +5198,10 @@ async function run4(options) {
   const problems = [];
   const problem = (code, message) => problems.push({ code, message, fix: "Review the check plan and capture the required evidence against the correct state." });
   for (const source of plan.acceptanceSources) {
-    const path2 = await resolvePath(target.root, source.path);
+    const path3 = await resolvePath(target.root, source.path);
     let bytes;
     try {
-      bytes = await readFile8(path2);
+      bytes = await readFile8(path3);
     } catch {
       problem("acceptance-source-unavailable", `Source ${source.id} is unavailable.`);
       continue;
@@ -3801,1522 +5354,167 @@ async function run4(options) {
     journeyCoverage,
     limitations: ["Capture compares declared inputs only before and after the run; changes restored before completion are not detected. Outside dependencies require separate live probe record and compare evidence."]
   };
-  const path = join10(directory, "checks.json");
-  await writeFile3(path, JSON.stringify(data, null, 2) + "\n", { flag: "wx" });
-  return { status, problems, inputs: { repo: target.root, plan: options.plan, phase }, data: { ...data, path } };
+  const path2 = join10(directory, "checks.json");
+  await writeFile3(path2, JSON.stringify(data, null, 2) + "\n", { flag: "wx" });
+  return { status, problems, inputs: { repo: target.root, plan: options.plan, phase }, data: { ...data, path: path2 } };
 }
 
-// runtime/scripts/commands/mise-check.ts
+// runtime/scripts/lib/mise-files.ts
 import { readdir as readdir6, readFile as readFile9 } from "node:fs/promises";
 import { join as join11 } from "node:path";
-
-// node_modules/smol-toml/dist/error.js
-function getLineColFromPtr(string, ptr) {
-  let lines = string.slice(0, ptr).split(/\r?\n/);
-  return [lines.length, lines.pop().length + 1];
-}
-function makeCodeBlock(string, line, column) {
-  let lines = string.split(/\r?\n/);
-  let codeblock = "";
-  let numberLen = (Math.log10(line + 1) | 0) + 1;
-  for (let i = line - 1; i <= line + 1; i++) {
-    let l3 = lines[i - 1];
-    if (!l3)
-      continue;
-    codeblock += i.toString().padEnd(numberLen, " ");
-    codeblock += ":  ";
-    codeblock += l3;
-    codeblock += "\n";
-    if (i === line) {
-      codeblock += " ".repeat(numberLen + column + 2);
-      codeblock += "^\n";
-    }
-  }
-  return codeblock;
-}
-var TomlError = class _TomlError extends Error {
-  line;
-  column;
-  codeblock;
-  constructor(message, options) {
-    const [line, column] = getLineColFromPtr(options.toml, options.ptr);
-    const codeblock = makeCodeBlock(options.toml, line, column);
-    super(`Invalid TOML document: ${message}
-
-${codeblock}`, options);
-    this.line = line;
-    this.column = column;
-    this.codeblock = codeblock;
-  }
-  /** @internal */
-  static x(message, ctx, ptr) {
-    throw new _TomlError(message, { toml: ctx.s, ptr: ptr ?? ctx.p });
-  }
-};
-
-// node_modules/smol-toml/dist/primitive.js
-function parseString(ctx) {
-  let startPtr = ctx.p;
-  let c = ctx.s.charCodeAt(ctx.p++);
-  let first = c;
-  let isLiteral = c === 39;
-  let isMultiline = c === ctx.s.charCodeAt(ctx.p) && c === ctx.s.charCodeAt(ctx.p + 1);
-  if (isMultiline) {
-    if ((c = ctx.s.charCodeAt(ctx.p += 2)) === 10)
-      ctx.p++;
-    else if (c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)
-      ctx.p += 2;
-  }
-  let parsed = "";
-  let sliceStart = ctx.p;
-  let state = 0;
-  for (; ctx.p < ctx.s.length; ctx.p++) {
-    c = ctx.s.charCodeAt(ctx.p);
-    if (isMultiline && (c === 10 || c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)) {
-      state = state && 3;
-    } else if (c < 32 && c !== 9 || c === 127) {
-      TomlError.x("control characters are not allowed in strings", ctx);
-    } else if ((!state || state === 3) && c === first && (!isMultiline || ctx.s.charCodeAt(ctx.p + 1) === first && ctx.s.charCodeAt(ctx.p + 2) === first)) {
-      if (isMultiline) {
-        if (ctx.s.charCodeAt(ctx.p + 3) === first)
-          ctx.p++;
-        if (ctx.s.charCodeAt(ctx.p + 3) === first)
-          ctx.p++;
-      }
-      if (!state) {
-        let s = ctx.s.slice(sliceStart, ctx.p);
-        parsed = parsed ? parsed + s : s;
-      }
-      ctx.p += isMultiline ? 3 : 1;
-      return parsed;
-    } else if (!state) {
-      if (!isLiteral && c === 92) {
-        parsed += ctx.s.slice(sliceStart, sliceStart = ctx.p);
-        state = 1;
-      }
-    } else if (state === 1) {
-      if (c === 120 || c === 117 || c === 85) {
-        let errPtr = ctx.p++ - 1;
-        let value = 0;
-        let len = c === 120 ? 2 : c === 117 ? 4 : 8;
-        for (let j2 = 0; j2 < len; j2++, ctx.p++) {
-          let hex = ctx.s.charCodeAt(ctx.p);
-          let digit = (
-            /* 0-9 */
-            hex >= 48 && hex <= 57 ? hex - 48 : (
-              /* A-F */
-              hex >= 65 && hex <= 70 ? hex - 65 + 10 : (
-                /* a-f */
-                hex >= 97 && hex <= 102 ? hex - 97 + 10 : -1
-              )
-            )
-          );
-          if (digit < 0)
-            TomlError.x("invalid non-hex character in unicode escape", ctx);
-          value = value << 4 | digit;
-        }
-        if (value < 0 || value > 1114111 || value >= 55296 && value <= 57343) {
-          TomlError.x("invalid unicode escape", ctx, errPtr);
-        }
-        parsed += String.fromCodePoint(value);
-        sliceStart = ctx.p--;
-        state = 0;
-      } else if (isMultiline && (c === 32 || c === 9)) {
-        state = 2;
-      } else {
-        if (c === 98)
-          parsed += "\b";
-        else if (c === 116)
-          parsed += "	";
-        else if (c === 110)
-          parsed += "\n";
-        else if (c === 102)
-          parsed += "\f";
-        else if (c === 114)
-          parsed += "\r";
-        else if (c === 101)
-          parsed += "\x1B";
-        else if (c === 34)
-          parsed += '"';
-        else if (c === 92)
-          parsed += "\\";
-        else
-          TomlError.x("unrecognised escape sequence", ctx);
-        sliceStart = ctx.p + 1;
-        state = 0;
-      }
-    } else if (c !== 32 && c !== 9) {
-      if (state === 2)
-        TomlError.x("invalid escape: only line-ending whitespace may be escaped", ctx, sliceStart);
-      state = !isLiteral && c === 92 ? 1 : 0;
-      sliceStart = ctx.p;
-    }
-  }
-  TomlError.x("unfinished string", ctx, startPtr);
-}
-
-// node_modules/smol-toml/dist/date.js
-var DATE_TIME_RE = /^(\d{4}-\d{2}-\d{2})?[Tt ]?(?:(\d{2}):\d{2}(?::\d{2}(?:\.\d+)?)?)?(Z|z|[-+]\d{2}:\d{2})?$/i;
-var TomlDate = class _TomlDate extends Date {
-  #hasDate = false;
-  #hasTime = false;
-  #offset = null;
-  constructor(date, fasttype, unsafeDelim) {
-    let hasDate = true;
-    let hasTime = true;
-    let offset = "Z";
-    let c;
-    if (typeof date === "string") {
-      if (fasttype)
-        prep: {
-          if (fasttype < 3) {
-            if (+date.slice(11, 13) > 23) {
-              date = "";
-              break prep;
-            }
-            if (fasttype === 2) {
-              offset = null;
-              date += "Z";
-            } else if ((c = date.charCodeAt(date.length - 1)) !== 90 && c !== 122) {
-              offset = date.slice(date.length - 6);
-            }
-            if (unsafeDelim)
-              date = date.slice(0, 10) + "T" + date.slice(11);
-          } else if (fasttype === 4) {
-            date = +date.slice(0, 2) > 23 ? "" : `0000-01-01T${date}Z`;
-          }
-          hasDate = fasttype !== 4;
-          hasTime = fasttype !== 3;
-        }
-      else {
-        let match = date.match(DATE_TIME_RE);
-        if (match) {
-          if (!match[1]) {
-            hasDate = false;
-            date = `0000-01-01T${date}`;
-          }
-          hasTime = !!match[2];
-          hasTime && date[10] === " " && (date = date.replace(" ", "T"));
-          if (match[2] && +match[2] > 23) {
-            date = "";
-          } else {
-            offset = match[3] || null;
-            if (!offset && hasTime)
-              date += "Z";
-          }
-        } else {
-          date = "";
-        }
-      }
-    }
-    super(date);
-    if (!isNaN(this.getTime())) {
-      this.#hasDate = hasDate;
-      this.#hasTime = hasTime;
-      this.#offset = offset;
-    }
-  }
-  isDateTime() {
-    return this.#hasDate && this.#hasTime;
-  }
-  isLocal() {
-    return !this.#hasDate || !this.#hasTime || !this.#offset;
-  }
-  isDate() {
-    return this.#hasDate && !this.#hasTime;
-  }
-  isTime() {
-    return this.#hasTime && !this.#hasDate;
-  }
-  isValid() {
-    return this.#hasDate || this.#hasTime;
-  }
-  toISOString() {
-    let iso = super.toISOString();
-    if (this.isDate())
-      return iso.slice(0, 10);
-    if (this.isTime())
-      return iso.slice(11, 23);
-    if (this.#offset === null)
-      return iso.slice(0, -1);
-    if (this.#offset === "Z" || this.#offset === "z")
-      return iso;
-    let offset = +this.#offset.slice(1, 3) * 60 + +this.#offset.slice(4, 6);
-    offset = this.#offset[0] === "-" ? offset : -offset;
-    let offsetDate = new Date(this.getTime() - offset * 6e4);
-    return offsetDate.toISOString().slice(0, -1) + this.#offset;
-  }
-  static wrapAsOffsetDateTime(jsDate, offset = "Z") {
-    let date = new _TomlDate(jsDate);
-    date.#offset = offset;
-    return date;
-  }
-  static wrapAsLocalDateTime(jsDate) {
-    let date = new _TomlDate(jsDate);
-    date.#offset = null;
-    return date;
-  }
-  static wrapAsLocalDate(jsDate) {
-    let date = new _TomlDate(jsDate);
-    date.#hasTime = false;
-    date.#offset = null;
-    return date;
-  }
-  static wrapAsLocalTime(jsDate) {
-    let date = new _TomlDate(jsDate);
-    date.#hasDate = false;
-    date.#offset = null;
-    return date;
-  }
-};
-
-// node_modules/smol-toml/dist/extract.js
-function isDigit(char, base = 10) {
-  return base === 16 ? char > 47 && char < 58 || char > 64 && char < 71 || char > 96 && char < 103 : char > 47 && char < 48 + base;
-}
-function isEndOfValue(char, delim) {
-  return char === 32 || char === 9 || char === 10 || char === 13 || // Structure end or next value delimiter
-  delim && (char === delim || char === 44) || // Comment
-  char === 35;
-}
-function extractValue(ctx, end) {
-  let errPtr = ctx.p;
-  let c = ctx.s.charCodeAt(ctx.p);
-  if (c === 91 || c === 123) {
-    ctx.d-- || TomlError.x("document contains excessively nested structures. aborting.", ctx);
-    let value = c === 91 ? parseArray(ctx) : parseInlineTable(ctx);
-    ctx.d++;
-    return value;
-  }
-  if (c === 34 || c === 39) {
-    return parseString(ctx);
-  }
-  if (c === 116) {
-    if (ctx.s.charCodeAt(++ctx.p) !== 114 || ctx.s.charCodeAt(++ctx.p) !== 117 || ctx.s.charCodeAt(++ctx.p) !== 101)
-      TomlError.x("invalid value", ctx, errPtr);
-    return ctx.p++, true;
-  }
-  if (c === 102) {
-    if (ctx.s.charCodeAt(++ctx.p) !== 97 || ctx.s.charCodeAt(++ctx.p) !== 108 || ctx.s.charCodeAt(++ctx.p) !== 115 || ctx.s.charCodeAt(++ctx.p) !== 101)
-      TomlError.x("invalid value", ctx, errPtr);
-    return ctx.p++, false;
-  }
-  if (c === 43 || c === 45) {
-    return parseNumber(ctx, ctx.p, ctx.s.charCodeAt(++ctx.p), 44 - c, end);
-  }
-  if (ctx.s.charCodeAt(ctx.p + 4) === 45 && ctx.s.charCodeAt(ctx.p + 7) === 45) {
-    return parseDate(ctx, c, end);
-  }
-  if (ctx.s.charCodeAt(ctx.p + 2) === 58) {
-    return parseTime(ctx, c, end);
-  }
-  return parseNumber(ctx, ctx.p, c, 0, end);
-}
-function parseNumber(ctx, startPtr, startChr, sign, endChr) {
-  let c = startChr;
-  let state = 0;
-  let hasUnderscores = false;
-  if (c === 105) {
-    if (ctx.s.charCodeAt(++ctx.p) !== 110 || ctx.s.charCodeAt(++ctx.p) !== 102)
-      TomlError.x("invalid value", ctx, startPtr);
-    return ctx.p++, (sign || 1) / 0;
-  }
-  if (c === 110) {
-    if (ctx.s.charCodeAt(++ctx.p) !== 97 || ctx.s.charCodeAt(++ctx.p) !== 110)
-      TomlError.x("invalid value", ctx, startPtr);
-    return ctx.p++, NaN;
-  }
-  if (c === 48) {
-    if (++ctx.p >= ctx.s.length || isEndOfValue(c = ctx.s.charCodeAt(ctx.p), endChr))
-      return ctx.bi === true ? 0n : 0;
-    if (!sign) {
-      if (c === 120)
-        return parseIntegerBaseN(ctx, startPtr, 16, endChr);
-      else if (c === 98)
-        return parseIntegerBaseN(ctx, startPtr, 2, endChr);
-      else if (c === 111)
-        return parseIntegerBaseN(ctx, startPtr, 8, endChr);
-    }
-    if (c === 46)
-      state = 2;
-    else if (c === 101 || c === 69)
-      state = 4;
-    else
-      TomlError.x("illegal leading zero", ctx, startPtr);
-  } else if (!isDigit(c))
-    TomlError.x("invalid value", ctx, startPtr);
-  while (++ctx.p < ctx.s.length && (c = ctx.s.charCodeAt(ctx.p), !isEndOfValue(c, endChr))) {
-    if (!state)
-      state = 1;
-    if (c === 95) {
-      if (!(state & 1))
-        TomlError.x("illegal underscore", ctx);
-      state += 11;
-      hasUnderscores = true;
-    } else if (state === 1 && c === 46)
-      state = 2;
-    else if ((state === 1 || state === 3) && (c === 101 || c === 69))
-      state = 4;
-    else if (state === 4 && (c === 43 || c === 45)) {
-      state = 6;
-    } else if (!isDigit(c))
-      TomlError.x(`illegal character in numeric literal`, ctx);
-    else if (state > 9)
-      state -= 11;
-    else if (!(state & 1))
-      state++;
-  }
-  if (!state) {
-    let val = (startChr - 48) * (sign || 1);
-    return ctx.bi === true ? BigInt(val) : val;
-  }
-  if (!(state & 1))
-    TomlError.x("unfinished numeric value", ctx, startPtr);
-  let str = ctx.s.slice(startPtr, ctx.p);
-  if (hasUnderscores)
-    str = str.replaceAll("_", "");
-  return state > 1 ? parseFloat(str) : parseInteger(ctx, str, 10, startPtr);
-}
-function parseIntegerBaseN(ctx, startPtr, base, endChr) {
-  let c, underscore = 1;
-  while (++ctx.p < ctx.s.length && (c = ctx.s.charCodeAt(ctx.p), !isEndOfValue(c, endChr))) {
-    if (c === 95) {
-      if (underscore & 1)
-        TomlError.x("illegal underscore", ctx);
-      underscore = 3;
-    } else if (!isDigit(c, base))
-      TomlError.x(`illegal character in numeric literal`, ctx);
-    else if (underscore & 1)
-      underscore--;
-  }
-  if (underscore & 1)
-    TomlError.x("unfinished numeric value", ctx);
-  let str = ctx.s.slice(startPtr + 2, ctx.p);
-  if (underscore)
-    str = str.replaceAll("_", "");
-  return parseInteger(ctx, str, base, startPtr);
-}
-function parseInteger(ctx, str, base, startPtr) {
-  if (ctx.bi !== true)
-    int: {
-      let val = parseInt(str, base);
-      if (!Number.isSafeInteger(val)) {
-        if (ctx.bi)
-          break int;
-        TomlError.x("integer value cannot be represented losslessly", ctx, startPtr);
-      }
-      return val;
-    }
-  return base === 10 ? BigInt(str) : BigInt((base === 2 ? "0b" : base === 8 ? "0o" : "0x") + str);
-}
-function parseDate(ctx, c, endChr) {
-  let startPtr = ctx.p++, unsafeSeparator;
-  if (!isDigit(c) || !isDigit(ctx.s.charCodeAt(ctx.p++)) || !isDigit(ctx.s.charCodeAt(ctx.p++)) || !isDigit(ctx.s.charCodeAt(ctx.p++))) {
-    return parseNumber(ctx, ctx.p = startPtr, c, 0, endChr);
-  }
-  ctx.p += 5;
-  if (!isDigit(ctx.s.charCodeAt(ctx.p++)))
-    TomlError.x("invalid date-time: date part is malformed", ctx, startPtr);
-  if (ctx.p >= ctx.s.length || ((c = ctx.s.charCodeAt(ctx.p)) !== 32 || (unsafeSeparator = true, !isDigit(ctx.s.charCodeAt(ctx.p + 1)))) && c !== 84 && c !== 116) {
-    let t2 = ctx.s.slice(startPtr, ctx.p);
-    return readDate(ctx, t2, 3, false, startPtr);
-  }
-  if (ctx.s.charCodeAt(ctx.p += 3) !== 58)
-    TomlError.x("invalid date-time: time part is malformed", ctx, startPtr);
-  if (ctx.s.charCodeAt(ctx.p += 3) === 58)
-    ctx.p += 3;
-  if (ctx.s.charCodeAt(ctx.p) === 46)
-    while (isDigit(ctx.s.charCodeAt(++ctx.p)))
-      ;
-  if (c = ctx.s.charCodeAt(ctx.p)) {
-    if (c === 90 || c === 122) {
-      let t2 = ctx.s.slice(startPtr, ++ctx.p);
-      return readDate(ctx, t2, 1, unsafeSeparator, startPtr, "[+00:00]");
-    }
-    if (c === 43 || c === 45) {
-      let t2 = ctx.s.slice(startPtr, ctx.p += 6);
-      return readDate(ctx, t2, 1, unsafeSeparator, startPtr, !ctx.ld && "[" + ctx.s.slice(ctx.p - 6, ctx.p) + "]");
-    }
-  }
-  let t = ctx.s.slice(startPtr, ctx.p);
-  return readDate(ctx, t, 2, unsafeSeparator, startPtr);
-}
-function parseTime(ctx, c, endChr) {
-  let start = ctx.p;
-  if (!isDigit(c) || !isDigit(ctx.s.charCodeAt(++ctx.p))) {
-    return parseNumber(ctx, --ctx.p, c, 0, endChr);
-  }
-  if (ctx.s.charCodeAt(ctx.p += 4) === 58)
-    ctx.p += 3;
-  if (ctx.s.charCodeAt(ctx.p) === 46)
-    while (isDigit(ctx.s.charCodeAt(++ctx.p)))
-      ;
-  let t = ctx.s.slice(start, ctx.p);
-  return readDate(ctx, t, 4, false, start);
-}
-function readDate(ctx, str, type, unsafeDelim, errPtr, temporalSuffix) {
-  if (ctx.ld) {
-    let date = new TomlDate(str, type, unsafeDelim);
-    if (!date.isValid())
-      TomlError.x("invalid date", ctx, errPtr);
-    return date;
-  }
-  try {
-    if (temporalSuffix)
-      str += temporalSuffix;
-    switch (type) {
-      case 1:
-        return Temporal.ZonedDateTime.from(str);
-      case 2:
-        return Temporal.PlainDateTime.from(str);
-      case 3:
-        return Temporal.PlainDate.from(str);
-      case 4:
-        return Temporal.PlainTime.from(str);
-    }
-  } catch (e) {
-    TomlError.x(e instanceof Error ? e.message : "" + e, ctx, errPtr);
-  }
-}
-
-// node_modules/smol-toml/dist/util.js
-function skipComment(ctx) {
-  for (; ctx.p < ctx.s.length; ctx.p++) {
-    let c = ctx.s.charCodeAt(ctx.p);
-    if (c === 10)
-      break;
-    if (c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10) {
-      ctx.p++;
-      break;
-    }
-    if (c < 32 && c !== 9 || c === 127) {
-      TomlError.x("control characters are not allowed in comments", ctx);
-    }
-  }
-}
-function skipVoid(ctx, banNewLines, banComments) {
-  let c;
-  while (ctx.p < ctx.s.length) {
-    while (ctx.p < ctx.s.length && ((c = ctx.s.charCodeAt(ctx.p)) === 32 || c === 9 || !banNewLines && (c === 10 || c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)))
-      ctx.p++;
-    if (banComments || c !== 35)
-      break;
-    skipComment(ctx);
-  }
-}
-
-// node_modules/smol-toml/dist/struct.js
-function parseKey(ctx, end = 61) {
-  let startPtr;
-  let state = 0;
-  let parsed = [];
-  let sliceStart;
-  let c = ctx.s.charCodeAt(startPtr = ctx.p);
-  do {
-    if (c === end) {
-      if (!state)
-        TomlError.x("unexpected end of key", ctx);
-      if (state === 1)
-        parsed.push(ctx.s.slice(sliceStart, ctx.p));
-      return ctx.p++, parsed;
-    } else if (c === 46) {
-      if (!state)
-        TomlError.x("illegal empty bare key", ctx);
-      if (state === 1)
-        parsed.push(ctx.s.slice(sliceStart, ctx.p));
-      state = 0;
-    } else if (!state && (c === 34 || c === 39)) {
-      if (c === ctx.s.charCodeAt(ctx.p + 1) && c === ctx.s.charCodeAt(ctx.p + 2))
-        TomlError.x("illegal quoted key: multiline strings are not allowed", ctx);
-      parsed.push(parseString(ctx));
-      state = 2;
-      ctx.p--;
-    } else if (c === 32 || c === 9) {
-      if (state === 1) {
-        parsed.push(ctx.s.slice(sliceStart, ctx.p));
-        state = 2;
-      }
-    } else if (state === 2 || c < 48 && c !== 45 || c > 57 && c < 65 || c > 90 && c < 97 && c !== 95 || c > 122) {
-      TomlError.x("illegal character in key", ctx);
-    } else if (!state) {
-      state = 1;
-      sliceStart = ctx.p;
-    }
-  } while (c = ctx.s.charCodeAt(++ctx.p));
-  TomlError.x("incomplete key-value: cannot find end of key", ctx, startPtr);
-}
-function parseInlineTable(ctx) {
-  let startPtr = ctx.p++;
-  let res = /* @__PURE__ */ Object.create(null);
-  let seen = /* @__PURE__ */ new Set();
-  let c;
-  while (ctx.p < ctx.s.length) {
-    skipVoid(ctx);
-    if ((c = ctx.s.charCodeAt(ctx.p)) === 125) {
-      ctx.p++;
-      return res;
-    }
-    let k2;
-    let t = res;
-    let hasOwn = false;
-    let errPtr = ctx.p;
-    let key = parseKey(ctx);
-    for (let i = 0; i < key.length; i++) {
-      if (i)
-        t = hasOwn ? t[k2] : t[k2] = /* @__PURE__ */ Object.create(null);
-      k2 = key[i];
-      if ((hasOwn = Object.hasOwn(t, k2)) && (typeof t[k2] !== "object" || seen.has(t[k2]))) {
-        TomlError.x("trying to redefine an already defined value", ctx, errPtr);
-      }
-      let unsafe = k2 === "__proto__";
-      if (ctx.uk && (unsafe || k2 === "constructor")) {
-        t = ctx.uk !== 1 && TomlError.x("document contains an unsafe property", ctx, errPtr);
-        break;
-      }
-      if (!hasOwn && unsafe) {
-        Object.defineProperty(t, k2, { enumerable: true, configurable: true, writable: true });
-      }
-    }
-    if (hasOwn) {
-      TomlError.x("trying to redefine an already defined value", ctx, errPtr);
-    }
-    skipVoid(ctx, true, true);
-    let value = extractValue(
-      ctx,
-      125
-      /* } */
-    );
-    if (t && typeof (t[k2] = value) === "object")
-      seen.add(value);
-    skipVoid(ctx);
-    if ((c = ctx.s.charCodeAt(ctx.p++)) === 125) {
-      return res;
-    }
-    if (c !== 44)
-      TomlError.x("expected comma or end of structure", ctx, ctx.p - 1);
-  }
-  TomlError.x("unfinished table", ctx, startPtr);
-}
-function parseArray(ctx) {
-  let startPtr = ctx.p++;
-  let res = [];
-  let c;
-  while (ctx.p < ctx.s.length) {
-    skipVoid(ctx);
-    if ((c = ctx.s.charCodeAt(ctx.p)) === 93) {
-      ctx.p++;
-      return res;
-    }
-    res.push(extractValue(
-      ctx,
-      93
-      /* ] */
-    ));
-    skipVoid(ctx);
-    if ((c = ctx.s.charCodeAt(ctx.p++)) === 93) {
-      return res;
-    }
-    if (c !== 44)
-      TomlError.x("expected comma or end of structure", ctx, ctx.p - 1);
-  }
-  TomlError.x("unfinished array", ctx, startPtr);
-}
-
-// node_modules/smol-toml/dist/parse.js
-function peekTable(ctx, key, table, meta, type) {
-  let t = table;
-  let m = meta;
-  let k2;
-  let hasOwn = false;
-  let state;
-  for (let i = 0; i < key.length; i++) {
-    if (i) {
-      t = hasOwn ? t[k2] : t[k2] = /* @__PURE__ */ Object.create(null);
-      m = (state = m[k2]).c;
-      if (type === 0 && (state.t === 1 || state.t === 2)) {
-        return null;
-      }
-      if (state.t === 2) {
-        let l3 = t.length - 1;
-        t = t[l3];
-        m = m[l3].c;
-      }
-    }
-    k2 = key[i];
-    if ((hasOwn = Object.hasOwn(t, k2)) && m[k2]?.t === 0 && m[k2]?.d) {
-      return null;
-    }
-    if (!hasOwn) {
-      let unsafe = k2 === "__proto__";
-      if (ctx.uk && (unsafe || k2 === "constructor"))
-        return false;
-      if (unsafe) {
-        Object.defineProperty(t, k2, { enumerable: true, configurable: true, writable: true });
-        Object.defineProperty(m, k2, { enumerable: true, configurable: true, writable: true });
-      }
-      m[k2] = {
-        t: i < key.length - 1 && type === 2 ? 3 : type,
-        d: false,
-        i: 0,
-        c: /* @__PURE__ */ Object.create(null)
-      };
-    }
-  }
-  state = m[k2];
-  if (state.t !== type && !(type === 1 && state.t === 3)) {
-    return null;
-  }
-  if (type === 2) {
-    if (!state.d) {
-      state.d = true;
-      t[k2] = [];
-    }
-    t[k2].push(t = /* @__PURE__ */ Object.create(null));
-    state.c[state.i++] = state = { t: 1, d: false, i: 0, c: /* @__PURE__ */ Object.create(null) };
-  }
-  if (state.d) {
-    return null;
-  }
-  state.d = true;
-  if (type === 1) {
-    t = hasOwn ? t[k2] : t[k2] = /* @__PURE__ */ Object.create(null);
-  } else if (type === 0 && hasOwn) {
-    return null;
-  }
-  return [k2, t, state.c];
-}
-function validateTablePeek(ctx, peek, ptr) {
-  if (peek === null || ctx.uk === 2)
-    TomlError.x(peek === null ? "trying to redefine an already defined table or value" : "document contains an unsafe property", ctx, ptr);
-}
-function parse(toml, options = {}) {
-  let ctx = {
-    s: toml,
-    p: 0,
-    d: options.maxDepth ?? 1e3,
-    bi: options.integersAsBigInt ?? false,
-    ld: options.useLegacyDate ?? true,
-    uk: options.unsafeKeyBehaviour === "throw" ? 2 : options.unsafeKeyBehaviour === "drop" ? 1 : 0
-  };
-  let res = /* @__PURE__ */ Object.create(null);
-  let meta = /* @__PURE__ */ Object.create(null);
-  let tmp;
-  let skipping = false;
-  let tbl = res;
-  let m = meta;
-  if (toml.charCodeAt(0) === 65279)
-    ctx.p++;
-  skipVoid(ctx);
-  while (ctx.p < toml.length) {
-    if (toml.charCodeAt(ctx.p) === 91) {
-      let isTableArray = toml.charCodeAt(++ctx.p) === 91;
-      tmp = ctx.p += +isTableArray;
-      skipping = false;
-      let k2 = parseKey(
-        ctx,
-        93
-        /* ] */
-      );
-      if (isTableArray) {
-        if (toml.charCodeAt(ctx.p) !== 93) {
-          TomlError.x("expected end of table array declaration", ctx);
-        }
-        ctx.p++;
-      }
-      let p = peekTable(
-        ctx,
-        k2,
-        res,
-        meta,
-        isTableArray ? 2 : 1
-        /* Type.EXPLICIT */
-      );
-      if (!p) {
-        validateTablePeek(ctx, p, tmp);
-        skipping = true;
-      } else {
-        m = p[2];
-        tbl = p[1];
-      }
-    } else {
-      tmp = ctx.p;
-      let k2 = parseKey(ctx);
-      let p = peekTable(
-        ctx,
-        k2,
-        tbl,
-        m,
-        0
-        /* Type.DOTTED */
-      );
-      if (!p && !skipping)
-        validateTablePeek(ctx, p, tmp);
-      skipVoid(ctx, true, true);
-      let v = extractValue(ctx, void 0);
-      if (p && !skipping)
-        p[1][p[0]] = v;
-    }
-    skipVoid(ctx, true);
-    if (ctx.p < toml.length && (tmp = toml.charCodeAt(ctx.p)) !== 10 && (tmp !== 13 || toml.charCodeAt(ctx.p + 1) !== 10)) {
-      TomlError.x("each key-value declaration must be followed by an end-of-line", ctx);
-    }
-    skipVoid(ctx);
-  }
-  return res;
-}
-
-// node_modules/smol-toml/dist/stringify.js
-var HAS_WELLFORMED = !!"".isWellFormed;
-
-// runtime/scripts/lib/validation-command.ts
-function makeRules(contents) {
-  const rules = /* @__PURE__ */ new Map();
-  let commands = [];
-  for (const line of contents.split(/\r?\n/)) {
-    if (line.startsWith("	")) {
-      if (line.trim() && !line.trim().startsWith("#")) commands.push(line.trim().replace(/^[@+-]+/, "").replaceAll("$(MAKE)", "make"));
-      continue;
-    }
-    const rule = /^([^:#=]+):([^;#]*)(?:;([^#]*))?/.exec(line);
-    if (!rule) continue;
-    commands = rule[2].trim().split(/\s+/).filter(Boolean).map((name) => `make ${name}`);
-    if (rule[3]?.trim()) commands.push(rule[3]);
-    for (const target of rule[1].trim().split(/\s+/)) rules.set(target, commands);
-  }
-  return rules;
-}
-function substitutionAt(command, start) {
-  if (command[start] === "`") {
-    for (let index = start + 1; index < command.length; index++) {
-      if (command[index] === "\\") index++;
-      else if (command[index] === "`") return { body: command.slice(start + 1, index).replace(/\\([`\\$"])/g, "$1"), end: index };
-    }
-    return void 0;
-  }
-  if (!command.startsWith("$(", start)) return void 0;
-  let quote = "";
-  let depth = 0;
-  for (let index = start + 2; index < command.length; index++) {
-    const char = command[index];
-    if (quote === "'") {
-      if (char === quote) quote = "";
-      continue;
-    }
-    if (char === "\\") {
-      index++;
-      continue;
-    }
-    const nested = substitutionAt(command, index);
-    if (nested) index = nested.end;
-    else if (quote) {
-      if (char === quote) quote = "";
-    } else if (char === '"' || char === "'") quote = char;
-    else if (char === "(") depth++;
-    else if (char === ")" && depth-- === 0) return { body: command.slice(start + 2, index), end: index };
-  }
-  return void 0;
-}
-function splitShell(command, operators, substituted) {
-  const parts = [];
-  let current = "";
-  let quote = "";
-  for (let index = 0; index < command.length; index++) {
-    const char = command[index];
-    if (quote) {
-      const substitution = quote === '"' ? substitutionAt(command, index) : void 0;
-      if (substitution) {
-        substituted?.(substitution.body);
-        current += command.slice(index, substitution.end + 1);
-        index = substitution.end;
-        continue;
-      }
-      current += char;
-      if (char === quote) quote = "";
-      else if (char === "\\" && quote === '"' && index + 1 < command.length) current += command[++index];
-      continue;
-    }
-    if (char === "\\" && index + 1 < command.length) {
-      current += char + command[++index];
-      continue;
-    }
-    if (char === '"' || char === "'") {
-      quote = char;
-      current += char;
-      continue;
-    }
-    const operator = operators.find((item) => command.startsWith(item, index));
-    if (operator) {
-      parts.push(current);
-      current = "";
-      index += operator.length - 1;
-    } else current += char;
-  }
-  parts.push(current);
-  return parts;
-}
-var scriptCommands = ["run", "run-script", "test", "t", "start"];
-var managerBuiltins = /* @__PURE__ */ new Set(["add", "install", "i", "remove", "rm", "update", "up", "upgrade", "dlx", "exec", "init", "publish", "pack", "link", "audit", "outdated", "list", "ls", "why", "store", "config", "env", "rebuild", "prune", "dedupe", "fetch", "import", "create", "patch", "cache", "set", "info", "bin", "help", "version", "workspaces", "node", "unlink", "login", "logout", "whoami", "deploy", "self-update", "setup", "doctor", "licenses", "server", "root", "unplug", "plugin", "constraints"]);
-function scriptId(tool, first, second, managers) {
-  if (!managers.includes(tool)) return void 0;
-  if (first !== void 0 && scriptCommands.includes(first)) return first.startsWith("run") ? second : first === "t" ? "test" : first;
-  if (tool !== "npm" && first && !first.startsWith("-") && !managerBuiltins.has(first)) return first;
-  return void 0;
-}
-function* walkCommand(entry, sources, options = {}) {
-  const managers = options.managers ?? ["npm"];
-  const visiting = /* @__PURE__ */ new Set();
-  const resolved = /* @__PURE__ */ new Set();
-  function* check(command, npm) {
-    for (const part of splitShell(command, ["&&"])) {
-      const args = (part.match(/"[^"]*"|'[^']*'|[^\s]+/g) ?? []).map((word) => word.replace(/^(['"])(.*)\1$/, "$2"));
-      const [tool, first, second] = args;
-      const key = args.join(" ");
-      yield { type: "command", command, text: part, key, args, npm };
-      if (resolved.has(key)) continue;
-      if (!tool || visiting.has(key)) {
-        yield { type: "unresolved", key: key || command };
-        continue;
-      }
-      visiting.add(key);
-      const id = scriptId(tool, first, second, managers);
-      if (managers.includes(tool) && (id !== void 0 || first !== void 0 && scriptCommands.includes(first))) {
-        const body = id === void 0 ? void 0 : sources.scripts?.[id];
-        if (typeof body === "string" && body.trim()) yield* check(body, true);
-        else yield { type: "unresolved", key };
-      } else if (tool === "make") {
-        const targets = args.slice(1).filter((arg) => !arg.startsWith("-") && !arg.includes("="));
-        if (!sources.rules || !targets.length) yield { type: "unresolved", key };
-        else {
-          for (const target of targets) {
-            yield { type: "target", target };
-            const commands = sources.rules.get(target);
-            if (!commands) yield { type: "unresolved", key: `make ${target}` };
-            else {
-              for (const recipe of commands) {
-                if (options.allRecipes || /^(?:make|npm|node|python[\d.]*|bash|sh|ruby|\.\/)\b/.test(recipe)) yield* check(recipe, npm);
-              }
-            }
-          }
-        }
-      } else if (/^(?:node|python[\d.]*|bash|sh|ruby)$/.test(tool) && first && !first.startsWith("-")) {
-        yield { type: "file", path: first };
-      }
-      visiting.delete(key);
-      resolved.add(key);
-    }
-  }
-  yield* check(entry, false);
-}
-
-// runtime/scripts/lib/version-range.ts
-var completeVersion = /^\d+\.\d+\.\d+$/;
-function parseTriple(text2) {
-  return completeVersion.test(text2) ? text2.split(".").map(Number) : null;
-}
-function compare(left, right) {
-  for (let index = 0; index < Math.max(left.length, right.length); index++) {
-    const difference = (left[index] ?? 0) - (right[index] ?? 0);
-    if (difference) return difference;
-  }
-  return 0;
-}
-function partial(text2) {
-  const parts = text2.split(".");
-  if (parts.length > 3 || !parts[0]) return null;
-  const numbers = [];
-  let wildcard = false;
-  for (const part of parts) {
-    if (/^[xX*]$/.test(part)) wildcard = true;
-    else if (wildcard || !/^\d+$/.test(part)) return null;
-    else numbers.push(Number(part));
-  }
-  return numbers.length || wildcard ? { numbers, wildcard } : null;
-}
-var lower = (numbers) => [numbers[0] ?? 0, numbers[1] ?? 0, numbers[2] ?? 0];
-function bump(numbers, index) {
-  const result = lower(numbers);
-  result[index]++;
-  for (let rest = index + 1; rest < 3; rest++) result[rest] = 0;
-  return result;
-}
-function semverTerm(term) {
-  const match = /^(>=|<=|>|<|=|\^|~)?v?(.*)$/.exec(term);
-  if (!match) return null;
-  const [, op = "", body] = match;
-  if (body === "" || /^[xX*]$/.test(body)) return ["", "=", ">=", "^", "~"].includes(op) ? [{ op: ">=", version: [0, 0, 0] }] : null;
-  const parsed = partial(body);
-  if (!parsed) return null;
-  const { numbers } = parsed;
-  const depth = numbers.length;
-  if (op === "" || op === "=") {
-    if (depth === 3) return [{ op: ">=", version: lower(numbers) }, { op: "<", version: bump(numbers, 2) }];
-    return [{ op: ">=", version: lower(numbers) }, { op: "<", version: bump(numbers, Math.max(depth - 1, 0)) }];
-  }
-  if (op === ">=") return [{ op: ">=", version: lower(numbers) }];
-  if (op === ">") return [{ op: ">=", version: depth === 3 ? bump(numbers, 2) : bump(numbers, Math.max(depth - 1, 0)) }];
-  if (op === "<") return [{ op: "<", version: lower(numbers) }];
-  if (op === "<=") return [{ op: "<", version: depth === 3 ? bump(numbers, 2) : bump(numbers, Math.max(depth - 1, 0)) }];
-  if (op === "~") return [{ op: ">=", version: lower(numbers) }, { op: "<", version: depth >= 2 ? bump(numbers, 1) : bump(numbers, 0) }];
-  if (op === "^") {
-    const first = numbers.findIndex((value) => value !== 0);
-    const index = first === -1 ? depth - 1 : first;
-    return [{ op: ">=", version: lower(numbers) }, { op: "<", version: bump(numbers, Math.min(index, 2)) }];
-  }
-  return null;
-}
-function semverSets(range) {
-  const sets = [];
-  for (const alternative of range.split("||")) {
-    const text2 = alternative.trim().replace(/(>=|<=|>|<|=|\^|~)\s+/g, "$1");
-    const hyphen = /^(\S+)\s+-\s+(\S+)$/.exec(text2);
-    const comparators = [];
-    if (hyphen) {
-      const low = partial(hyphen[1].replace(/^v/, ""));
-      const high = partial(hyphen[2].replace(/^v/, ""));
-      if (!low || !high || low.wildcard || high.wildcard) return null;
-      comparators.push({ op: ">=", version: lower(low.numbers) }, { op: "<", version: high.numbers.length === 3 ? bump(high.numbers, 2) : bump(high.numbers, high.numbers.length - 1) });
-    } else {
-      for (const term of text2.split(/\s+/).filter(Boolean)) {
-        const parsed = semverTerm(term);
-        if (!parsed) return null;
-        comparators.push(...parsed);
-      }
-      if (!comparators.length) comparators.push({ op: ">=", version: [0, 0, 0] });
-    }
-    sets.push(comparators);
-  }
-  return sets;
-}
-function satisfiesSemver(version, range) {
-  const sets = semverSets(range);
-  if (!sets) return "unsupported";
-  return sets.some((set) => set.every(({ op, version: bound }) => op === ">=" ? compare(version, bound) >= 0 : compare(version, bound) < 0)) ? "satisfied" : "unsatisfied";
-}
-function satisfiesPep440(version, range) {
-  let result = "satisfied";
-  for (const raw of range.split(",")) {
-    const match = /^\s*(~=|==|!=|<=|>=|<|>)\s*(\d+(?:\.\d+)*)(\.\*)?\s*$/.exec(raw);
-    if (!match) return "unsupported";
-    const [, op, text2, star] = match;
-    const numbers = text2.split(".").map(Number);
-    if (star && op !== "==" && op !== "!=") return "unsupported";
-    let holds;
-    if (op === "~=") {
-      if (numbers.length < 2) return "unsupported";
-      const prefix = numbers.slice(0, -1);
-      holds = compare(version, numbers) >= 0 && compare(version.slice(0, prefix.length), prefix) === 0;
-    } else if (op === "==" || op === "!=") {
-      const equal = star ? compare(version.slice(0, numbers.length), numbers) === 0 : compare(version, numbers) === 0;
-      holds = op === "==" ? equal : !equal;
-    } else {
-      const order = compare(version, numbers);
-      holds = op === ">=" ? order >= 0 : op === ">" ? order > 0 : op === "<=" ? order <= 0 : order < 0;
-    }
-    if (!holds) result = "unsatisfied";
-  }
-  return result;
-}
-function satisfies(version, range, syntax) {
-  const triple = parseTriple(version);
-  if (!triple) return "unsupported";
-  if (syntax === "prefix" || syntax === "minimum") {
-    const text2 = range.trim();
-    if (!/^\d+(\.\d+){0,2}$/.test(text2)) return "unsupported";
-    const numbers = text2.split(".").map(Number);
-    return (syntax === "minimum" ? compare(triple, lower(numbers)) >= 0 : compare(triple.slice(0, numbers.length), numbers) === 0) ? "satisfied" : "unsatisfied";
-  }
-  return syntax === "semver" ? satisfiesSemver(triple, range) : satisfiesPep440(triple, range);
-}
-
-// runtime/scripts/lib/mise.ts
-var configFile = "mise.toml";
-var lockFile = "mise.lock";
-var reservedTasks = ["lint", "test", "validate"];
-var profileKeys = ["tools", "tasks", "min_version"];
-var taskKeys = ["run", "description"];
-var manifestFiles = [".nvmrc", ".node-version", "package.json", "go.work", "go.mod", ".go-version", ".python-version", "pyproject.toml", ".tool-versions", "Makefile"];
-var aliases = { nodejs: "node", golang: "go" };
-var kitPattern = /^\.agents\/skills\/verify-[^/]+\/kit\.json$/;
-var confDirectory = /^\.config\/mise\/conf\.d\/[^/]+\.toml$/;
-var limitations = [
-  "Only the repository root is assessed, so nested mise files and package-level pins are not read.",
-  "Parent directory, user, system and environment-selected mise configuration is not read and can change the tools mise selects.",
-  "mise is never started, so installed tool versions and trust state are not observed."
-];
-var miseConfigPaths = [
-  "mise.toml",
-  ".mise.toml",
-  "mise.local.toml",
-  ".mise.local.toml",
-  ".mise/config.toml",
-  "mise/config.toml",
-  ".config/mise.toml",
-  ".config/mise/config.toml",
-  ".config/mise/config.local.toml",
-  ".miserc.toml",
-  "mise.lock"
-];
-var miseInputNames = [...miseConfigPaths, ...manifestFiles];
-function isMiseCandidate(path) {
-  return miseInputNames.includes(path) || kitPattern.test(path) || /^\.?mise\.[^/.]+\.toml$/.test(path) || confDirectory.test(path);
-}
-function isMiseConfig(path) {
-  return miseConfigPaths.includes(path) || /^\.?mise\.[^/.]+\.toml$/.test(path) || confDirectory.test(path);
-}
-function compare2(left, right) {
-  return left < right ? -1 : left > right ? 1 : 0;
-}
-function text(value) {
-  return typeof value === "string" ? value : new TextDecoder().decode(value);
-}
-function isTable(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-function escapePointer(segment) {
-  return segment.replaceAll("~", "~0").replaceAll("/", "~1");
-}
-var wrappers = {
-  sudo: { valued: ["-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U", "-r", "-t"] },
-  doas: { valued: ["-u", "-C"] },
-  env: { valued: ["-u", "-C", "-S", "--unset", "--chdir", "--split-string"] },
-  nice: { valued: ["-n", "--adjustment"] },
-  ionice: { valued: ["-c", "-n", "-p", "-t", "--class", "--classdata"] },
-  time: { valued: ["-f", "-o", "--format", "--output"] },
-  timeout: { valued: ["-s", "-k", "--signal", "--kill-after"], positional: 1 },
-  xargs: { valued: ["-n", "-I", "-P", "-L", "-d", "-E", "-s", "-a", "-l", "--max-args", "--max-procs", "--max-lines", "--delimiter", "--arg-file"] },
-  flock: { valued: ["-w", "-E", "--timeout", "--conflict-exit-code"], positional: 1 },
-  stdbuf: { valued: ["-i", "-o", "-e"] },
-  exec: { valued: ["-a"] },
-  command: { valued: [] },
-  builtin: { valued: [] },
-  nohup: { valued: [] },
-  setsid: { valued: [] },
-  chronic: { valued: [] }
-};
-var shells = /* @__PURE__ */ new Set(["sh", "bash", "zsh", "dash", "ksh", "ash"]);
-var leaders = /* @__PURE__ */ new Set(["{", "!", "if", "then", "else", "elif", "do", "while", "until"]);
-var programName = (word) => word.replace(/^.*\//, "").replace(/\.exe$/i, "");
-function callsMise(words) {
-  let index = 0;
-  while (index < words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index]) || leaders.has(words[index]))) index++;
-  const word = words[index];
-  if (!word) return false;
-  if (/\/mise\/(?:shims|installs)\/|\.local\/share\/mise\b/.test(word)) return true;
-  const program = programName(word);
-  if (program === "mise") return true;
-  if (shells.has(program)) {
-    const flag = words.findIndex((item, at2) => at2 > index && /^-[A-Za-z]*c[A-Za-z]*$/.test(item));
-    return flag !== -1 && words[flag + 1] !== void 0 && reachesMise(words[flag + 1]);
-  }
-  if (program === "eval") return reachesMise(words.slice(index + 1).join(" "));
-  const wrapper = Object.hasOwn(wrappers, program) ? wrappers[program] : void 0;
-  if (!wrapper) return false;
-  let next = index + 1;
-  let positional = wrapper.positional ?? 0;
-  while (next < words.length) {
-    const item = words[next];
-    if (item === "--") {
-      next++;
-      break;
-    }
-    if (item.startsWith("-")) next += wrapper.valued.includes(item) ? 2 : 1;
-    else if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(item)) next++;
-    else if (positional > 0) {
-      positional--;
-      next++;
-    } else break;
-  }
-  return callsMise(words.slice(next));
-}
-function reachesMise(commandText) {
-  const substitutions = [];
-  const segments = splitShell(commandText, [";", "&&", "||", "|", "&", "(", ")", "`", "\n"], (body) => substitutions.push(body));
-  return substitutions.some(reachesMise) || segments.some((segment) => {
-    const words = segment.match(/"(?:[^"\\]|\\.)*"|'[^']*'|(?:[^\s"'\\]|\\.)+/g)?.map((word) => word.replace(/^(['"])(.*)\1$/s, "$2")) ?? [];
-    return callsMise(words);
-  });
-}
-function assessMise(files) {
-  const findings = [];
-  const add = (code, severity, path, pointer, message, fix) => {
-    if (!findings.some((item) => item.code === code && item.path === path && item.pointer === pointer && item.message === message)) {
-      findings.push({ code, severity, path, pointer, message, fix });
-    }
-  };
-  const present = (path) => files.has(path);
-  const read = (path) => text(files.get(path));
-  const configs = [...files.keys()].filter(isMiseConfig).sort();
-  const has = present(configFile);
-  const used = new Set(configs);
-  const finish = (state, profile, tools2, tasks2) => {
-    const inputs = [...used].filter(present).sort().map((path) => ({ path, sha256: hashBytes(files.get(path)) }));
-    const order = (left, right) => (left.severity === right.severity ? 0 : left.severity === "error" ? -1 : 1) || compare2(left.path ?? "", right.path ?? "") || compare2(left.pointer ?? "", right.pointer ?? "") || compare2(left.code, right.code);
-    return {
-      schema_version: 1,
-      state,
-      profile,
-      config_digest: hashBytes(canonicalJSON(inputs)),
-      inputs,
-      tools: tools2.sort((left, right) => compare2(left.name, right.name)),
-      tasks: tasks2.sort((left, right) => compare2(left.name, right.name)),
-      findings: findings.sort(order),
-      limitations: [...limitations]
-    };
-  };
-  for (const path of configs) {
-    if (path === configFile || path === lockFile) continue;
-    add("additional-config", "notice", path, null, `${path} can change the tools or tasks mise selects.`, `Review ${path} by hand. bstack does not assess it.`);
-  }
-  if (!has) return finish("absent", null, [], []);
-  const jsonCache = /* @__PURE__ */ new Map();
-  const tomlCache = /* @__PURE__ */ new Map();
-  const need = (path) => {
-    used.add(path);
-  };
-  const json = (path) => {
-    need(path);
-    if (!present(path)) return null;
-    if (jsonCache.has(path)) return jsonCache.get(path);
-    let value = null;
-    try {
-      const parsed = JSON.parse(read(path));
-      if (!isTable(parsed)) throw new Error("Not an object.");
-      value = parsed;
-    } catch (error) {
-      add("config-unreadable", "error", path, null, `${path} cannot be parsed: ${error.message}`, `Restore a valid ${path} so its declarations can be checked.`);
-    }
-    jsonCache.set(path, value);
-    return value;
-  };
-  const toml = (path) => {
-    need(path);
-    if (!present(path)) return null;
-    if (tomlCache.has(path)) return tomlCache.get(path);
-    let value = null;
-    try {
-      value = parse(read(path));
-    } catch (error) {
-      add("config-unreadable", "error", path, null, `${path} cannot be parsed: ${error.message}`, `Restore a valid ${path}.`);
-    }
-    tomlCache.set(path, value);
-    return value;
-  };
-  let config = null;
-  try {
-    config = parse(read(configFile));
-  } catch (error) {
-    add("config-unreadable", "error", configFile, null, `${configFile} cannot be parsed: ${error.message}`, `Restore a valid ${configFile}.`);
-  }
-  if (present(lockFile)) used.add(lockFile);
-  if (!config) return finish("assessed", "extended", [], []);
-  let outside = false;
-  const note = (pointer, message) => {
-    outside = true;
-    add("outside-profile", "notice", configFile, pointer, message, `Keep ${configFile} within the portable profile or review ${pointer} by hand.`);
-  };
-  for (const key of Object.keys(config)) {
-    if (!profileKeys.includes(key)) note(`/${escapePointer(key)}`, `${configFile} uses [${key}], which is outside the portable profile.`);
-  }
-  if (Object.hasOwn(config, "min_version") && typeof config.min_version !== "string" && !isTable(config.min_version)) note("/min_version", "min_version has an unsupported shape.");
-  const tools = [];
-  const toolsTable = config.tools;
-  const pinned = /* @__PURE__ */ new Map();
-  if (Object.hasOwn(config, "tools") && !isTable(toolsTable)) note("/tools", "[tools] must be a table of plain version strings.");
-  const exactDeclarations = /* @__PURE__ */ new Map();
-  const constraintDeclarations = /* @__PURE__ */ new Map();
-  const unreadableFamilies = /* @__PURE__ */ new Set();
-  const record = (list, constraints, path, pointer, raw) => {
-    if (typeof raw !== "string") return;
-    const value = raw.trim();
-    if (completeVersion.test(value)) list.push({ path, pointer, value });
-    else if (/^\d+(\.\d+)?$/.test(value)) constraints.push({ path, pointer, value, syntax: "prefix" });
-    else if (value) constraints.push({ path, pointer, value, syntax: "semver" });
-  };
-  const collect = (tool) => {
-    const exact = [];
-    const constraints = [];
-    const lineOf = (path, pattern) => {
-      const lines = read(path).split(/\r?\n/);
-      const index = lines.findIndex((line) => pattern.test(line));
-      return index === -1 ? null : { number: index + 1, match: pattern.exec(lines[index]) };
-    };
-    const toolVersions = () => {
-      if (!present(".tool-versions")) return;
-      need(".tool-versions");
-      read(".tool-versions").split(/\r?\n/).forEach((line, index) => {
-        const [name, version] = line.replace(/#.*/, "").trim().split(/\s+/);
-        if (!name || !version || (aliases[name] ?? name) !== tool) return;
-        const bare = version.replace(/^v/, "");
-        const pointer = `line ${index + 1}`;
-        if (completeVersion.test(bare)) exact.push({ path: ".tool-versions", pointer, value: bare });
-        else if (/^\d+(\.\d+)?$/.test(bare)) constraints.push({ path: ".tool-versions", pointer, value: bare, syntax: "prefix" });
-        else constraints.push({ path: ".tool-versions", pointer, value: version, syntax: null });
-      });
-    };
-    const idiomatic = (path, strip) => {
-      if (!present(path)) return;
-      need(path);
-      const lines = read(path).split(/\r?\n/);
-      const index = lines.findIndex((line) => line.trim() && !line.trim().startsWith("#"));
-      if (index === -1) return;
-      const raw = strip ? lines[index].trim().replace(strip, "") : lines[index].trim();
-      const pointer = `line ${index + 1}`;
-      if (completeVersion.test(raw)) exact.push({ path, pointer, value: raw });
-      else if (/^\d+(\.\d+)?$/.test(raw)) constraints.push({ path, pointer, value: raw, syntax: "prefix" });
-      else constraints.push({ path, pointer, value: lines[index].trim(), syntax: null });
-    };
-    const devEngine = (manifest2, section, name) => {
-      const value = manifest2.devEngines?.[section];
-      const entries = Array.isArray(value) ? value.map((item, index) => [`/devEngines/${section}/${index}`, item]) : isTable(value) ? [[`/devEngines/${section}`, value]] : [];
-      for (const [pointer, item] of entries) {
-        if (isTable(item) && item.name === name) record(exact, constraints, "package.json", `${pointer}/version`, item.version);
-      }
-    };
-    if (tool === "node") {
-      idiomatic(".nvmrc", /^v/);
-      idiomatic(".node-version", /^v/);
-      const manifest2 = json("package.json");
-      if (manifest2) {
-        devEngine(manifest2, "runtime", "node");
-        if (typeof manifest2.engines?.node === "string") constraints.push({ path: "package.json", pointer: "/engines/node", value: manifest2.engines.node, syntax: "semver" });
-      } else if (present("package.json")) unreadableFamilies.add(tool);
-    } else if (["npm", "pnpm", "yarn"].includes(tool)) {
-      const manifest2 = json("package.json");
-      if (manifest2) {
-        const declared2 = typeof manifest2.packageManager === "string" ? /^([^@]+)@([^+]+)(?:\+.*)?$/.exec(manifest2.packageManager) : null;
-        if (declared2?.[1] === tool) record(exact, constraints, "package.json", "/packageManager", declared2[2]);
-        devEngine(manifest2, "packageManager", tool);
-        if (typeof manifest2.engines?.[tool] === "string") constraints.push({ path: "package.json", pointer: `/engines/${tool}`, value: manifest2.engines[tool], syntax: "semver" });
-      } else if (present("package.json")) unreadableFamilies.add(tool);
-    } else if (tool === "go") {
-      const module = present("go.work") ? "go.work" : present("go.mod") ? "go.mod" : null;
-      if (module) {
-        need(module);
-        const toolchain = lineOf(module, /^\s*toolchain\s+go(\d+\.\d+\.\d+)\s*(?:\/\/.*)?$/);
-        const directive = lineOf(module, /^\s*go\s+(\d+\.\d+(?:\.\d+)?)\s*(?:\/\/.*)?$/);
-        if (toolchain) exact.push({ path: module, pointer: `line ${toolchain.number}`, value: toolchain.match[1] });
-        if (directive) {
-          const pointer = `line ${directive.number}`;
-          if (completeVersion.test(directive.match[1]) && !toolchain) exact.push({ path: module, pointer, value: directive.match[1] });
-          constraints.push({ path: module, pointer, value: directive.match[1], syntax: "minimum" });
-        }
-      }
-      idiomatic(".go-version", /^go/);
-    } else if (tool === "python") {
-      idiomatic(".python-version");
-      const manifest2 = toml("pyproject.toml");
-      if (manifest2 && typeof manifest2.project?.["requires-python"] === "string") constraints.push({ path: "pyproject.toml", pointer: "/project/requires-python", value: manifest2.project["requires-python"], syntax: "pep440" });
-      else if (present("pyproject.toml") && !manifest2) unreadableFamilies.add(tool);
-    } else if (tool === "uv") {
-      const manifest2 = toml("pyproject.toml");
-      if (manifest2 && typeof manifest2.tool?.uv?.["required-version"] === "string") constraints.push({ path: "pyproject.toml", pointer: "/tool/uv/required-version", value: manifest2.tool.uv["required-version"], syntax: "pep440" });
-      else if (present("pyproject.toml") && !manifest2) unreadableFamilies.add(tool);
-    }
-    if (["node", "npm", "pnpm", "yarn", "go", "python", "uv"].includes(tool)) toolVersions();
-    exactDeclarations.set(tool, exact);
-    constraintDeclarations.set(tool, constraints);
-  };
-  const priority = ["unreadable", "conflict", "drift", "incompatible", "missing", "unsourced", "matched"];
-  const known = /* @__PURE__ */ new Set(["node", "npm", "pnpm", "yarn", "go", "python", "uv"]);
-  if (isTable(toolsTable)) {
-    for (const [name, raw] of Object.entries(toolsTable)) {
-      const pointer = `/tools/${escapePointer(name)}`;
-      const canonical = aliases[name] ?? name;
-      let status = "matched";
-      const raise = (next) => {
-        if (priority.indexOf(next) < priority.indexOf(status)) status = next;
-      };
-      let pin = null;
-      if (typeof raw !== "string" || /^(?:path|ref|rev|branch|tag|prefix):/.test(raw)) {
-        note(pointer, `${name} uses a version form outside the portable profile.`);
-        tools.push({ name, pin: null, status: "unreadable", exact: [], constraints: [] });
-        continue;
-      }
-      pin = raw;
-      if (!completeVersion.test(raw)) {
-        add("pin-inexact", "error", configFile, pointer, `${name} is pinned to "${raw}", which is not a complete X.Y.Z version.`, `Pin ${name} to an exact version such as the one its native manifest declares.`);
-        raise("unreadable");
-      }
-      pinned.set(canonical, raw);
-      if (known.has(canonical)) collect(canonical);
-      const exact = exactDeclarations.get(canonical) ?? [];
-      const constraints = constraintDeclarations.get(canonical) ?? [];
-      if (unreadableFamilies.has(canonical)) raise("unreadable");
-      const values = [...new Set(exact.map((item) => item.value))];
-      if (values.length > 1) {
-        add("manifest-conflict", "error", exact[0].path, exact[0].pointer, `Native sources name different ${canonical} versions: ${exact.map((item) => `${item.path} ${item.pointer} is ${item.value}`).join("; ")}.`, "Make every native declaration agree. bstack never picks one.");
-        raise("conflict");
-      } else if (values.length === 1 && completeVersion.test(raw) && values[0] !== raw) {
-        add("pin-drift", "error", configFile, pointer, `${name} is pinned to ${raw} but ${exact[0].path} ${exact[0].pointer} declares ${values[0]}.`, `Set ${name} to ${values[0]} or update the native declaration.`);
-        raise("drift");
-      }
-      if (completeVersion.test(raw)) {
-        for (const constraint of constraints) {
-          const result = constraint.syntax ? satisfies(raw, constraint.value, constraint.syntax) : "unsupported";
-          if (result === "unsatisfied") {
-            add("pin-incompatible", "error", configFile, pointer, `${name} is pinned to ${raw}, which fails ${constraint.path} ${constraint.pointer} (${constraint.value}).`, `Pin a version that satisfies ${constraint.value} or change the constraint.`);
-            raise("incompatible");
-          } else if (result === "unsupported") {
-            add("constraint-unreadable", "notice", constraint.path, constraint.pointer, `The range "${constraint.value}" uses syntax bstack cannot evaluate, so compatibility is unverified.`, "Use a simpler range or review compatibility by hand.");
-          }
-        }
-      }
-      if (!completeVersion.test(raw)) {
-        tools.push({ name, pin, status, exact: [], constraints: [] });
-        continue;
-      }
-      if (unreadableFamilies.has(canonical)) {
-        tools.push({ name, pin, status, exact: [], constraints: [] });
-        continue;
-      }
-      if (!exact.length && !constraints.length) {
-        add("unsourced-pin", "notice", configFile, pointer, `${name} has no recognised native declaration, so bstack cannot check it for drift.`, `Declare ${name} in a native manifest or review the pin by hand.`);
-        raise("unsourced");
-      } else if (!exact.length) {
-        add("declaration-missing", "notice", configFile, pointer, `${name} is pinned but no native source declares an exact version.`, `Declare ${raw} in the native manifest so drift can be checked.`);
-        raise("missing");
-      }
-      tools.push({
-        name,
-        pin,
-        status,
-        exact: exact.map(({ path, pointer: at2, value }) => ({ path, pointer: at2, value })),
-        constraints: constraints.map(({ path, pointer: at2, value }) => ({ path, pointer: at2, value }))
-      });
-    }
-  }
-  if (present(lockFile)) {
-    let lock = null;
-    try {
-      lock = parse(read(lockFile));
-    } catch (error) {
-      add("config-unreadable", "error", lockFile, null, `${lockFile} cannot be parsed: ${error.message}`, `Restore a valid ${lockFile}.`);
-    }
-    if (lock) {
-      const entries = isTable(lock.tools) ? lock.tools : {};
-      const versionsOf = (name) => (Array.isArray(entries[name]) ? entries[name] : isTable(entries[name]) ? [entries[name]] : []).map((item) => item?.version);
-      const pins = new Map(tools.filter((tool) => tool.pin && completeVersion.test(tool.pin)).map((tool) => [tool.name, tool.pin]));
-      const named = new Set(tools.map((tool) => tool.name));
-      for (const [name, pin] of pins) {
-        const versions = versionsOf(name);
-        if (!versions.length || versions.some((version) => version !== pin)) {
-          add("lock-drift", "error", lockFile, `/tools/${escapePointer(name)}`, `${lockFile} records ${versions.length ? [...new Set(versions)].join(", ") : "no version"} for ${name} but ${configFile} pins ${pin}.`, "Regenerate mise.lock with mise lock, outside bstack, after updating the pin.");
-        }
-      }
-      for (const name of Object.keys(entries)) {
-        if (!named.has(name)) add("lock-drift", "error", lockFile, `/tools/${escapePointer(name)}`, `${lockFile} records ${name}, which ${configFile} does not pin.`, "Regenerate mise.lock with mise lock, outside bstack, or restore the pin.");
-      }
-    }
-  }
-  const kits = [...files.keys()].filter((path) => kitPattern.test(path)).sort();
-  const declared = [];
-  for (const path of kits) {
-    need(path);
-    try {
-      const kit = JSON.parse(read(path));
-      for (const mode of ["full", "selective"]) if (typeof kit?.validation?.[mode] === "string") declared.push({ path, pointer: `/validation/${mode}`, value: kit.validation[mode], mode });
-    } catch {
-      add("config-unreadable", "error", path, null, `${path} cannot be parsed.`, `Restore a valid ${path}.`);
-    }
-  }
-  const manifest = present("package.json") ? json("package.json") : null;
-  if (!declared.length) {
-    for (const mode of ["full", "selective"]) {
-      if (typeof manifest?.validation?.[mode] === "string") declared.push({ path: "package.json", pointer: `/validation/${mode}`, value: manifest.validation[mode], mode });
-    }
-  }
-  const sources = { scripts: isTable(manifest?.scripts) ? manifest.scripts : void 0 };
-  if (present("Makefile")) {
-    need("Makefile");
-    sources.rules = makeRules(read("Makefile"));
-  }
-  const walk = (entry) => [...walkCommand(entry, sources, { managers: ["npm", "pnpm", "yarn"], allRecipes: true })];
-  for (const item of declared) {
-    for (const step of walk(item.value)) {
-      if (step.type === "command" && reachesMise(step.command)) {
-        add("native-requires-mise", "error", item.path, item.pointer, `The declared ${item.mode} validation command reaches mise through "${step.command.trim()}".`, "Replace it with the native command so validation runs without mise.");
-        break;
-      }
-    }
-  }
-  const tasks = [];
-  const taskTable = config.tasks;
-  if (Object.hasOwn(config, "tasks") && !isTable(taskTable)) note("/tasks", "[tasks] must be a table of task tables.");
-  const declaredFull = declared.find((item) => item.mode === "full")?.value;
-  if (isTable(taskTable)) {
-    for (const [name, raw] of Object.entries(taskTable)) {
-      const pointer = `/tasks/${escapePointer(name)}`;
-      if (!reservedTasks.includes(name)) {
-        note(pointer, `Task ${name} is outside the portable profile, which reserves lint, test and validate.`);
-        continue;
-      }
-      if (!isTable(raw) || typeof raw.run !== "string") {
-        note(pointer, `Task ${name} must be a table with one run string.`);
-        continue;
-      }
-      for (const key of Object.keys(raw)) if (!taskKeys.includes(key)) note(`${pointer}/${escapePointer(key)}`, `Task ${name} uses ${key}, which is outside the portable profile.`);
-      let status = "matched";
-      let missing = !raw.run.trim();
-      if (!missing) {
-        for (const step of walk(raw.run)) {
-          if (step.type === "unresolved") missing = true;
-          else if (step.type === "command" && reachesMise(step.command)) {
-            add("native-requires-mise", "error", configFile, `${pointer}/run`, `Task ${name} reaches mise through "${step.command.trim()}".`, "Wrap an existing native command instead.");
-          }
-        }
-      }
-      if (missing) {
-        add("task-native-missing", "error", configFile, `${pointer}/run`, `Task ${name} has no existing native entry point for "${raw.run}".`, "Point the task at an existing script, target or command, or remove it.");
-        status = "missing-native";
-      } else if (name === "validate" && declaredFull !== void 0 && raw.run !== declaredFull) {
-        add("task-drift", "error", configFile, `${pointer}/run`, `Task validate runs "${raw.run}" but the declared full validation command is "${declaredFull}".`, `Set the validate task to exactly "${declaredFull}".`);
-        status = "drift";
-      }
-      tasks.push({ name, run: raw.run, status });
-    }
-  }
-  return finish("assessed", outside ? "extended" : "portable", tools, tasks);
-}
-
-// runtime/scripts/commands/mise-check.ts
 async function names(root, directory) {
   const entries = await readdir6(join11(root, directory), { withFileTypes: true }).catch((error) => ["ENOENT", "ENOTDIR"].includes(error.code) ? [] : Promise.reject(error));
   return entries.map((entry) => entry.name);
 }
-async function snapshot(root) {
+async function readMiseFiles(root) {
   const candidates = new Set(miseInputNames);
   for (const name of await names(root, ".")) candidates.add(name);
   for (const name of await names(root, ".config/mise/conf.d")) candidates.add(`.config/mise/conf.d/${name}`);
   for (const name of await names(root, ".agents/skills")) if (name.startsWith("verify-")) candidates.add(`.agents/skills/${name}/kit.json`);
   const files = /* @__PURE__ */ new Map();
-  for (const path of [...candidates].filter(isMiseCandidate).sort()) {
+  for (const path2 of [...candidates].filter(isMiseCandidate).sort()) {
     try {
-      files.set(path, await readFile9(await resolveFilePath(root, path)));
+      files.set(path2, await readFile9(await resolveFilePath(root, path2)));
     } catch (error) {
       if (!error.code || !["ENOENT", "ENOTDIR"].includes(error.code)) throw error;
     }
   }
   return files;
 }
-var digests = (files) => new Map([...files].map(([path, bytes]) => [path, hashBytes(bytes)]));
+var digests = (files) => new Map([...files].map(([path2, bytes]) => [path2, hashBytes(bytes)]));
+async function requireUnchangedMiseFiles(root, before) {
+  const first = digests(before);
+  const second = digests(await readMiseFiles(root));
+  const changed = [.../* @__PURE__ */ new Set([...first.keys(), ...second.keys()])].filter((path2) => first.get(path2) !== second.get(path2)).sort();
+  if (changed.length) {
+    throw new CommandError("blocked", changed.map((path2) => ({ code: "changed-input", path: path2, message: `${path2} changed while it was being read.`, fix: "Stop the process that edits the repo and rerun the command." })));
+  }
+}
+
+// runtime/scripts/commands/mise-check.ts
 async function run5(options) {
   const target = await resolveTarget(options);
-  const inputs = { repo: target.root };
-  const before = await snapshot(target.root);
-  const assessment = assessMise(before);
-  const first = digests(before);
-  const second = digests(await snapshot(target.root));
-  const changed = [.../* @__PURE__ */ new Set([...first.keys(), ...second.keys()])].filter((path) => first.get(path) !== second.get(path)).sort();
-  if (changed.length) {
-    throw new CommandError("blocked", changed.map((path) => ({ code: "changed-input", path, message: `${path} changed while it was being read.`, fix: "Stop the process that edits the repo and rerun mise check." })));
+  const files = await readMiseFiles(target.root);
+  const assessment = assessMise(files);
+  await requireUnchangedMiseFiles(target.root, files);
+  const problems = assessment.findings.filter((finding) => finding.severity === "error").map(findingProblem);
+  return { status: problems.length ? "failed" : "passed", problems, data: assessment, inputs: { repo: target.root } };
+}
+
+// runtime/scripts/commands/mise-scaffold.ts
+import { readFile as readFile10, writeFile as writeFile4 } from "node:fs/promises";
+import { join as join12 } from "node:path";
+import { spawnSync as spawnSync5 } from "node:child_process";
+
+// runtime/schemas/mise-plan.json
+var mise_plan_default = {
+  title: "Optional mise plan version 1",
+  type: "object",
+  additionalProperties: false,
+  required: ["schemaVersion", "tools", "tasks"],
+  properties: {
+    schemaVersion: { const: 1 },
+    tools: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name"],
+        properties: {
+          name: { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9_.:/@-]*$" },
+          version: { type: "string", pattern: "^[^\\u0000-\\u001f\\u007f]+$" }
+        }
+      }
+    },
+    tasks: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "run"],
+        properties: {
+          name: { enum: ["lint", "test", "validate"] },
+          run: { type: "string", pattern: "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]+$" },
+          description: { type: "string", pattern: "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]+$" }
+        }
+      }
+    }
   }
-  const problems = assessment.findings.filter((finding) => finding.severity === "error").map(({ code, path, pointer, message, fix }) => ({
-    code,
-    message: pointer ? `${message} (${pointer})` : message,
-    fix,
-    ...path ? { path } : {}
-  }));
-  return { status: problems.length ? "failed" : "passed", problems, data: assessment, inputs };
+};
+
+// runtime/scripts/commands/mise-scaffold.ts
+var path = "mise.toml";
+async function readPlan(file) {
+  let plan;
+  try {
+    plan = inspectJSON(await readFile10(file, "utf8")).value;
+  } catch (error) {
+    if (error instanceof CommandError) throw error;
+    throw new CommandError("failed", [{ code: "invalid-input", message: "The mise plan must be readable JSON.", path: file, fix: "Supply a mise plan following schemas/mise-plan.json." }]);
+  }
+  validateData(mise_plan_default, plan);
+  return plan;
+}
+async function run6(options) {
+  if (!options.plan) throw new CommandError("usage-error", [{ code: "missing-plan", message: "--plan is required.", fix: "Supply a mise plan following schemas/mise-plan.json." }]);
+  const target = await resolveTarget(options, { draftOnly: true });
+  const plan = await readPlan(options.plan);
+  const resolvedPath = await resolveFilePath(target.root, path);
+  const files = await readMiseFiles(target.root);
+  const { content, assessment, unchanged } = scaffoldMise(files, plan);
+  await requireUnchangedMiseFiles(target.root, files);
+  const inputs = { target, plan: options.plan };
+  const rendered = { content, sha256: hashBytes(content), assessment };
+  if (unchanged || target.mode === "workspace") {
+    return { inputs, data: { outcome: unchanged ? "unchanged" : "rendered", path: null, planDigest: null, files: [], diff: unchanged ? "" : exactDiff(path, null, content), ...rendered } };
+  }
+  const head = spawnSync5("git", ["-C", target.root, "rev-parse", "--verify", "HEAD"], { encoding: "utf8", env: { ...process.env, GIT_DIR: void 0, GIT_WORK_TREE: void 0, GIT_COMMON_DIR: void 0, GIT_INDEX_FILE: void 0 } });
+  const findings = {
+    schemaVersion: 1,
+    stage: "audit",
+    target: { mode: "repo", root: target.root, revision: head.status === 0 ? head.stdout.trim() : null },
+    nextChange: "Add the optional mise.toml the owner asked for",
+    reviewedScope: [path],
+    sources: [{ id: "mise-plan", pointer: `${path}:1`, intent: "documented", summary: "The owner asked for optional mise pins and tasks." }],
+    findings: [{
+      id: "F-001",
+      problem: "The repo has no mise.toml, so hosts that use mise cannot select its declared tool versions.",
+      files: [path],
+      command: null,
+      principle: "Native manifests stay authoritative and mise stays optional.",
+      consequence: "Hosts that use mise resolve tools from other configuration.",
+      fix: "Create mise.toml from the native declarations and existing native commands.",
+      scope: [path],
+      verification: "Run mise check after the apply, then the native checks with mise absent.",
+      blocksNextChange: false,
+      category: "missing-protection",
+      status: "selected",
+      newPrinciple: false,
+      resolved: false,
+      sourceIds: ["mise-plan"]
+    }],
+    selectedFindingIds: ["F-001"],
+    requiredOutcomes: ["starting-checks", "mise-check"],
+    execution: [],
+    limitations: assessment.limitations
+  };
+  const reviewed = {
+    schemaVersion: 1,
+    target: findings.target,
+    findings: "findings.json",
+    findingsDigest: hashBytes(canonicalJSON(findings)),
+    selectedFindingIds: ["F-001"],
+    reviewedScope: [{ path, resolvedPath }],
+    edits: [{ id: "E-001", findingId: "F-001", path, originalHash: null, proposedHash: rendered.sha256, operation: "create", payload: { content }, proposedContent: content }]
+  };
+  const planDigest = hashBytes(canonicalJSON(reviewed));
+  const directory = await createScratch(target);
+  await writeFile4(join12(directory, "findings.json"), `${JSON.stringify(findings, null, 2)}
+`);
+  const changeSet = join12(directory, "change-set.json");
+  await writeFile4(changeSet, `${JSON.stringify({ ...reviewed, planDigest }, null, 2)}
+`);
+  return { inputs, data: { outcome: "proposed", path: changeSet, planDigest, files: [path], diff: exactDiff(path, null, content), ...rendered } };
 }
 
 // runtime/scripts/runtime/scripts/foundation.mjs
@@ -5325,7 +5523,8 @@ var skillCommands = {
   "project create": { options: ["plan", "dry-run"], help: "Create or resume the approved minimal project.\nUsage: foundation.mjs project create --workspace <existing-directory> --plan <file> [--dry-run] [--json]\nPlan follows schemas/project-create.json and references a reviewed change set. Dry run builds only in scratch. Repeat the unchanged plan to recover directory, file and Git creation. Failed setup or journey keeps the project unverified.\nDigests use SHA-256 of UTF-8 JSON: recursively sort object keys, preserve array order, encode keys and primitive values with JSON.stringify and omit whitespace between tokens. Hash the complete findings object for findingsDigest; omit only the top-level planDigest when hashing each plan. Creation changeSetDigest equals the referenced change set's planDigest.", run: run3 },
   "run-checks": { options: ["plan", "phase", "prior-run"], help: "Capture declared checks and user outcome coverage in scratch.\nUsage: foundation.mjs run-checks --repo <path> --plan <file> [--phase before|after] [--prior-run <id>] [--json]\nPhase defaults to after. Plans follow schemas/check-plan.json. Bug fixes and refactors require an original-state before capture. Outside dependencies also require probe record and probe compare.", run: run4 },
   "apply": { options: ["plan", "dry-run", "approved-fingerprint"], help: "Apply or resume a reviewed change set with recoverable originals.\nUsage: foundation.mjs apply --repo <path>|--workspace <path> --plan <file> [--dry-run] [--approved-fingerprint <planDigest>] [--json]\nPlan follows schemas/change-set.schema.json. --dry-run previews exact bytes without writes. Assessment writes require --approved-fingerprint matching the preview planDigest; that value must come from the owner's approval reply for the exact preview, never from the agent's own approval. Repeating a plan resumes its digest-bound run and still requires the approved fingerprint for assessment writes.\nDigests use SHA-256 of UTF-8 JSON: recursively sort object keys, preserve array order, encode keys and primitive values with JSON.stringify and omit whitespace between tokens. Hash the complete findings object for findingsDigest; omit only the top-level planDigest when hashing each plan. Creation changeSetDigest equals the referenced change set's planDigest.", run: run2 },
-  "mise check": { options: [], help: "Assess an existing repo's optional mise configuration against its native manifests without starting mise or writing.\nUsage: foundation.mjs mise check --repo <path> [--json]\nReports state absent with exit 0 when the repo root has no mise.toml. Otherwise returns the assessment record of schemas/mise-assessment.schema.json: the pins, the validate, lint and test tasks, the exact-byte digest of every input and one finding per problem. Errors fail with manifest-conflict, pin-drift, pin-incompatible, pin-inexact, lock-drift, task-drift, task-native-missing, native-requires-mise or config-unreadable. Notices never fail and are only in the JSON findings: declaration-missing, unsourced-pin, constraint-unreadable, outside-profile and additional-config. Input bytes are hashed before and after the read and a change blocks with changed-input. It never runs mise, installs tools or grants trust.", run: run5 }
+  "mise check": { options: [], help: "Assess an existing repo's optional mise configuration against its native manifests without starting mise or writing.\nUsage: foundation.mjs mise check --repo <path> [--json]\nReports state absent with exit 0 when the repo root has no mise.toml. Otherwise returns the assessment record of schemas/mise-assessment.schema.json: the pins, the validate, lint and test tasks, the exact-byte digest of every input and one finding per problem. Errors fail with manifest-conflict, pin-drift, pin-incompatible, pin-inexact, lock-drift, task-drift, task-native-missing, native-requires-mise or config-unreadable. Notices never fail and are only in the JSON findings: declaration-missing, unsourced-pin, constraint-unreadable, outside-profile and additional-config. Input bytes are hashed before and after the read and a change blocks with changed-input. It never runs mise, installs tools or grants trust.", run: run5 },
+  "mise scaffold": { options: ["plan"], help: "Render the optional mise.toml the owner asked for as a reviewable create-only change set in scratch, without target writes.\nUsage: foundation.mjs mise scaffold --repo <path>|--workspace <path> --plan <file> [--json]\nPlan follows schemas/mise-plan.json and names tools and native task commands. A tool takes its exact native declaration; supply a version only when the manifests give no exact one. --repo returns the change set path, its planDigest and the exact diff for apply. --workspace returns only the rendered content, for a scaffold that project create will write. An identical mise.toml returns outcome unchanged with no change set. Any other mise configuration blocks with mise-config-exists. Fails without a change set on version-required, every mise check error and the notices outside-profile, additional-config and constraint-unreadable. It never starts mise.", run: run6 }
 };
 async function main(argv = process.argv.slice(2)) {
   await dispatch(argv, "foundation", skillCommands);

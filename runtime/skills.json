@@ -7,12 +7,12 @@
   },
   "verification": {
     "commands": [
-      "kit scaffold", "kit prove", "kit check", "kit select", "mise check", "comment-check generate", "apply", "state show", "findings validate",
+      "kit scaffold", "kit prove", "kit check", "kit select", "mise check", "mise scaffold", "comment-check generate", "apply", "state show", "findings validate",
       "rule-proof", "baseline check", "run-checks", "probe record", "probe compare"
     ],
     "schemas": [
       "baseline.schema.json", "change-set.schema.json", "check-plan.json", "evidence.schema.json", "findings.schema.json",
-      "kit-plan.json", "mise-assessment.schema.json", "probe-record.json", "probe-spec.json", "project.schema.json", "resume-state.schema.json",
+      "kit-plan.json", "mise-assessment.schema.json", "mise-plan.json", "probe-record.json", "probe-spec.json", "project.schema.json", "resume-state.schema.json",
       "validation-evidence.schema.json"
     ],
     "assets": ["map-coverage.mjs", "smol-toml-LICENSE.txt"],
@@ -63,9 +63,9 @@
     ]
   },
   "foundation": {
-    "commands": ["project create", "mise check", "apply", "run-checks", "rule-proof"],
+    "commands": ["project create", "mise check", "mise scaffold", "apply", "run-checks", "rule-proof"],
     "schemas": [
-      "change-set.schema.json", "check-plan.json", "evidence.schema.json", "findings.schema.json", "mise-assessment.schema.json",
+      "change-set.schema.json", "check-plan.json", "evidence.schema.json", "findings.schema.json", "mise-assessment.schema.json", "mise-plan.json",
       "project-create.json", "resume-state.schema.json"
     ],
     "assets": ["smol-toml-LICENSE.txt"],

@@ -12,6 +12,7 @@ The no-comments rule is part of the proposed foundation.
 - [Choose the scaffold](#choose-the-scaffold)
 - [Choose the first journey](#choose-the-first-journey)
 - [Choose the native checks](#choose-the-native-checks)
+- [Add the optional mise file](#add-the-optional-mise-file)
 - [Record each proposal](#record-each-proposal)
 
 ## Draft the quickstart
@@ -90,6 +91,21 @@ Prove the representative valid cases still pass and the same seeded violations f
 Record tool versions and measured time saved before proposing a replacement; speed alone does not establish equivalence.
 Keep the maintained check command a sequential fail-fast `&&` chain, and use each tool's own worker controls for parallelism rather than backgrounding checks.
 Use the checks reference's optional pre-push hook procedure for eligibility, setup and proof.
+
+## Add the optional mise file
+
+Use this section only after the owner answers yes to the opt-in question.
+Keep every setup, journey and check command native, because the project must run with mise absent.
+
+1. Declare the exact tool versions in the native manifests first, such as `.nvmrc` or `packageManager`.
+2. Write a plan in scratch following `schemas/mise-plan.json` that names the tools and the native command behind each task.
+   Use the declared full validation command, byte for byte, for `validate`.
+   Supply a version only when the manifests give no exact one and the owner chose it.
+3. Build the scaffold with the `project create` dry run, then run `node scripts/foundation.mjs mise scaffold --workspace <scratch-scaffold> --plan <file> --json` on the returned scratch path.
+4. Add the returned `data.content` and `data.sha256` to the create-only change set as `mise.toml`, refresh the digests and repeat the dry run.
+
+`project create` then assesses the file and blocks on an assessment error or on a setup or journey command that calls mise.
+Do not install, trust or start mise, and report the mise route as unverified.
 
 ## Record each proposal
 

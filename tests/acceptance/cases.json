@@ -1967,6 +1967,45 @@
         "name": "mise check blocks with changed-input when a manifest changes during the read",
         "artifacts": ["tests/scripts/mise-check.test.ts", "tests/inputs/mise/cases.json"]
       }
+    },
+    {
+      "id": "AC-137",
+      "skill": "verification",
+      "ownerTask": ["T2.22"],
+      "criterionSource": "docs/design.md#AC-137",
+      "evidenceType": "automated",
+      "procedure": {
+        "status": "completed",
+        "path": "tests/scripts/mise-scaffold.test.ts",
+        "name": "S1 an approved plan adds one exact file and repeats as a no-op",
+        "artifacts": ["tests/scripts/mise-scaffold.test.ts"]
+      }
+    },
+    {
+      "id": "AC-138",
+      "skill": "verification",
+      "ownerTask": ["T2.22"],
+      "criterionSource": "docs/design.md#AC-138",
+      "evidenceType": "automated",
+      "procedure": {
+        "status": "completed",
+        "path": "tests/scripts/mise-scaffold.test.ts",
+        "name": "S3 a file created after the scaffold is never overwritten",
+        "artifacts": ["tests/scripts/mise-scaffold.test.ts"]
+      }
+    },
+    {
+      "id": "AC-139",
+      "skill": "foundation",
+      "ownerTask": ["T2.22"],
+      "criterionSource": "docs/design.md#AC-139",
+      "evidenceType": "automated",
+      "procedure": {
+        "status": "completed",
+        "path": "tests/scripts/project.test.ts",
+        "name": "S6 an opted-in project creates natively with mise absent",
+        "artifacts": ["tests/scripts/project.test.ts"]
+      }
     }
   ]
 }

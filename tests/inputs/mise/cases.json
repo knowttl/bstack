@@ -1055,5 +1055,21 @@
     "tasks": {
       "test": "matched"
     }
+  },
+  "n8-task-templates": {
+    "files": {
+      "mise.toml": "[tasks.test]\ndescription = \"Runs {% if ci %}all{% endif %}\"\nrun = \"node {{ env.HOME }}/test.mjs\"\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "extended",
+    "findings": [
+      "notice outside-profile mise.toml /tasks/test/description",
+      "notice outside-profile mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
   }
 }

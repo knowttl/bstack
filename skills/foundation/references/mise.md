@@ -9,6 +9,7 @@ This reference owns the portable `mise.toml` profile, the places its pins come f
 - [Ownership](#ownership)
 - [The portable profile](#the-portable-profile)
 - [Where pins come from](#where-pins-come-from)
+- [Scaffolding](#scaffolding)
 - [Portability invariants](#portability-invariants)
 - [Assessment record](#assessment-record)
 - [What Archon reads and never assumes](#what-archon-reads-and-never-assumes)
@@ -88,6 +89,21 @@ It is not a licence for Archon to execute the file.
   The exact copy in `mise.toml`, checked for drift, avoids depending on that setting.
 - Range syntax is evaluated for the semver forms npm uses, the PEP 440 forms Python uses and the Go minimum.
   Any other syntax is reported as `constraint-unreadable`, so compatibility stays unverified and is never reported as compatible.
+
+## Scaffolding
+
+`mise scaffold` renders this profile from a reviewed plan that follows `schemas/mise-plan.json`.
+Run it only after the owner asks for mise.
+
+- The plan names tools and existing native task commands.
+  An exact native declaration supplies the version, and the plan supplies one only when the manifests give no exact version.
+- It is create-only.
+  An identical `mise.toml` is a no-op, any other mise configuration blocks with `mise-config-exists`, and there is no update option.
+  A person edits an existing configuration, using the findings of `mise check`.
+- Assessment errors and the notices `outside-profile`, `additional-config` and `constraint-unreadable` reject the plan.
+- In a repo it writes a change set to scratch, and `apply` makes the reviewed write.
+  For a new project, `--workspace` on the scratch scaffold returns the bytes for the `project create` change set.
+- `project create` assesses a change set that includes `mise.toml`, and blocks on assessment errors and on setup or journey commands that call mise.
 
 ## Portability invariants
 
@@ -205,9 +221,8 @@ Archon binds its proof to the route, its own config digest, the mise version, th
 
 ## Planned later
 
-These are not implemented by `mise check` and are listed so the profile stays one definition.
+These are not implemented and are listed so the profile stays one definition.
 
-- Scaffolding a profile `mise.toml` through a reviewed change set, and the foundation opt-in question, which defaults to no.
 - A kit opt-in, `"mise": { "version": 1 }` in `kit.json`, under which `kit check` also fails on assessment errors and a selective kit lists `mise.toml` and `mise.lock` in `validation.protectedPaths`.
 - Parity observations in the trusted observations file, with the codes `route-missing`, `route-mismatch`, `toolchain-mismatch` and `native-incompatible`, and `parity: "unverified"` when no mise observations exist.
 - The validation evidence v1 record does not change, because environment identity belongs to the trusted runner and a repo-written record could claim any environment.

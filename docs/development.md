@@ -602,6 +602,15 @@ It reports state `absent` with exit 0 for a repo without a root `mise.toml`, and
 `npm test -- --task mise-check` runs its fixtures N1 to N9, which use only disposable repos, a tripwire `mise` that fails the test when called and no installed mise.
 Its neighbours are `--task foundation --task generate-skills --task validation`.
 After changing the shared command traversal in `validation-command.ts`, run the same neighbours, because `kit check` and the assessment both walk it.
+
+`mise scaffold` renders an optional `mise.toml` from a reviewed plan as a create-only change set, documented in the [command contract](command-contract.md#optional-mise-scaffolding).
+
+```sh
+node skills/verification/scripts/verification.mjs mise scaffold --repo <target> --plan <mise-plan.json> --json
+```
+
+`npm test -- --task mise-scaffold` runs its fixtures S1 to S7, including `project create` with mise absent and with the tripwire.
+Its neighbours are `--task foundation --task generate-skills --task T2.9`.
 mise itself is never installed, trusted or started by bstack, and every statement about real mise behaviour comes from its documentation.
 
 Its fixture acceptance needs Git, Python 3, Ruff and Go on `PATH`, and the TypeScript comment-checker test needs the `ts-shop` fixture's npm install.
@@ -747,7 +756,8 @@ The [foundation skill](../skills/foundation/SKILL.md) is started by the user for
 It requires the approved `VISION.md` in the idea workspace, takes the glossary and design when they exist, interviews for data, interfaces, deployment and the first journey, and proposes the stack, minimal scaffold, setup commands and native checks.
 It builds the scaffold in scratch, runs the declared setup and first-journey commands there, and creates the Git project through `project create` only after the user approves the exact files and commands.
 It never adopts a non-empty directory, and it writes the scaffold's `README.md` of setup and check commands and a root `AGENTS.md` holding its one pointer line.
-It also ships `mise check`, so the optional mise conventions can be assessed on a created project, and the opt-in scaffolding that uses it is a later change.
+It asks one opt-in question about an optional `mise.toml`, which defaults to no, and ships `mise scaffold` to render it and `mise check` to assess a created project.
+Setup and the first journey always run natively.
 
 ### agents-md
 
