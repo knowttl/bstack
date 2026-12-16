@@ -2006,6 +2006,32 @@
         "name": "S6 an opted-in project creates natively with mise absent",
         "artifacts": ["tests/scripts/project.test.ts"]
       }
+    },
+    {
+      "id": "AC-140",
+      "skill": "verification",
+      "ownerTask": ["T2.23"],
+      "criterionSource": "docs/design.md#AC-140",
+      "evidenceType": "automated",
+      "procedure": {
+        "status": "completed",
+        "path": "tests/scripts/repo-owned-validation.test.ts",
+        "name": "repository-owned native runner enforces nonempty required suites, rejects skips and failures, allows intentional reduction and keeps selective no-impact distinct",
+        "artifacts": ["tests/scripts/repo-owned-validation.test.ts", "tests/inputs/validation/repo-owned-runner.mjs"]
+      }
+    },
+    {
+      "id": "AC-141",
+      "skill": "verification",
+      "ownerTask": ["T2.23"],
+      "criterionSource": "docs/design.md#AC-141",
+      "evidenceType": "automated",
+      "procedure": {
+        "status": "completed",
+        "path": "tests/scripts/repo-owned-validation.test.ts",
+        "name": "existing projects and scaffolds work with and without mise opt-in, execute each suite once without duplication and require no Archon inventory contract",
+        "artifacts": ["tests/scripts/repo-owned-validation.test.ts", "tests/inputs/validation/repo-owned-runner.mjs", "tests/scripts/mise-check.test.ts"]
+      }
     }
   ]
 }

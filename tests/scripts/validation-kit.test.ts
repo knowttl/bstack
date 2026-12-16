@@ -3,7 +3,6 @@ import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { readFile, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import evidence from '../../runtime/schemas/validation-evidence.schema.json' with { type: 'json' }
 import { emptyRepo, git, runMaintenance, runVerification } from './discovery-fixture.ts'
 import full from '../inputs/validation/kit-full.json' with { type: 'json' }
 import selective from '../inputs/validation/kit-selective.json' with { type: 'json' }
@@ -106,8 +105,9 @@ for (const [name, plan] of Object.entries({ legacy: { ...full, validation: undef
     assert.deepEqual(saved.validation, plan.validation)
     const guide = await readFile(join(repo, '.agents/skills/verify-shop/SKILL.md'), 'utf8')
     if (plan.validation) {
-      assert.match(guide, name === 'full' ? /full-only validation/ : /validation\.selective/)
-      assert.ok(guide.includes(evidence.properties.result.enum.map(value => '`' + value + '`').join(', ')))
+      assert.match(guide, name === 'full' ? /full-only repository-owned validation/ : /validation\.selective/)
+      assert.match(guide, /zero tests executed per required test suite/i)
+      assert.match(guide, /no Archon suite inventory contract/i)
     } else {
       assert.doesNotMatch(guide, /validation\.full/)
     }
@@ -116,10 +116,13 @@ for (const [name, plan] of Object.entries({ legacy: { ...full, validation: undef
     if (plan.validation) {
       git(repo, 'add', '.')
       git(repo, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'Applied validation kit')
-      rejected(check(), 'validation-required')
+      const withoutInput = check()
+      assert.equal(withoutInput.exit, 0, JSON.stringify(withoutInput))
+      const expectedSelective = 'selective' in plan.validation ? { selective: plan.validation.selective } : {}
+      assert.deepEqual(withoutInput.data.validation, { mode: name === 'full' ? 'full' : 'selective', full: plan.validation.full, ...expectedSelective })
       const sweep = runMaintenance('sweep', repo, env)
       assert.deepEqual(sweep.problems.map((problem: { code: string }) => problem.code), ['contract-missing'])
-      assert.match(sweep.data.coverageLimits[0].reason, /independent observations/)
+      assert.deepEqual(sweep.data.coverageLimits, [])
       const trusted = await observations(repo, plan.validation)
       const inspect = async (report: typeof trusted) => {
         await writeFile(input, JSON.stringify(report))

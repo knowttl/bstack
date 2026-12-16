@@ -80,9 +80,12 @@ Never kill by process name; stop what the run started.
 ## Scoped test selection
 
 Use the installed kit schema for the validation contract.
-Declare the project's native full command and add selective validation only when its coverage and fallback are proven.
+The repository owns its validation contract with one native suite implementation: declare the project's native full command so it runs all required suites and exits nonzero on missing suites, unexpected skips, missing prerequisites, infrastructure failures, test failures and zero tests executed per required test suite (including one empty suite beside a passing one), enforcing existing applicable thresholds while keeping static checks distinct from test suites.
+Intentional test-count reductions are fine, with no historical inventory, count floor beyond nonempty, per-deletion approvals or new reporting protocol required.
+Keep full and selective commands distinct, adding selective validation only when its coverage and fallback are proven and preserving documented legitimate selective no-impact behaviour separately from full validation.
+Independent review checks that changes do not weaken tests, and optional `mise.toml` task aliases delegate once to existing native commands without recursion.
 When moving an existing declaration from a native manifest into the kit, keep one authoritative copy.
-Use the trusted base policy and verify the runner's [validation evidence](../schemas/validation-evidence.schema.json) independently of its exit status.
+Archon runs the registered command in the intended checkout and trusts its exit status for suite success (no new reporting protocol is required; [validation evidence](../schemas/validation-evidence.schema.json) is optional for local structured capture only).
 The optional `selection` block below serves local `kit select`.
 Omit it for full-only validation or when a native selector already owns the mapping.
 Never copy the native map into the kit.

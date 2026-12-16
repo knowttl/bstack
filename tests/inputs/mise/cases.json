@@ -1071,5 +1071,157 @@
     "tasks": {
       "test": "matched"
     }
+  },
+  "n7-quoted-assignment-double": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "FOO=\"bar\" mise run x"
+        }
+      },
+      "mise.toml": "[tools]\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise package.json /validation/full"
+    ],
+    "tools": {},
+    "tasks": {}
+  },
+  "n7-quoted-assignment-spaces": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "FOO=\"bar baz\" BAR='qux quux' mise exec -- npm test"
+        }
+      },
+      "mise.toml": "[tools]\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise package.json /validation/full"
+    ],
+    "tools": {},
+    "tasks": {}
+  },
+  "n7-quoted-assignment-wrapper": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "env FOO=\"bar baz\" mise run validate"
+        }
+      },
+      "mise.toml": "[tools]\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise package.json /validation/full"
+    ],
+    "tools": {},
+    "tasks": {}
+  },
+  "n7-quoted-assignment-shell-c": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "sh -c 'FOO=\"bar\" mise run x'"
+        }
+      },
+      "mise.toml": "[tools]\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise package.json /validation/full"
+    ],
+    "tools": {},
+    "tasks": {}
+  },
+  "n7-quoted-assignment-task-recursion": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = 'FOO=\"bar\" mise run test'\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-partial-quoted-program": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "mi\"se\" run x"
+        }
+      },
+      "mise.toml": "[tools]\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise package.json /validation/full"
+    ],
+    "tools": {},
+    "tasks": {}
+  },
+  "n7-quoted-assignment-not-a-call": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "FOO=\"mise\" echo ok && BAR='bar baz' npm test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"FOO=\\\"bar\\\" npm test\"\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
   }
 }

@@ -74,8 +74,10 @@ test('agent pointers and verification guidance defer delivery checks to project 
   }
 })
 
-test('verification requires independent observations for native kit checks', async () => {
+test('verification documents repository-owned validation and keeps external observations optional', async () => {
   const guide = await readFile(join(skill, '..', 'verification', 'SKILL.md'), 'utf8')
-  assert.match(guide, /approved base.*--input <observations\.json>/)
+  assert.match(guide, /zero tests executed per required test suite/i)
+  assert.match(guide, /without requiring an Archon inventory contract or external observations file/i)
+  assert.match(guide, /optional `--input <observations\.json>`/i)
   assert.match(guide, /independent.*outside the repo/)
 })

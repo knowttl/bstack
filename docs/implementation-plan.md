@@ -1729,24 +1729,25 @@ It follows the decision of R55.
 
 **Covers:** AC-137 to AC-139.
 
-### T2.23 Add the kit opt-in and route parity
+### T2.23 Align guidance, PR #210 audit and fixtures with repository-owned validation and optional mise
 
-**Status:** Planned, PR 3 of the optional mise amendment, built after T2.21 and landed after T2.22.
+**Status:** In progress, PR 3 of the optional mise amendment (revised 2026-12-16 for repository-owned validation), built on T2.21 and parallel-safe with T2.22.
 
 **Depends on:** T2.21.
 
-**Inputs and outputs:** An applied kit that declares `"mise": { "version": 1 }` and trusted runner observations for both routes -> `kit check` results that add the assessment errors and the parity codes, and `parity: "unverified"` when no mise observations exist.
+**Inputs and outputs:** The revised repository-owned validation contract -> updated bstack guidance and design/plan documents, the quoted-assignment tokenizer fix in `runtime/scripts/lib/mise.ts` without bespoke parity or Archon inventory machinery, reusable native-runner fixtures and acceptance coverage for AC-140 and AC-141.
 
-**Verification:** `npm run check`, then `npm test -- --task mise-parity --task validation`, where `mise-parity` is added by this task.
+**Verification:** `npm run check`, then `npm test -- --task repo-owned-validation --task mise-check --task validation`, where `repo-owned-validation` is added by this task.
 
 **Steps**
 
-1. Extend the kit plan schema, `kit.ts`, `kit-check.ts` and the conformance library by running the existing conformance loop once per route and comparing the two results.
-2. Keep the rendered kit unchanged unless `mise` is declared, and keep every unchanged legacy, full and selective kit test passing.
+1. Align `runtime/references/mise.md`, skill guidance and `docs/design.md` with repository-owned validation and optional mise, removing superseded Archon mise-wrapping, trust-grant and bespoke parity/inventory design.
+2. Fix the quoted environment-assignment tokenizer edge case in `runtime/scripts/lib/mise.ts` so native commands invoking `mise` after quoted assignments fail with `native-requires-mise`, while keeping `kit check` working on declared native validation without an Archon suite inventory contract.
+3. Add reusable native-runner fixtures and `tests/scripts/repo-owned-validation.test.ts` proving AC-140 and AC-141 across normal runs, intentional reductions, false-green empty suites (including one empty suite beside a passing one), static checks versus test suites, skips, missing suites or prerequisites, failures, legitimate selective no-impact pruning, and scaffolds and existing projects with and without optional mise delegation.
 
 **Done when**
 
-- Fixtures V1 to V14 of the plan pass.
+- AC-140 and AC-141 pass in `tests/scripts/repo-owned-validation.test.ts` and `tests/scripts/mise-check.test.ts`, and regenerated managed outputs pass `generate-skills.ts --check`, `generate-contract.ts --check` and `generate-readme.ts --check`.
 
 ## Phase 3: Enforcement
 
@@ -2342,6 +2343,7 @@ Fixture freshness follows the [evaluation contract](evaluation.md#scenarios-and-
 | T2.20 | AC-125, AC-126, AC-127, AC-128, AC-129, AC-130, AC-131, AC-132 | Package and routing registration, `design check` on valid and defective designs, the `/plan` round trip, protected writes, principles resolution and the public-repo privacy guard | AC-126, AC-127, AC-128, AC-130 and AC-131 pass in `tests/scripts/design.test.ts` and `tests/scripts/design-privacy.test.ts`; AC-125, AC-129 and AC-132 are planned until U4 adds the install and `apply` tests and the held-out routing run. |
 | T2.21 | AC-133, AC-134, AC-135, AC-136 | Absent, matched, conflicting, drifting, incompatible, inexact, stale-lock, accidental-mise, unreadable and changed-input fixtures against a tripwire `mise` | AC-133 to AC-136 pass in `tests/scripts/mise-check.test.ts`; fixture evidence only, and the real-host pilot stays pending. |
 | T2.22 | AC-137, AC-138, AC-139 | Create-only change set, existing-config, race, interruption and rejected-plan fixtures, and project creation with mise absent, as a tripwire and called by a declared command | AC-137 and AC-138 pass in `tests/scripts/mise-scaffold.test.ts` and AC-139 in `tests/scripts/project.test.ts`; fixture evidence only. |
+| T2.23 | AC-140, AC-141 | Repository-owned native runner fixtures (normal, intentional reduction, empty suite beside passing suite, static check vs test suite, skips, missing suite/prerequisite, failures, selective no-impact), scaffolds and existing projects with and without mise opt-in, no duplicate execution, quoted-assignment tokenizer regression and managed-output freshness | AC-140 and AC-141 pass in tests/scripts/repo-owned-validation.test.ts and tests/scripts/mise-check.test.ts; fixture evidence only, and no real mise binary is installed or started. |
 | T3.1 | AC-14, AC-25, AC-47, AC-59 | Authority reuse and absence of tool presets or development routing | See the [case-by-case evidence inventory](../tests/eval/results/release/approved-evidence.md). |
 | T3.2 | AC-52, AC-60, AC-66 | Valid and private-import, alias-bypass and cycle cases in both stacks | See the [case-by-case evidence inventory](../tests/eval/results/release/approved-evidence.md). |
 | T3.3 | AC-67 | New debt rejection, removed debt and unauthorised baseline growth | See the [case-by-case evidence inventory](../tests/eval/results/release/approved-evidence.md). |

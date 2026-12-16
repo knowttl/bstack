@@ -278,13 +278,14 @@ function skillDocument(plan: KitPlan) {
     '## Validation', '',
     ...(plan.validation ? [
       plan.validation.selective
-        ? 'Use the trusted base policy for `validation.selective` and fall back to `validation.full` when coverage is uncertain or protected paths change.'
-        : 'This kit declares full-only validation through `validation.full` in `kit.json`.',
-      'Validation evidence binds `base_sha` and `head_sha` to the requested revisions and records one `result` value from `passed`, `failed`, `blocked`.'
+        ? 'The repository defines a successful run through `validation.full` and keeps `validation.selective` distinct, preserving documented legitimate selective no-impact behaviour separately from full validation and falling back to `validation.full` when coverage is uncertain or protected paths change.'
+        : 'This kit declares full-only repository-owned validation through `validation.full` in `kit.json`.',
+      'The registered full command runs all required suites, rejects missing suites, unexpected skips, missing prerequisites, infrastructure failures, test failures and zero tests executed per required test suite (including one empty suite beside a passing one), enforces existing thresholds and keeps static checks distinct from test suites.',
+      'An intentional test-count reduction is fine; no Archon suite inventory contract, count floor beyond nonempty, per-deletion approval or new reporting protocol is required, and optional `mise.toml` tasks delegate once to existing native commands without recursion.'
     ] : []),
     'Crewmates update and run targeted tests, run cheap formatting, lint and static checks, and maintain test-selection coverage.',
     'Fix failures and run the relevant regression tests after review fixes.',
-    'Archon owns authoritative validation and decides which results to reuse or rerun before review and merge.',
+    'Archon owns authoritative validation and decides which results to reuse or rerun before review and merge, running the registered command in the intended checkout and trusting its exit status for suite success.',
     'Leave mandatory merge checks to Archon and avoid repeating its completed validation.',
     'Outside Archon, follow the project delivery policy, including any required full run.',
     'Diagnose failures before retrying expensive checks.', '',

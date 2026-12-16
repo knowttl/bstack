@@ -768,15 +768,15 @@ In this section M1 to M6 mean the requirements below, not the decisions of other
 | M2 | Existing manifests stay authoritative. A pin is an exact copy that `mise check` compares with the declarations in the [reference](../runtime/references/mise.md#where-pins-come-from), and bstack never picks between two conflicting declarations |
 | M3 | Each test suite has one implementation. A task wraps one existing native entry point, `validate` equals the declared `validation.full` byte for byte, and there is no selective task |
 | M4 | `mise check` is read-only. It never starts mise, never runs a hook or task in the config, never installs, trusts or locks anything, and blocks with `changed-input` when an input byte changes during the read |
-| M5 | Archon owns whether a project uses the mise route and whether a config may execute. `mise.toml` alone authorises nothing, and the assessment digest is a diagnostic that Archon recomputes from trusted blobs |
-| M6 | Native and mise results are compared by trusted runner observations, never by repo-written evidence, and a healthy mise route never hides a broken native one |
+| M5 | Repository-owned validation revision (2026-12-16): replaces the earlier Archon mise-wrapping and trust-grant plan. The repository defines a successful run with one native suite implementation, exiting nonzero on missing suites, unexpected skips, missing prerequisites, infrastructure failures, test failures and zero tests executed per required test suite (including one empty suite beside a passing one), enforcing existing thresholds while keeping static checks distinct from test suites. Intentional test-count reductions are fine without historical inventory, count floors beyond nonempty, per-deletion approvals or a new reporting protocol. Optional `mise.toml` task aliases delegate once to existing native commands without recursion or mandatory adoption |
+| M6 | Repository-owned validation revision (2026-12-16): replaces bespoke parity and Archon-only inventory enforcement. Full and selective commands stay distinct, preserving documented legitimate selective no-impact behaviour separately from full validation, while independent review checks that changes do not weaken tests. Archon runs the registered command in the intended checkout and trusts its exit status for suite success, keeping generic execution integrity, timeout, cancellation, scheduling, exact revision, command identity, clean checkout, stale-result safeguards, review, merge controls and failure diagnostics, with no mise-specific wrapping, approval storage, tool parsing, trust grants, diagnostic scripts or new fallback |
 
 #### The profile and the assessment
 
-The [mise reference](../runtime/references/mise.md) owns the portable `mise.toml` profile, the places pins come from, the portability invariants P1 to P6 and the assessment record.
+The [mise reference](../runtime/references/mise.md) owns the portable `mise.toml` profile, the places pins come from, the portability invariants P1 to P6, the assessment record and the repository-owned validation and Archon boundary.
 The record follows `runtime/schemas/mise-assessment.schema.json`, rejects unknown fields and carries 9 error and 5 notice codes.
 Errors give exit 1 and notices give exit 0, and in state `absent` every finding is a notice.
-The assessment is a pure function over a map of paths to bytes, so `mise check`, `project create` and `kit check` can share one set of rules.
+The assessment is a pure function over a map of paths to bytes, so `mise check` and `project create` can share one set of rules.
 Unsupported range syntax is reported as unverified and never as compatible.
 `smol-toml` 1.9.1 is the only TOML parser, bundled as `yaml` is, because a hand-written parser could misread an existing config.
 
@@ -784,8 +784,8 @@ Unsupported range syntax is reported as unverified and never as compatible.
 
 1. PR 1 adds the reference, the pure assessment library, `mise check`, the schema, the bundled parser and the regenerated outputs, and registers AC-133 to AC-136.
 2. PR 2 adds create-only scaffolding of the profile through a reviewed change set, the shared assessment in `project create` and the foundation opt-in question, which defaults to no.
-3. PR 3 adds the optional `"mise": { "version": 1 }` kit opt-in and the parity check between native and mise observations.
-   `kit check` for a kit without the opt-in is unchanged.
+3. PR 3 (revised 2026-12-16 for repository-owned validation) replaces the earlier bespoke `"mise": { "version": 1 }` kit opt-in and parity/inventory observations with aligned bstack guidance, PR #210 command-traversal audit fixes, reusable native-runner fixtures proving repository-owned validation and optional mise delegation without duplication, and AC-140 and AC-141.
+   `kit check` continues to check declared native validation commands without requiring an Archon suite inventory contract.
 
 The out-of-scope items are installing mise, adding `mise.toml` to bstack itself, pilot migrations, changing any project's test mode and editing applied kits in other repos.
 
@@ -804,6 +804,7 @@ Foundation asks one opt-in question, defaults to no, and runs setup and the firs
 
 PR 1 registers the numbered ["Acceptance cases"](#acceptance-cases) AC-133 to AC-136 and proves them with fixtures N1 to N9 in `tests/scripts/mise-check.test.ts`.
 PR 2 registers AC-137 to AC-139 and proves them with fixtures S1 to S7 in `tests/scripts/mise-scaffold.test.ts` and `tests/scripts/project.test.ts`.
+PR 3 registers AC-140 and AC-141 and proves them with reusable native-runner and optional-mise fixtures in `tests/scripts/repo-owned-validation.test.ts` and `tests/scripts/mise-check.test.ts`.
 Fixture results are fixture evidence only.
 They say nothing about any real host, and the host pilot stays pending.
 
@@ -2635,6 +2636,8 @@ AC-122 to AC-124 were withdrawn on 2026-12-12 with no-mistakes support.
 137. `mise scaffold` with an approved plan writes one change set in scratch and nothing in the repo, `apply` adds exactly the rendered `mise.toml`, a repeated apply returns `already-applied`, a repeated scaffold of the identical file returns no change set, and any other existing mise configuration blocks with `mise-config-exists` and keeps its bytes (S1 and S2).
 138. A `mise.toml` that appears between scaffold and apply is never overwritten, a manifest changed in between is reported as drift by the final `mise check`, an apply interrupted at each write point leaves an absent or complete file and resumes, and a plan that violates a range or names a missing native command is rejected with no change set (S3 to S5).
 139. `project create` with an opted-in `mise.toml` passes setup and its journey natively with mise absent and with a tripwire `mise` that is never called, returns the same fields as before without the opt-in, and blocks before any write when setup or the journey calls mise (S6 and S7).
+140. bstack documents and demonstrates repository-owned validation with a single native suite implementation, optional mise task aliases delegating once without recursion, explicit nonzero exits for missing suites, unexpected skips, missing prerequisites, test failures and zero tests executed per required test suite (including one empty suite beside a passing one), static checks distinct from test suites, intentional test-count reduction accepted without an Archon suite inventory contract or new reporting protocol, and full and selective commands kept distinct with legitimate selective no-impact pruning preserved.
+141. New-project scaffolds and existing projects pass with and without optional mise opt-in (including with mise absent and with a tripwire mise never called), optional mise task aliases run the single native suite once with no duplicate execution and reject false-green empty suites, quoted environment assignments before mise calls fail with native-requires-mise, kit check succeeds on declared native validation without an Archon inventory contract, and regenerated managed outputs pass generate-skills.ts --check, generate-contract.ts --check and generate-readme.ts --check.
 
 Use disposable test repos for changes, board fixtures and deliberate violations.
 Record the agent, model, operating system, dependency versions, commands and outcomes.
