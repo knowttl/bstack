@@ -127,13 +127,58 @@ function callsMise(words: readonly string[]): boolean {
   return callsMise(words.slice(next))
 }
 
+function tokenizeWords(segment: string): string[] {
+  const words: string[] = []
+  let current = ''
+  let inWord = false
+  let index = 0
+  while (index < segment.length) {
+    const char = segment[index]
+    if (/\s/.test(char)) {
+      if (inWord) {
+        words.push(current)
+        current = ''
+        inWord = false
+      }
+      index++
+      continue
+    }
+    inWord = true
+    if (char === "'") {
+      index++
+      while (index < segment.length && segment[index] !== "'") {
+        current += segment[index]
+        index++
+      }
+      if (index < segment.length) index++
+    } else if (char === '"') {
+      index++
+      while (index < segment.length && segment[index] !== '"') {
+        if (segment[index] === '\\' && index + 1 < segment.length && '"\\$`'.includes(segment[index + 1])) {
+          current += segment[index + 1]
+          index += 2
+        } else {
+          current += segment[index]
+          index++
+        }
+      }
+      if (index < segment.length) index++
+    } else if (char === '\\' && index + 1 < segment.length) {
+      current += segment[index + 1]
+      index += 2
+    } else {
+      current += char
+      index++
+    }
+  }
+  if (inWord) words.push(current)
+  return words
+}
+
 function reachesMise(commandText: string): boolean {
   const substitutions: string[] = []
   const segments = splitShell(commandText, [';', '&&', '||', '|', '&', '(', ')', '`', '\n'], body => substitutions.push(body))
-  return substitutions.some(reachesMise) || segments.some(segment => {
-    const words = segment.match(/"(?:[^"\\]|\\.)*"|'[^']*'|(?:[^\s"'\\]|\\.)+/g)?.map(word => word.replace(/^(['"])(.*)\1$/s, '$2')) ?? []
-    return callsMise(words)
-  })
+  return substitutions.some(reachesMise) || segments.some(segment => callsMise(tokenizeWords(segment)))
 }
 
 export function assessMise(files: MiseFiles): MiseAssessment {

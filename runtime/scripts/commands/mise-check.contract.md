@@ -26,7 +26,7 @@ The notice codes are `declaration-missing`, `unsourced-pin`, `constraint-unreada
 Each finding has a `path`, a JSON `pointer` or `line N`, a `message` and a `fix`.
 
 A declared native entry point is the `validation.full` and `validation.selective` strings of each applied kit, or of `package.json` when no kit declares any.
-The command follows each entry point and each reserved task through `npm`, `pnpm` and `yarn` scripts and through every `make` recipe, using the same traversal as `kit check`, and reports `native-requires-mise` for any command whose program is `mise`, whose path is a mise shim or install, or that sits behind wrappers such as `env`, `exec` and `sudo`.
+The command follows each entry point and each reserved task through `npm`, `pnpm` and `yarn` scripts and through every `make` recipe, using the same traversal as `kit check`, and reports `native-requires-mise` for any command whose program is `mise`, whose path is a mise shim or install, or that sits behind leading environment assignments including quoted values (such as `FOO="bar" mise run x`) or wrappers such as `env`, `exec` and `sudo`.
 A mention of `mise` as an argument is not a call.
 A task whose script, make target or command cannot be resolved reports `task-native-missing`, and files named by `node`, `python`, `bash` or `sh` are not checked for existence.
 Unsupported range syntax reports `constraint-unreadable` and never counts as compatible.

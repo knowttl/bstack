@@ -20,8 +20,8 @@ Sweep fixes neither: the user approves deleting the plan together with its `AGEN
 For registered documents, code changes or document age alone never produce a repair item or fail the command.
 Formal suites follow the [formal check contract](formal-scaffold.contract.md#formal-verification-skill-commands), including source drift since a property's sync commit.
 Each applied verification kit under `.agents/skills/verify-*/` is checked with the `kit check` rules and fixed by `/verification maintain`, each applied formal verification suite under `.agents/skills/formal-*/` is checked with the `formal check` rules and fixed by `/formal-verification maintain`, and a link in the root `AGENTS.md` that does not resolve is fixed by `/agents-md`.
-Sweep reports missing independent native validation observations in `data.coverageLimits` because it cannot attest to runner execution.
-Run `kit check` with the trusted input to establish conformance.
+Sweep validates each kit's declared native validation commands through `kit check` (resolving entry points and rejecting `filtered-full`) without requiring an Archon suite inventory contract or external observations.
+Optional `--input <observations.json>` capture checks remain available in `kit check`.
 A suite whose pinned tool file is missing is unproven and not drifted, so it appears in `data.coverageLimits` with the tool's path and never fails sweep by itself.
 The two prefixes are distinct, so a `verify-` kit is never read as a suite.
 The skill judges every registered document against the whole current repo by reading, including glossary terms, design boundaries, README instructions and facts, vision claims and other registered content, as its sweep guide describes.

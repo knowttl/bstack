@@ -423,8 +423,8 @@ Sweep fixes neither: the user approves deleting the plan together with its `AGEN
 For registered documents, code changes or document age alone never produce a repair item or fail the command.
 Formal suites follow the [formal check contract](#formal-verification-skill-commands), including source drift since a property's sync commit.
 Each applied verification kit under `.agents/skills/verify-*/` is checked with the `kit check` rules and fixed by `/verification maintain`, each applied formal verification suite under `.agents/skills/formal-*/` is checked with the `formal check` rules and fixed by `/formal-verification maintain`, and a link in the root `AGENTS.md` that does not resolve is fixed by `/agents-md`.
-Sweep reports missing independent native validation observations in `data.coverageLimits` because it cannot attest to runner execution.
-Run `kit check` with the trusted input to establish conformance.
+Sweep validates each kit's declared native validation commands through `kit check` (resolving entry points and rejecting `filtered-full`) without requiring an Archon suite inventory contract or external observations.
+Optional `--input <observations.json>` capture checks remain available in `kit check`.
 A suite whose pinned tool file is missing is unproven and not drifted, so it appears in `data.coverageLimits` with the tool's path and never fails sweep by itself.
 The two prefixes are distinct, so a `verify-` kit is never read as a suite.
 The skill judges every registered document against the whole current repo by reading, including glossary terms, design boundaries, README instructions and facts, vision claims and other registered content, as its sweep guide describes.
@@ -1753,22 +1753,29 @@ For a repository without a kit, the same `validation` object can live in its nat
 Use one authoritative declaration.
 [bstack's package.json](../package.json) declares only full validation until selective coverage is proven.
 Its `npm run validate` runs mandatory static checks and then the unfiltered test suite.
-The [split coverage regression](../tests/inputs/validation/split-coverage.json) pairs the incomplete commands with the full-only correction.
-Both broken commands can succeed while missing mandatory work.
-Conformance must reject a full run that omits required static checks and a selective run that executes zero tests when tests are required.
-Compare independently observed coverage with trusted requirements even when the commands exit successfully.
+The [split coverage regression](../tests/inputs/validation/split-coverage.json) pairs incomplete commands with the full-only correction, showing how a broken command can exit zero while skipping required work.
 
-- `full` runs every mandatory check and suite independently of change filtering.
+Repository-owned validation puts the definition of a successful run in the repository itself:
+
+- The repository's registered `full` command runs all required suites independently of change filtering and exits nonzero on missing suites, unexpected skips, missing prerequisites, infrastructure failures, test failures and zero tests executed per required test suite (including one empty suite beside a passing one), enforcing existing applicable thresholds.
+- Static checks are not test suites.
+- Intentional reductions in test count are fine; no historical suite inventory, count floor beyond nonempty, per-deletion approval or new reporting protocol is required.
 - Optional `selective` determines and runs affected checks for the exact comparison base and tested head supplied by the caller.
+  Keep `full` and `selective` commands distinct, preserving documented legitimate selective no-impact behaviour separately from full validation.
 - Optional `mandatory` lists unique check IDs required on every run, including documentation changes.
   Omission adds no IDs to the existing core and policy requirements.
 - Optional `protectedPaths` adds repository-relative patterns using the same glob syntax as feature source paths.
   The kit itself, validation configuration, selector implementation and its policy inputs are always protected.
 - `basePolicy` defaults to its only value, `trusted-base`.
   Use the previously approved configuration for the target branch, including commands, required checks and protected paths.
-  A proposed change cannot authorize its own commands or weaken its own coverage.
+  A proposed change cannot authorise its own commands or weaken its own coverage.
 
-Commands are declarations for the authorized native runner.
+Independent review checks that changes do not weaken tests.
+A nonempty but incomplete run can escape the nonempty rule, so responsibility for selection and coverage belongs in repository scripts and review.
+Optional `mise.toml` tasks delegate once to existing native commands without recursion or mandatory adoption.
+Archon runs the registered command in the intended checkout and trusts its exit status for suite success, while keeping generic execution integrity, review and merge controls.
+
+Commands are declarations for the authorised native runner.
 Reading a kit never grants permission to execute them.
 Repositories can use their own dependency graph or the existing `selection` configuration without installing bstack or maintaining a second map.
 The local `kit select` command continues to use `selection` alone.
@@ -1778,16 +1785,14 @@ Include applicable documentation checks even on documentation-only changes.
 Use trusted full validation when selective execution is absent, the comparison base cannot be resolved, a path or dependency is unknown, or validation or protected files change.
 Dependency changes default to full validation.
 Inspect both sides of renames and include deletions.
-If the trusted policy or a required check is unavailable, block validation.
+If the trusted policy or a required command is unavailable, fail or block clearly rather than downgrading silently.
 A failed check remains a failure.
 
 #### Validation evidence
 
-The [evidence schema](../runtime/schemas/validation-evidence.schema.json) describes one repository record with `schema_version: 1`.
-Use exact lowercase 40-digit Git object IDs in `base_sha` and `head_sha`.
-Compare both with the trusted request before accepting a pass.
+The [evidence schema](../runtime/schemas/validation-evidence.schema.json) describes an optional structured record format (`schema_version: 1`) for tools or local checks that choose to emit or validate one; it is not a required Archon reporting protocol.
+When emitted, use exact lowercase 40-digit Git object IDs in `base_sha` and `head_sha` and compare both with the requested revisions.
 If the base cannot be resolved locally, run full and retain the caller's exact base ID.
-Without an exact identity the run cannot authorize a merge.
 
 Record the operation actually executed in `mode`.
 A direct full run uses `full` and `full_fallback: false`.
@@ -1801,9 +1806,7 @@ A full pass permits no skips.
 Use `failed` for a check failure and `blocked` when required validation cannot run.
 Optional `reports` entries reference CTRF, JUnit or native output by `format` and `path`, including a Heavy failure receipt as a native report.
 
-The [record validator](../runtime/scripts/lib/validation-evidence.ts) checks relationships between fields beyond the schema subset.
-Consumers must supply independently determined revisions and required coverage, verify the requested mode and fallback against trusted policy, and match the record to observed execution.
-A repository record, report reference or successful exit code alone cannot authorize a merge.
+The [record validator](../runtime/scripts/lib/validation-evidence.ts) checks relationships between fields beyond the schema subset for callers that opt into structured evidence or optional `kit check --input` captures.
 
 `kit check --repo <path> --app <name>` reads the applied kit without running the product or writing.
 It fails with exit 1 and one problem per finding, each carrying the affected `path`: `file-drift` when a kit file differs from what `kit.json` renders (the message names the first differing line), `file-missing`, `orphan-feature-file` for a file under `features/` that `kit.json` does not list, `pointer-missing` when `AGENTS.md` lacks the kit's pointer line, and `source-path-missing` when a feature's declared source path matches no file in the working tree.
@@ -1818,16 +1821,14 @@ A selection under 5 minutes without an opt-in map is exempt and reports `data.se
 
 ### Native validation conformance
 
-For a kit declaring [native validation](#native-validation-version-1), use `kit check --repo <path> --app <name> --input <observations.json>` on a clean checkout.
-Always supply the trusted input when the approved base declares validation, even if the candidate removed it.
-Without either declaration or input the command retains legacy behaviour.
-A declaration without observations fails with `validation-required`.
-The checker reads executable locations, common interpreter paths, npm scripts and Makefile targets without launching native validation.
-It checks direct and nested aliases for selective calls and relies on runner traces for dynamic behaviour.
+For a kit declaring [native validation](#native-validation-version-1), `kit check --repo <path> --app <name>` resolves the declared `validation.full` and any `validation.selective` entry points and exits 0 without requiring an Archon suite inventory contract or `--input <observations.json>`.
+It reads executable locations, common interpreter paths, npm scripts and Makefile targets without launching native validation, rejects missing entry points (`validation-command`) and rejects a full command that invokes the selective command through direct or nested aliases (`filtered-full`).
+Without `--input`, a pass reports `data.validation` with `mode` (`full` or `selective`), `full` and any `selective`.
+Without either declaration or input, the command retains legacy behaviour.
 
-Supply a JSON object from the authorized runner outside the target repository.
-The caller must authenticate this input and collect observations independently of repository evidence.
-A location outside the checkout alone cannot establish trust.
+Passing `--input <observations.json>` is optional when a caller chooses to check an external runner capture against the approved base declaration on a clean checkout.
+When supplied, provide a JSON object from the authorised runner outside the target repository, even if the candidate removed `validation`.
+The caller must authenticate this input and collect observations independently of repository evidence; a location outside the checkout alone cannot establish trust, and an input inside the checkout fails with `validation-required`.
 Use these fields.
 
 - `base_sha` and `head_sha` identify the trusted comparison and `validation` is the exact approved base declaration.
@@ -1846,10 +1847,9 @@ Use these fields.
 | `unknown`, `unresolved`, `protected` | For selective projects, exercise an unknown path, an unresolvable base and a protected change separately. Each must delegate to trusted full validation. |
 | `fault` | Introduce a defect at a covered `path` after its clean control. Record the affected check ID in `failed`, a nonzero exit and failed evidence. Use the selective entry if declared. |
 
-Every selected check must actually execute and match the observed record.
-The checker rejects missing probes, incomplete coverage, stale evidence, skipped selections, failed controls and faults that escape detection.
-A pass reports `data.validation` with the observed head, source count and probe count.
-The [CLI fixture](../tests/scripts/validation-kit.test.ts) constructs a complete capture and exercises the failure cases.
+With `--input`, every selected check must actually execute and match the observed record.
+The checker rejects missing probes, incomplete coverage, stale evidence, skipped selections, failed controls and faults that escape detection, and a pass reports `data.validation` with the observed head, source count and probe count.
+The [CLI fixture](../tests/scripts/validation-kit.test.ts) exercises command resolution and optional capture conformance cases.
 
 `kit select --repo <path> --app <name> --base <ref>` reads the kit plan's `selection` and the files changed since the merge base of `--base` and `HEAD`, including staged, unstaged and untracked files, without running tests or writing.
 It returns `data.mode`, `data.reason`, the sorted `data.changed` paths, the `data.unmapped` source paths and the `data.commands` to run.
@@ -1887,7 +1887,7 @@ The notice codes are `declaration-missing`, `unsourced-pin`, `constraint-unreada
 Each finding has a `path`, a JSON `pointer` or `line N`, a `message` and a `fix`.
 
 A declared native entry point is the `validation.full` and `validation.selective` strings of each applied kit, or of `package.json` when no kit declares any.
-The command follows each entry point and each reserved task through `npm`, `pnpm` and `yarn` scripts and through every `make` recipe, using the same traversal as `kit check`, and reports `native-requires-mise` for any command whose program is `mise`, whose path is a mise shim or install, or that sits behind wrappers such as `env`, `exec` and `sudo`.
+The command follows each entry point and each reserved task through `npm`, `pnpm` and `yarn` scripts and through every `make` recipe, using the same traversal as `kit check`, and reports `native-requires-mise` for any command whose program is `mise`, whose path is a mise shim or install, or that sits behind leading environment assignments including quoted values (such as `FOO="bar" mise run x`) or wrappers such as `env`, `exec` and `sudo`.
 A mention of `mise` as an argument is not a call.
 A task whose script, make target or command cannot be resolved reports `task-native-missing`, and files named by `node`, `python`, `bash` or `sh` are not checked for existence.
 Unsupported range syntax reports `constraint-unreadable` and never counts as compatible.

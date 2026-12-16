@@ -100,7 +100,7 @@ export async function checkValidation(root: string, plan: KitPlan, files: string
     fail('validation-policy', kitDirectory(plan.app), 'The kit changed or removed the trusted validation policy.', 'Restore the approved base policy and run trusted full validation before approving any change.')
   }
   await checkValidationCommands(root, policy)
-  if (!trusted) fail('validation-required', kitDirectory(plan.app), 'Native validation has no independent observations.', 'Supply trusted validation probes from outside the repository with --input.')
+  if (!trusted) return { mode: policy.selective ? 'selective' : 'full', full: policy.full, ...(policy.selective ? { selective: policy.selective } : {}) }
   const head = readGit(root, ['rev-parse', '--verify', 'HEAD'])
   if (head.status !== 0 || head.stdout.trim() !== trusted.head_sha) {
     fail('stale-evidence', 'head_sha', 'The observed head differs from the checkout.', 'Capture validation for the current checkout.')

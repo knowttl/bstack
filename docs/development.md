@@ -604,6 +604,9 @@ Its neighbours are `--task foundation --task generate-skills --task validation`.
 After changing the shared command traversal in `validation-command.ts`, run the same neighbours, because `kit check` and the assessment both walk it.
 mise itself is never installed, trusted or started by bstack, and every statement about real mise behaviour comes from its documentation.
 
+`npm test -- --task repo-owned-validation` exercises the repository-owned validation contract using the reusable native-runner fixture `tests/inputs/validation/repo-owned-runner.mjs` across disposable projects with and without optional mise configuration.
+`kit check` validates declared native validation commands without requiring an Archon suite inventory contract or external observations file.
+
 Its fixture acceptance needs Git, Python 3, Ruff and Go on `PATH`, and the TypeScript comment-checker test needs the `ts-shop` fixture's npm install.
 `npm test -- --task verification-constraints` also proves the TypeScript mappings of SL-1, SL-2 and SL-3 through `rule-proof` on the `ts-slop` fixture, which needs that fixture's npm install.
 The same task proves the TypeScript mappings of SL-10, SL-11 and SL-12 on the `ts-types` fixture, which needs its npm install.

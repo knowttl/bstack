@@ -11,22 +11,17 @@ This reference owns the portable `mise.toml` profile, the places its pins come f
 - [Where pins come from](#where-pins-come-from)
 - [Portability invariants](#portability-invariants)
 - [Assessment record](#assessment-record)
-- [What Archon reads and never assumes](#what-archon-reads-and-never-assumes)
-- [Planned later](#planned-later)
-
-Words used here: the **native route** runs a command as it runs today, and the **mise route** runs the same command inside `mise exec`.
+- [Repository-owned validation and Archon](#repository-owned-validation-and-archon)
 
 ## Ownership
 
 | Question | Owner | Where it lives |
 |---|---|---|
-| Which tests, lint and selection exist | Project | Native manifest, `Makefile`, scripts |
-| Full and selective native commands declared for a project | Project | Kit `validation` object, or the native manifest when there is no kit |
-| Which exact tool versions mise selects | Project, checked by bstack | Root `mise.toml`, derived from the manifests below |
-| Whether a project uses the mise route | Archon | Per-project setting outside the repo, default `native` |
-| Whether a given config may execute | Archon | Trusted approval outside the repo |
-| Mandatory checks, test mode, promotion, review | Archon | Existing policy, unchanged |
-| Installing mise or tools | Host owner | Separate approval, never bstack or Archon |
+| Successful run definition (required suites, explicit nonzero exits on missing suites, unexpected skips, missing prerequisites, infrastructure failures, test failures and zero tests executed per required test suite, and existing thresholds; static checks distinct from test suites) | Project repository | Native manifest, `Makefile`, scripts |
+| Full and distinct selective native commands (preserving documented legitimate selective no-impact behaviour separately from full validation) | Project repository | Native manifest, `Makefile`, scripts, or kit `validation` declaration |
+| Optional exact tool pins and task aliases delegating once to existing native commands | Project repository, checked by bstack | Root `mise.toml`, derived from native manifests |
+| Running the registered command in the intended checkout and trusting its exit status, plus generic execution integrity, timeout, cancellation, scheduling, exact revision, command identity, clean checkout, stale-result safeguards, review, merge controls and failure diagnostics | Archon | Existing execution and delivery controls; no mise-specific wrapping, approval storage, tool parsing, trust grants, diagnostic scripts or new fallback |
+| Installing mise or host tools | Host owner | Separate approval, never bstack or Archon |
 
 ## The portable profile
 
@@ -51,20 +46,19 @@ run = "pnpm run validate"
    `latest`, `lts`, partial versions, ranges, arrays, option tables and `path:`, `ref:`, `rev:`, `branch:`, `tag:` or `prefix:` forms are outside the profile.
 2. `[tasks.<name>]` holds one `run` string and an optional `description`.
    The reserved names are `lint`, `test` and `validate`, and each is optional.
-3. A task wraps one existing native entry point.
+3. A task wraps one existing native entry point once, without recursion (neither a task nor a native command may call `mise`).
    `validate` must equal the declared `validation.full` string byte for byte when one is declared.
    A missing native entry point is reported, never filled in with a command that exists only in mise.
 4. There is no selective task.
-   The mise route runs the declared `validation.selective` through `mise exec`, so selection rules keep one definition.
+   Full and selective commands stay distinct native entry points so selection rules and documented legitimate selective no-impact behaviour keep one definition outside mise.
 5. `min_version` is allowed and is omitted by default.
 6. Templates, `[env]`, `[settings]`, `[hooks]`, includes, task `depends`, `file`, `tools`, `sources` and `outputs` are outside the profile.
    `sources` and `outputs` matter most: mise skips a task whose outputs look fresh, which could report success without running a check.
 7. `mise.lock` is optional.
    When it is committed, its versions must match `[tools]`.
 
-mise documents that a file limited to rules 1, 2 and 5 loads without a trust grant.
-That is why the profile bans `[settings]`.
-It is not a licence for Archon to execute the file.
+Keeping the profile free of `[settings]`, `[env]` and `[hooks]` keeps the file declarative and portable.
+Archon does not parse `mise.toml`, wrap commands in `mise` or manage mise trust grants.
 
 ## Where pins come from
 
@@ -96,7 +90,7 @@ It is not a licence for Archon to execute the file.
 - **P3.** Kit and manifest `validation` strings stay native and are never prefixed with `mise`.
 - **P4.** Removing `mise.toml` and `mise.lock` changes no native command, test or selection result.
 - **P5.** A repo without `mise.toml` is in state `absent`, and `mise check` exits 0.
-  A project with `mise.toml` but no kit opt-in gets the same `kit check` result as today.
+  A project with `mise.toml` keeps the same native command and `kit check` results as one without it.
 - **P6.** bstack never runs `mise install`, `mise use`, `mise trust` or `mise lock`.
 
 ## Assessment record
@@ -155,59 +149,51 @@ The record follows `schemas/mise-assessment.schema.json`, which rejects unknown 
 Errors give exit 1 and notices give exit 0.
 In state `absent`, every finding is a notice.
 Notices appear only in the JSON `findings`, not in the text output.
-Later scaffolding and the kit opt-in treat `outside-profile`, `additional-config` and `constraint-unreadable` as blocking.
+Create-only scaffolding treats `outside-profile`, `additional-config` and `constraint-unreadable` as blocking.
 
 The command hashes every input before and after the read.
 A byte that changes between the two passes returns `blocked` with `changed-input`.
 The same bytes always give the same record, including the same `config_digest`.
 
-## What Archon reads and never assumes
+## Repository-owned validation and Archon
 
-| Archon may use | Condition |
-|---|---|
-| Its stored native command and test mode | Always, unchanged |
-| The bytes of `mise.toml`, `mise.lock` and manifests | Only after the project setting is `mise`, and compared with its own approval |
-| `config_digest` and findings | As a diagnostic. Archon computes its own digest from trusted blobs |
-| Tool versions | Only as observed inside the running environment |
+The project repository defines what constitutes a successful run:
 
-Archon never assumes any of the following from `mise.toml`.
+- Its registered full command runs every required suite and exits nonzero on missing suites, unexpected skips, missing prerequisites, infrastructure failures, test failures and zero tests executed per required test suite (including one empty suite beside a passing one), while enforcing existing applicable thresholds.
+- Static checks (format, lint, type check) are not test suites and never substitute for an executed required test suite.
+- Intentional reductions in test count are fine; no historical suite inventory, count floor beyond nonempty, per-deletion approvals or new reporting protocol is required.
+- Full and selective commands stay distinct, preserving documented legitimate selective no-impact behaviour separately from full validation.
+- Independent review checks that a change does not weaken tests; a nonempty but incomplete run can escape the nonempty rule, so responsibility for selection and coverage belongs in repository scripts and review.
+- Each suite keeps one native implementation. Optional `mise.toml` task aliases delegate once to existing native commands without recursion or mandatory adoption.
 
-- That the project opted in, that the file is trusted or that tools are installed.
-- That `tasks.validate` is the validation command, that a task's exit 0 is proof or that a task defines mandatory checks.
-- That a pin is the version that ran, or that a healthy mise route means the raw host is healthy.
-- That the file is complete, since parent, local, environment and global config can also apply.
+Archon runs the registered command in the intended checkout and trusts its exit status for suite success, while keeping its generic execution integrity, timeout, cancellation, scheduling, exact revision, command identity, clean checkout, stale-result safeguards, review, merge controls and failure diagnostics.
+Archon performs no mise-specific wrapping, approval storage, tool parsing, trust grants, diagnostic scripts or new fallback, and a missing required command fails clearly.
 
-### Execution contract
+Example of one native suite implementation in `package.json` with an optional `mise.toml` delegating once without recursion:
 
-Archon runs required validation as `sh -c <command>`.
-The mise route prefixes that exact argument vector and changes nothing inside it.
-
-```text
-native: ["sh", "-c", "<stored command>"]
-mise:   ["mise", "exec", "--no-deps", "--", "sh", "-c", "<stored command>"]
+```json
+{
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "test": "node scripts/run-required-suites.mjs",
+    "validate": "npm run check && npm test",
+    "test:selective": "node scripts/run-selective-suites.mjs"
+  }
+}
 ```
 
-Archon clears inherited `MISE_*` variables and sets these only for the child process.
+```toml
+[tools]
+node = "24.14.0"
 
-| Setting | Why |
-|---|---|
-| `MISE_AUTO_INSTALL=0`, `MISE_OFFLINE=1` | `mise exec` installs missing tools by default |
-| `MISE_PARANOID=1` | `mise exec` otherwise records trust for the config it loads, and a set `CI` variable trusts everything |
-| `MISE_TRUSTED_CONFIG_PATHS=<checkout>` | Set only after Archon's own digest approval, so no lasting grant is written |
-| `MISE_CEILING_PATHS=<parent of the repo root>` | Stops parent directories from adding config |
-| `MISE_GLOBAL_CONFIG_FILE`, `MISE_SYSTEM_CONFIG_FILE` | Point at an Archon-owned empty file so host config cannot change tools |
-| `MISE_ENV` unset | Stops an environment file from joining the config |
-| `MISE_ACTIVATE_AGGRESSIVE=1` | Without it, existing `PATH` entries can win inside `sh -c` and in `#!/usr/bin/env node` scripts |
+[tasks.lint]
+run = "npm run check"
 
-Archon refuses to start the mise route when any other project mise file, including an untracked one or `.miserc.toml`, is present and unapproved.
-Failure on one route never starts the other.
-Archon binds its proof to the route, its own config digest, the mise version, the observed tool versions, the policy digest and the exact base and head.
+[tasks.test]
+run = "npm test"
 
-## Planned later
+[tasks.validate]
+run = "npm run validate"
+```
 
-These are not implemented by `mise check` and are listed so the profile stays one definition.
-
-- Scaffolding a profile `mise.toml` through a reviewed change set, and the foundation opt-in question, which defaults to no.
-- A kit opt-in, `"mise": { "version": 1 }` in `kit.json`, under which `kit check` also fails on assessment errors and a selective kit lists `mise.toml` and `mise.lock` in `validation.protectedPaths`.
-- Parity observations in the trusted observations file, with the codes `route-missing`, `route-mismatch`, `toolchain-mismatch` and `native-incompatible`, and `parity: "unverified"` when no mise observations exist.
-- The validation evidence v1 record does not change, because environment identity belongs to the trusted runner and a repo-written record could claim any environment.
+Here `validate` runs static checks and every required test suite (rejecting an empty required suite even when another suite passes), `test:selective` remains a distinct native entry point outside `mise.toml`, and every optional mise task delegates once to a native script that never calls `mise`.

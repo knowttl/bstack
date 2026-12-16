@@ -59,16 +59,31 @@ Label a saving observed when it was measured and estimated when it was inferred,
 
 Keep one validation declaration in the verification kit or, for a project without a kit, its native manifest.
 Point to that declaration from `AGENTS.md`.
-Use one full command covering every mandatory check and test, with optional selective validation derived from the same definitions.
+Each suite has one native implementation; optional `mise.toml` task aliases delegate once to existing native commands without recursion or mandatory adoption.
+Use one full command covering every mandatory check and test, keeping full and selective commands distinct and preserving existing documented legitimate selective no-impact behaviour (for example, skipping unaffected code suites on a docs-only change while running applicable doc checks) separately from full validation.
+The registered full command must run all required suites and exit nonzero on missing suites, unexpected skips, missing prerequisites, infrastructure failures, test failures and zero tests executed per required test suite (including one empty suite beside a passing one), enforcing existing applicable thresholds.
+Static checks (format, lint, type check) are not test suites.
+Prove normal success and an actual empty run that would otherwise exit 0, including one empty suite beside a passing one.
+An intentional reduction in test count is fine; no historical inventory, count floor beyond nonempty, per-deletion approvals or new reporting protocol is required.
 Reuse the project's native selector or the kit map without maintaining a second map.
 
 Crewmates update tests and selection coverage, run targeted tests and cheap formatting, lint and static checks, and fix failures before hand-in.
 After review fixes, run the relevant regressions.
 Diagnose failures before retrying expensive checks.
-Archon owns authoritative validation, reuses valid evidence and requests outstanding checks before independent review.
-It rechecks evidence against the merge candidate and decides what needs rerunning.
+Archon owns authoritative validation, runs the registered command in the intended checkout and trusts its exit status for suite success, while keeping generic execution integrity, timeout, cancellation, scheduling, exact revision, command identity, clean checkout, stale-result safeguards, review, merge controls and failure diagnostics.
+Archon performs no mise-specific wrapping, approval storage, tool parsing, trust grants, diagnostic scripts or new fallback, and a missing required command fails clearly.
+Independent review checks that the change does not weaken tests; a nonempty but incomplete run can escape the nonempty rule, so responsibility for selection and coverage belongs in repository scripts and review.
 Local results never waive mandatory checks or independent review.
 Outside Archon, follow the project delivery policy and run the maintained check and full suite when required.
+
+Rejecting false-green empty runs in native runners:
+
+| Runner | Guarding each required test suite against zero tests executed |
+|---|---|
+| Node (`node:test`) | Parse TAP or JSON reporter output in a small repository script (or check executed test counts per required suite) so an empty test file or one empty suite beside a passing suite exits nonzero instead of 0. |
+| Vitest | Keep `passWithNoTests` disabled (`false`, the default) and run each required suite or project with an explicit nonzero check so one empty required suite beside a passing suite fails the full run. |
+| pytest | Rely on pytest's exit code 5 when 0 tests are collected (never map exit 5 to 0 in full validation), and invoke each required suite separately when an empty suite must fail alongside a passing one. |
+| Go (`go test`) | Wrap `go test -json` per required package set and exit nonzero when a required suite reports `[no test files]` or zero executed tests, rather than trusting exit 0 on an empty package beside a passing one. |
 
 Affected commands by stack:
 
@@ -100,15 +115,12 @@ The selector runs locally and needs no hosted CI.
    Keep required repository-wide checks in the maintained check command; scoped validation does not silently weaken them.
 4. When a protocol module changes, include every declared dependent's tests, following reverse dependencies transitively.
    A shared schema, message, API or fixture contract change can affect callers without touching their source paths.
-5. Fall back to full offline validation on any unmapped path, empty diff, unresolvable base, incomplete dependency map, or validation policy, selector, dependency, build or test-infrastructure change.
+5. Fall back to full offline validation on any unmapped path, unresolvable base, incomplete dependency map, or validation policy, selector, dependency, build or test-infrastructure change, while preserving documented legitimate selective no-impact behaviour separately from full validation.
    Failure of the selected command is a failure, not a reason to retry a smaller set.
 
 Print the resolved base, changed paths, selected modules and commands, and the reason for any full fallback.
-Follow the [validation evidence schema](../schemas/validation-evidence.schema.json) for version 1 records.
-Bind `base_sha` and `head_sha` to the exact requested revisions and record the actual `mode`, setting `full_fallback` only when a selective request runs full.
-Check `selected`, `executed` and `skipped` against observed execution and the trusted base requirements.
-Report `result` as `passed` only when every selected and mandatory check ran successfully and a full run skipped nothing.
-Use `failed` for a check failure and `blocked` when required validation cannot run.
+When a project also records structured local capture, it may follow the optional [validation evidence schema](../schemas/validation-evidence.schema.json) for version 1 records; this schema is optional and is not a mandatory Archon reporting protocol.
+When capturing such a record, bind `base_sha` and `head_sha` to the exact requested revisions, record the actual `mode` (`full_fallback` only when a selective request runs full), report `result` as `passed` only when every selected and mandatory check ran successfully with no missing required suite, and use `failed` for a check failure or `blocked` when required validation cannot run.
 The full fallback is an explicit exception to the targeted-command preference; it must run the complete baseline rather than report a false success.
 
 For a large cohesive module, research the stack's native related-test tooling before recommending within-module selection.
