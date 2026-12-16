@@ -4806,16 +4806,64 @@ function isTable(value) {
 function escapePointer(segment) {
   return segment.replaceAll("~", "~0").replaceAll("/", "~1");
 }
+var wrappers = {
+  sudo: { valued: ["-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U", "-r", "-t"] },
+  doas: { valued: ["-u", "-C"] },
+  env: { valued: ["-u", "-C", "-S", "--unset", "--chdir", "--split-string"] },
+  nice: { valued: ["-n", "--adjustment"] },
+  ionice: { valued: ["-c", "-n", "-p", "-t", "--class", "--classdata"] },
+  time: { valued: ["-f", "-o", "--format", "--output"] },
+  timeout: { valued: ["-s", "-k", "--signal", "--kill-after"], positional: 1 },
+  xargs: { valued: ["-n", "-I", "-P", "-L", "-d", "-E", "-s", "-a", "-l", "--max-args", "--max-procs", "--max-lines", "--delimiter", "--arg-file"] },
+  flock: { valued: ["-w", "-E", "--timeout", "--conflict-exit-code"], positional: 1 },
+  stdbuf: { valued: ["-i", "-o", "-e"] },
+  exec: { valued: ["-a"] },
+  command: { valued: [] },
+  builtin: { valued: [] },
+  nohup: { valued: [] },
+  setsid: { valued: [] },
+  chronic: { valued: [] }
+};
+var shells = /* @__PURE__ */ new Set(["sh", "bash", "zsh", "dash", "ksh", "ash"]);
+var leaders = /* @__PURE__ */ new Set(["{", "!", "if", "then", "else", "elif", "do", "while", "until"]);
+var programName = (word) => word.replace(/^.*\//, "").replace(/\.exe$/i, "");
+function callsMise(words) {
+  let index = 0;
+  while (index < words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index]) || leaders.has(words[index]))) index++;
+  const word = words[index];
+  if (!word) return false;
+  const program = programName(word);
+  if (program === "mise") return true;
+  if (shells.has(program)) {
+    const flag = words.findIndex((item, at2) => at2 > index && /^-[A-Za-z]*c[A-Za-z]*$/.test(item));
+    return flag !== -1 && words[flag + 1] !== void 0 && reachesMise(words[flag + 1]);
+  }
+  if (program === "eval") return reachesMise(words.slice(index + 1).join(" "));
+  const wrapper = Object.hasOwn(wrappers, program) ? wrappers[program] : void 0;
+  if (!wrapper) return false;
+  let next = index + 1;
+  let positional = wrapper.positional ?? 0;
+  while (next < words.length) {
+    const item = words[next];
+    if (item === "--") {
+      next++;
+      break;
+    }
+    if (item.startsWith("-")) next += wrapper.valued.includes(item) ? 2 : 1;
+    else if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(item)) next++;
+    else if (positional > 0) {
+      positional--;
+      next++;
+    } else break;
+  }
+  return callsMise(words.slice(next));
+}
 function reachesMise(commandText) {
   if (/\/mise\/(?:shims|installs)\/|\.local\/share\/mise\b/.test(commandText)) return true;
-  const wrappers = /* @__PURE__ */ new Set(["exec", "env", "command", "time", "sudo", "nohup", "xargs", "nice", "builtin"]);
-  for (const segment of commandText.split(/;|\|\||\||\(|\$\(|`|\n/)) {
+  return commandText.split(/;|&&|\|\||\||\(|\)|\$\(|`|\n/).some((segment) => {
     const words = segment.match(/"[^"]*"|'[^']*'|[^\s]+/g)?.map((word) => word.replace(/^(['"])(.*)\1$/, "$2")) ?? [];
-    let index = 0;
-    while (index < words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index]) || wrappers.has(words[index]) || index > 0 && words[index].startsWith("-") && wrappers.has(words[index - 1]))) index++;
-    if (words[index] && /(?:^|\/)mise(?:\.exe)?$/.test(words[index])) return true;
-  }
-  return false;
+    return callsMise(words);
+  });
 }
 function assessMise(files) {
   const findings = [];

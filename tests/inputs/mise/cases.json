@@ -861,7 +861,7 @@
           "test": "node --test"
         }
       },
-      "mise.toml": "[tasks.test]\nrun = \"timeout -k 5 30 nice -n 5 mise exec -- npm test\"\n"
+      "mise.toml": "[tasks.test]\nrun = \"time -p timeout -k 5 30 nice -n 5 mise exec -- npm test\"\n"
     },
     "exit": 1,
     "state": "assessed",
