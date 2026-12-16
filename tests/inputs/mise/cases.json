@@ -913,5 +913,65 @@
     "findings": [],
     "tools": {},
     "tasks": {}
+  },
+  "n7-quoted-operators-are-text": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        },
+        "validation": {
+          "version": 1,
+          "full": "printf '%s\\n' \"ok && mise run x; mise y\" && npm test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"echo 'ready && mise exec -- npm test' && npm test\"\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-quoted-operator-hides-no-entry-point": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"echo \\\"a && pnpm lint\\\" && npm test\"\n"
+    },
+    "exit": 0,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
+  },
+  "n7-quoted-call-still-found": {
+    "files": {
+      "package.json": {
+        "scripts": {
+          "test": "node --test"
+        }
+      },
+      "mise.toml": "[tasks.test]\nrun = \"echo 'a && b' && sudo -u root mise exec -- npm test\"\n"
+    },
+    "exit": 1,
+    "state": "assessed",
+    "profile": "portable",
+    "findings": [
+      "error native-requires-mise mise.toml /tasks/test/run"
+    ],
+    "tools": {},
+    "tasks": {
+      "test": "matched"
+    }
   }
 }

@@ -137,3 +137,15 @@ test('mise check requires a repo target', async t => {
   assert.equal(result.status, 3)
   assert.equal(JSON.parse(result.stdout).problems[0].code, 'workspace-not-supported')
 })
+
+test('mise check quoted shell operators are text', async t => {
+  for (const name of ['n7-quoted-operators-are-text', 'n7-quoted-operator-hides-no-entry-point']) {
+    const { repo, env } = await fixture(t, (cases as Record<string, Case>)[name].files)
+    const result = runVerification('mise check', repo, env)
+    assert.equal(result.exit, 0, name + JSON.stringify(result.problems))
+    assert.deepEqual(result.data.findings, [], name)
+  }
+  const { repo, env } = await fixture(t, (cases as Record<string, Case>)['n7-quoted-call-still-found'].files)
+  const result = runVerification('mise check', repo, env)
+  assert.deepEqual(result.problems.map((problem: { code: string }) => problem.code), ['native-requires-mise'])
+})
