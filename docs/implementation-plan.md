@@ -1710,13 +1710,13 @@ It follows the decision of R55.
 
 ### T2.22 Add optional mise scaffolding
 
-**Status:** Planned, PR 2 of the optional mise amendment, built after T2.21 lands.
+**Status:** Built, PR 2 of the optional mise amendment.
 
 **Depends on:** T2.21.
 
 **Inputs and outputs:** An approved plan naming tools and native task commands -> a create-only change set that adds one profile `mise.toml` through the existing `apply`, and a `project create` that runs the shared assessment when its change set contains that file.
 
-**Verification:** `npm run check`, then `npm test -- --task mise-scaffold`, which this task adds.
+**Verification:** `npm run check`, then `npm test -- --task mise-scaffold`, then `npm test -- --task foundation --task generate-skills --task T2.9`.
 
 **Steps**
 
@@ -1726,6 +1726,8 @@ It follows the decision of R55.
 **Done when**
 
 - Fixtures S1 to S7 of the plan pass and a creation plan without `mise.toml` behaves as before.
+
+**Covers:** AC-137 to AC-139.
 
 ### T2.23 Align guidance, PR #210 audit and fixtures with repository-owned validation and optional mise
 
@@ -2340,6 +2342,7 @@ Fixture freshness follows the [evaluation contract](evaluation.md#scenarios-and-
 | T2.18 | AC-115, AC-116, AC-117 | Explicit-only start, the one reviewed README write with a dry run that changes nothing, and the audit and draft of a README against the checklist | AC-115 and AC-116 pass in `tests/scripts/readme.test.ts`; AC-117 is planned and the scenario evaluation is deferred. |
 | T2.20 | AC-125, AC-126, AC-127, AC-128, AC-129, AC-130, AC-131, AC-132 | Package and routing registration, `design check` on valid and defective designs, the `/plan` round trip, protected writes, principles resolution and the public-repo privacy guard | AC-126, AC-127, AC-128, AC-130 and AC-131 pass in `tests/scripts/design.test.ts` and `tests/scripts/design-privacy.test.ts`; AC-125, AC-129 and AC-132 are planned until U4 adds the install and `apply` tests and the held-out routing run. |
 | T2.21 | AC-133, AC-134, AC-135, AC-136 | Absent, matched, conflicting, drifting, incompatible, inexact, stale-lock, accidental-mise, unreadable and changed-input fixtures against a tripwire `mise` | AC-133 to AC-136 pass in `tests/scripts/mise-check.test.ts`; fixture evidence only, and the real-host pilot stays pending. |
+| T2.22 | AC-137, AC-138, AC-139 | Create-only change set, existing-config, race, interruption and rejected-plan fixtures, and project creation with mise absent, as a tripwire and called by a declared command | AC-137 and AC-138 pass in `tests/scripts/mise-scaffold.test.ts` and AC-139 in `tests/scripts/project.test.ts`; fixture evidence only. |
 | T2.23 | AC-140, AC-141 | Repository-owned native runner fixtures (normal, intentional reduction, empty suite beside passing suite, static check vs test suite, skips, missing suite/prerequisite, failures, selective no-impact), scaffolds and existing projects with and without mise opt-in, no duplicate execution, quoted-assignment tokenizer regression and managed-output freshness | AC-140 and AC-141 pass in tests/scripts/repo-owned-validation.test.ts and tests/scripts/mise-check.test.ts; fixture evidence only, and no real mise binary is installed or started. |
 | T3.1 | AC-14, AC-25, AC-47, AC-59 | Authority reuse and absence of tool presets or development routing | See the [case-by-case evidence inventory](../tests/eval/results/release/approved-evidence.md). |
 | T3.2 | AC-52, AC-60, AC-66 | Valid and private-import, alias-bypass and cycle cases in both stacks | See the [case-by-case evidence inventory](../tests/eval/results/release/approved-evidence.md). |

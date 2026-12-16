@@ -1,0 +1,29 @@
+{
+  "title": "Optional mise plan version 1",
+  "type": "object", "additionalProperties": false,
+  "required": ["schemaVersion", "tools", "tasks"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]*$" },
+          "version": { "type": "string", "pattern": "^[^\\u0000-\\u001f\\u007f]+$" }
+        }
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name", "run"],
+        "properties": {
+          "name": { "enum": ["lint", "test", "validate"] },
+          "run": { "type": "string", "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]+$" },
+          "description": { "type": "string", "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]+$" }
+        }
+      }
+    }
+  }
+}

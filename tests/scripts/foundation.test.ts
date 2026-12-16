@@ -14,7 +14,7 @@ function commands(skill: string) {
 }
 
 test('the foundation skill ships only the commands its procedure and its mise reference run', () => {
-  assert.deepEqual(commands('foundation').sort(), ['apply', 'mise check', 'project create', 'rule-proof', 'run-checks'])
+  assert.deepEqual(commands('foundation').sort(), ['apply', 'mise check', 'mise scaffold', 'project create', 'rule-proof', 'run-checks'])
 })
 
 test('repo-audit no longer creates projects', () => {
@@ -22,10 +22,17 @@ test('repo-audit no longer creates projects', () => {
 })
 
 test('the foundation skill ships the mise reference, schema and parser licence its command needs', () => {
-  for (const path of ['references/mise.md', 'schemas/mise-assessment.schema.json', 'assets/smol-toml-LICENSE.txt']) {
+  for (const path of ['references/mise.md', 'schemas/mise-assessment.schema.json', 'schemas/mise-plan.json', 'assets/smol-toml-LICENSE.txt']) {
     assert.ok(readFileSync(join(root, 'skills', 'foundation', path), 'utf8').length > 0, path)
     assert.equal(readFileSync(join(root, 'skills', 'foundation', path), 'utf8'), readFileSync(join(root, 'skills', 'verification', path), 'utf8'), path)
   }
   assert.match(readFileSync(join(root, 'skills', 'foundation', 'SKILL.md'), 'utf8'), /`references\/mise\.md`/)
   assert.match(readFileSync(join(root, 'skills', 'verification', 'SKILL.md'), 'utf8'), /`references\/mise\.md`/)
+})
+
+test('the foundation skill asks once about mise and keeps no as the default', () => {
+  const skill = readFileSync(join(root, 'skills', 'foundation', 'SKILL.md'), 'utf8')
+  assert.equal(skill.match(/opt-in question/g)?.length, 1)
+  assert.match(skill, /The default is no, so an unanswered or declined question adds no file/)
+  assert.match(skill, /setup and journey commands natively, never through mise/)
 })

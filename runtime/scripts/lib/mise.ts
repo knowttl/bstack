@@ -1,8 +1,11 @@
+import { posix } from 'node:path'
 import { parse as parseToml } from 'smol-toml'
 import { canonicalJSON, hashBytes } from './fingerprint.ts'
 import { makeRules, splitShell, walkCommand } from './validation-command.ts'
 import type { CommandSources } from './validation-command.ts'
 import { completeVersion, satisfies } from './version-range.ts'
+import { CommandError } from './result.ts'
+import type { Problem } from './result.ts'
 import type { RangeSyntax } from './version-range.ts'
 
 export type MiseFiles = ReadonlyMap<string, string | Uint8Array>
@@ -491,6 +494,7 @@ export function assessMise(files: MiseFiles): MiseAssessment {
         note(pointer, `Task ${name} must be a table with one run string.`)
         continue
       }
+      for (const key of taskKeys) if (typeof raw[key] === 'string' && /\{[{%#]/.test(raw[key])) note(`${pointer}/${key}`, `Task ${name} uses template syntax in ${key}, which mise expands and the portable profile excludes.`)
       for (const key of Object.keys(raw)) if (!taskKeys.includes(key)) note(`${pointer}/${escapePointer(key)}`, `Task ${name} uses ${key}, which is outside the portable profile.`)
       let status: TaskStatus = 'matched'
       let missing = !raw.run.trim()
@@ -514,4 +518,74 @@ export function assessMise(files: MiseFiles): MiseAssessment {
   }
 
   return finish('assessed', outside ? 'extended' : 'portable', tools, tasks)
+}
+
+export type MisePlan = {
+  schemaVersion: 1
+  tools: { name: string; version?: string }[]
+  tasks: { name: 'lint' | 'test' | 'validate'; run: string; description?: string }[]
+}
+
+const scaffoldBlockingNotices = ['outside-profile', 'additional-config', 'constraint-unreadable']
+
+export function findingProblem({ code, path, pointer, message, fix }: Finding): Problem {
+  return { code, message: pointer ? `${message} (${pointer})` : message, fix, ...(path ? { path } : {}) }
+}
+
+function renderMise(tools: { name: string; version: string }[], tasks: MisePlan['tasks']) {
+  const key = (name: string) => /^[A-Za-z0-9_-]+$/.test(name) ? name : JSON.stringify(name)
+  const pins = tools.toSorted((left, right) => compare(left.name, right.name)).map(tool => `${key(tool.name)} = ${JSON.stringify(tool.version)}`)
+  const sections = tasks.toSorted((left, right) => compare(left.name, right.name)).map(task => [`[tasks.${task.name}]`,
+    ...(task.description === undefined ? [] : [`description = ${JSON.stringify(task.description)}`]), `run = ${JSON.stringify(task.run)}`])
+  return `${[...(pins.length ? [['[tools]', ...pins]] : []), ...sections].map(lines => lines.join('\n')).join('\n\n')}\n`
+}
+
+function declaredPins(files: MiseFiles, tools: MisePlan['tools']) {
+  const pending = tools.filter(tool => tool.version === undefined)
+  const probe = assessMise(new Map([...files, [configFile, renderMise(pending.map(({ name }) => ({ name, version: '0.0.0' })), [])]]))
+  const unreadable = probe.findings.filter(finding => ['config-unreadable', 'manifest-conflict'].includes(finding.code))
+  if (unreadable.length) throw new CommandError('failed', unreadable.map(findingProblem))
+  const undeclared = probe.tools.filter(tool => !tool.exact.length)
+  if (undeclared.length) {
+    throw new CommandError('failed', undeclared.map(({ name, constraints }) => ({ code: 'version-required', path: `$/tools/${name}`,
+      message: constraints.length ? `${name} has only constraints: ${constraints.map(item => `${item.path} ${item.value}`).join('; ')}.` : `${name} has no exact native declaration.`,
+      fix: `Ask the owner for an exact ${name} version and add it to the plan.` })))
+  }
+  return new Map(probe.tools.map(tool => [tool.name, tool.exact[0].value]))
+}
+
+export function scaffoldMise(files: MiseFiles, plan: MisePlan) {
+  if (!plan.tools.length && !plan.tasks.length) {
+    throw new CommandError('failed', [{ code: 'empty-plan', message: 'The mise plan names no tool and no task.', fix: 'Name at least one tool or native task command.' }])
+  }
+  for (const names of [plan.tools.map(tool => aliases[tool.name] ?? tool.name), plan.tasks.map(task => task.name)]) {
+    const repeated = names.find((name, index) => names.indexOf(name) !== index)
+    if (repeated) throw new CommandError('failed', [{ code: 'duplicate-entry', message: `The mise plan names ${repeated} more than once.`, fix: 'Keep one entry per tool and per task.' }])
+  }
+  const exists = (path: string): never => {
+    throw new CommandError('blocked', [{ code: 'mise-config-exists', path, message: `${path} already exists and scaffolding is create-only.`, fix: 'Run mise check for findings and edit the existing configuration by hand.' }])
+  }
+  const other = [...files.keys()].filter(path => isMiseConfig(path) && path !== configFile && path !== lockFile).sort()[0]
+  if (other) exists(other)
+  const pins = declaredPins(files, plan.tools)
+  const content = renderMise(plan.tools.map(({ name, version }) => ({ name, version: version ?? pins.get(name)! })), plan.tasks)
+  const current = files.get(configFile)
+  if (current !== undefined && hashBytes(current) !== hashBytes(content)) exists(configFile)
+  const assessment = assessMise(new Map([...files, [configFile, content]]))
+  const blocking = assessment.findings.filter(finding => finding.severity === 'error' || scaffoldBlockingNotices.includes(finding.code))
+  if (blocking.length) throw new CommandError('failed', blocking.map(findingProblem))
+  return { content, assessment, unchanged: current !== undefined }
+}
+
+export function nativeCommandReachesMise({ executable, args, cwd }: { executable: string; args: readonly string[]; cwd: string }, files: MiseFiles) {
+  const words = [executable, ...args]
+  if (callsMise(words)) return true
+  const flag = shells.has(programName(executable)) ? args.findIndex(item => /^-[A-Za-z]*c[A-Za-z]*$/.test(item)) : -1
+  const entry = flag === -1 ? words.map(word => /^[\w@%+=:,./-]+$/.test(word) ? word : JSON.stringify(word)).join(' ') : args[flag + 1] ?? ''
+  let scripts: Record<string, unknown> | undefined
+  try { scripts = JSON.parse(text(files.get(posix.join(cwd, 'package.json')) ?? '{}')).scripts } catch { scripts = undefined }
+  const makefile = files.get(posix.join(cwd, 'Makefile'))
+  const sources: CommandSources = { scripts, rules: makefile === undefined ? undefined : makeRules(text(makefile)) }
+  return [...walkCommand(entry, sources, { managers: ['npm', 'pnpm', 'yarn'], allRecipes: true })]
+    .some(step => step.type === 'command' && step.command !== entry && reachesMise(step.command))
 }

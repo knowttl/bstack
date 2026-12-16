@@ -9,6 +9,7 @@ import { inspectJSON } from '../lib/json.ts'
 import { validateData, validateIds } from '../lib/schema.ts'
 import { runCommand, selectCommand } from '../lib/run.ts'
 import { applyWrites, fileBytes, inspectJournal, saveRecovery } from '../lib/protected-write.ts'
+import { assessMise, findingProblem, nativeCommandReachesMise } from '../lib/mise.ts'
 import { prepareChangeSet } from './apply.ts'
 import { CommandError } from '../lib/result.ts'
 import type { Target } from '../lib/repo.ts'
@@ -38,6 +39,20 @@ async function inventory(root: string, files: Set<string>, directories: Set<stri
     }
   }
   await visit(root)
+}
+
+type DeclaredCommand = { id: string; executable: string; args: string[]; cwd: string }
+
+function assessScaffold(contents: Map<string, string>, commands: DeclaredCommand[]) {
+  const assessment = assessMise(contents)
+  const problems = assessment.findings.filter(finding => finding.severity === 'error').map(findingProblem)
+  for (const command of commands) {
+    if (nativeCommandReachesMise(command, contents)) {
+      problems.push({ code: 'native-requires-mise', path: `$/commands/${command.id}`, message: `Command ${command.id} calls mise, so the project would not run without it.`, fix: 'Declare the native command that the mise task wraps.' })
+    }
+  }
+  if (problems.length) throw new CommandError('blocked', problems)
+  return assessment
 }
 
 export async function run(options: Options<'plan' | 'dry-run'>) {
@@ -80,6 +95,9 @@ export async function run(options: Options<'plan' | 'dry-run'>) {
     if (cwd !== destination && !directories.has(command.cwd)) block('invalid-command-directory', 'Command directory must belong to the reviewed scaffold.', command.cwd)
     await selectCommand(command.executable, command.args)
   }
+  const mise = files.has('mise.toml')
+    ? { mise: assessScaffold(new Map(staged.map(edit => [edit.path, edit.proposedContent!])), [...plan.setupCommands, plan.journeyCommand]) }
+    : {}
   const directory = await scratchDirectory(target, planDigest)
   const recoveryPath = join(directory, 'creation.json')
   const bytes = await fileBytes(recoveryPath)
@@ -118,7 +136,7 @@ export async function run(options: Options<'plan' | 'dry-run'>) {
   }
   const diff = staged.map(edit => edit.diff).join('')
   const inputs = { workspace, plan: options.plan }
-  if (options['dry-run']) return { inputs, data: { dryRun: true, planDigest, destination, scratch, diff, prerequisiteResults, setupCommands: plan.setupCommands, journeyCommand: plan.journeyCommand } } satisfies CommandReturn
+  if (options['dry-run']) return { inputs, data: { dryRun: true, planDigest, destination, scratch, diff, prerequisiteResults, setupCommands: plan.setupCommands, journeyCommand: plan.journeyCommand, ...mise } } satisfies CommandReturn
   const recovery = previous ?? { schemaVersion: 1, planDigest, destination, directories: ['', ...directories].sort((a, b) => a.split('/').length - b.split('/').length), gitStarted: false, gitComplete: false, commandsStarted: false, commands: [] }
   const save = () => saveRecovery(recoveryPath, recovery)
   try {
@@ -162,7 +180,7 @@ export async function run(options: Options<'plan' | 'dry-run'>) {
     const verified = recovery.commands.length === plan.setupCommands.length + 1 && recovery.commands.every((record: { status: string }) => record.status === 'passed')
     return { inputs, status: verified ? 'passed' : 'blocked', problems: verified ? [] : [{ code: 'creation-unverified', message: 'Setup or the first journey failed or was interrupted. The project is retained.', fix: 'Inspect captured results and verify the affected native commands before claiming readiness.' }],
       data: { planDigest, destination, diff, scratch, recovery: recoveryPath, fileJournal: applied.journal, directories: recovery.directories,
-        gitComplete: recovery.gitComplete, prerequisiteResults, commands: recovery.commands, verified, pending: ['maintained enforcement (T3.4)', 'portable maintenance (Phase 3a)'] } } satisfies CommandReturn
+        gitComplete: recovery.gitComplete, prerequisiteResults, commands: recovery.commands, verified, pending: ['maintained enforcement (T3.4)', 'portable maintenance (Phase 3a)'], ...mise } } satisfies CommandReturn
   } catch (error) {
     return { inputs, status: 'blocked', problems: error instanceof CommandError ? error.problems : [{ code: 'creation-io-failure', message: (error as Error).message, fix: 'Restore access and resume the unchanged plan.' }], data: { recovery: recoveryPath, destination } } satisfies CommandReturn
   }

@@ -4,7 +4,7 @@
   "full": ["(^|/)(package(-lock)?\\.json|npm-shrinkwrap\\.json|pnpm-lock\\.yaml|yarn\\.lock|bun\\.lockb?)$"],
   "paths": [
     { "pattern": "^tests/inputs/validation/", "tasks": ["validation", "repo-owned-validation"] },
-    { "pattern": "^tests/inputs/mise(?:-mutate\\.ts|/.+)$", "tasks": ["mise-check"] },
+    { "pattern": "^tests/inputs/mise(?:-mutate\\.ts|/.+)$", "tasks": ["mise-check", "mise-scaffold"] },
     { "pattern": "^install/", "tasks": ["C25a", "C25b", "C25c", "T0.4", "T0.5", "T1.2"] },
     { "pattern": "^(README\\.md|docs/(?!design\\.md$|implementation-plan\\.md$|command-contract\\.md$|evaluation\\.md$).+\\.md)$", "tasks": ["T3.1", "generate-readme"] },
     { "pattern": "^(?:scripts/eval-routing\\.ts|scripts/lib/routing-eval\\.ts|scripts/lib/privacy\\.ts|tests/eval/routing/.+)$", "tasks": ["eval-routing"] },
@@ -48,6 +48,7 @@
     "kit-scaffold": { "tasks": ["T2.10", "T2.13", "verification-constraints", "verification-select", "validation", "repo-owned-validation", "C24a"], "dependents": ["kit-check", "kit-prove"] },
     "kit-check": { "tasks": ["T2.10", "T2.13", "T2.16", "optimize-skills", "verification-select", "validation", "repo-owned-validation"], "dependents": ["sweep", "kit-prove"] },
     "mise-check": { "tasks": ["mise-check", "foundation", "repo-owned-validation"], "dependents": [] },
+    "mise-scaffold": { "tasks": ["mise-scaffold", "foundation"], "dependents": [] },
     "kit-select": { "tasks": ["T2.13", "verification-select"], "dependents": [] },
     "kit-prove": { "tasks": ["T2.10", "T2.13", "T2.16", "C24b", "optimize-skills"], "dependents": [] },
     "comment-check": { "tasks": ["C24a", "C24b", "verification-constraints"], "dependents": [] },
@@ -64,7 +65,8 @@
     "vision-proposals.json": ["vision-board-build"],
     "vision-verdicts.json": ["vision-board-verdicts"],
     "project-create.json": ["project"],
-    "mise-assessment.schema.json": ["mise-check"]
+    "mise-assessment.schema.json": ["mise-check"],
+    "mise-plan.json": ["mise-scaffold"]
   },
   "skills": {
     "bstack-mode": ["T1.3", "generate-skills", "review-standard", "one-line-skills"],

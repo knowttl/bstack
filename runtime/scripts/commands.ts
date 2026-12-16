@@ -181,6 +181,11 @@ export const commands: Record<string, { module: string; options: string[]; help:
     options: [],
     help: 'Assess an existing repo\'s optional mise configuration against its native manifests without starting mise or writing.\nUsage: {entry} mise check --repo <path> [--json]\nReports state absent with exit 0 when the repo root has no mise.toml. Otherwise returns the assessment record of schemas/mise-assessment.schema.json: the pins, the validate, lint and test tasks, the exact-byte digest of every input and one finding per problem. Errors fail with manifest-conflict, pin-drift, pin-incompatible, pin-inexact, lock-drift, task-drift, task-native-missing, native-requires-mise or config-unreadable. Notices never fail and are only in the JSON findings: declaration-missing, unsourced-pin, constraint-unreadable, outside-profile and additional-config. Input bytes are hashed before and after the read and a change blocks with changed-input. It never runs mise, installs tools or grants trust.'
   },
+  'mise scaffold': {
+    module: './commands/mise-scaffold.ts',
+    options: ['plan'],
+    help: 'Render the optional mise.toml the owner asked for as a reviewable create-only change set in scratch, without target writes.\nUsage: {entry} mise scaffold --repo <path>|--workspace <path> --plan <file> [--json]\nPlan follows schemas/mise-plan.json and names tools and native task commands. A tool takes its exact native declaration; supply a version only when the manifests give no exact one. --repo returns the change set path, its planDigest and the exact diff for apply. --workspace returns only the rendered content, for a scaffold that project create will write. An identical mise.toml returns outcome unchanged with no change set. Any other mise configuration blocks with mise-config-exists. Fails without a change set on version-required, every mise check error and the notices outside-profile, additional-config and constraint-unreadable. It never starts mise.'
+  },
   'kit select': {
     module: './commands/kit-select.ts',
     options: ['app', 'base'],
