@@ -9,7 +9,7 @@ It has gaps outside those models, listed [below](#gaps), and two of them are mis
 
 | Item | Value |
 |---|---|
-| Date and host | 2026-12-17, Freedom, Linux 7.0.0-48 x64, 12 cores |
+| Date and machine | 2026-12-17, Linux 7.0.0-48 x64, 12 cores |
 | Baseline | bstack `b552b63a` (PR #214) |
 | TLC | 2026.12.16.022133 (rev: 7c00e6c), jar sha256 `b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7`, Temurin 21.0.13.1 |
 | Everystate | 0.4.2, linux-x64 release binary sha256 `3c3e7d297ca27b48bd37f93c8709acd2e7add20fbbccc5515e9d10e911a0c35d`, identical to the binary in the `everystate@0.4.2` npm package |
