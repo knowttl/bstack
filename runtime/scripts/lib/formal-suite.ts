@@ -62,6 +62,12 @@ function splitLocation(location: string) {
   return { path, line: Number(line) }
 }
 
+function declaresSymmetryWithTemporal(cfg: string) {
+  const code = cfg.replace(/"(?:[^"\\\r\n]|\\.)*"|\\\*[^\r\n]*|\(\*[\s\S]*?(?:\*\)|$)/gu, ' ')
+  const has = (word: string) => new RegExp(`(?<![A-Za-z0-9_])${word}(?![A-Za-z0-9_])`, 'u').test(code)
+  return has('SYMMETRY') && (has('PROPERTY') || has('PROPERTIES'))
+}
+
 export function validateFormalPlan(plan: FormalPlan) {
   validateData(schema, plan)
   const suite = suiteDirectory(plan.target)
@@ -90,6 +96,13 @@ export function validateFormalPlan(plan: FormalPlan) {
       modelNames.add(name)
       if (file.name.endsWith('.tla') && !new RegExp(`^-{4,} MODULE ${file.name.slice(0, -4)} -{4,}\\s*$`, 'mu').test(file.content)) {
         invalid('module-name-mismatch', `${file.name} has no module header naming ${file.name.slice(0, -4)}.`, `${at}/modelFiles`)
+      }
+    }
+    for (const file of property.modelFiles) {
+      if (file.name.endsWith('.cfg') && declaresSymmetryWithTemporal(file.content)) {
+        throw new CommandError('failed', [{ code: 'symmetry-with-temporal-property', path: `${at}/modelFiles`,
+          message: `${file.name} declares SYMMETRY together with PROPERTY, and liveness under symmetry can give a false pass or a false violation.`,
+          fix: 'Drop SYMMETRY from that config and check the symmetric safety rules in a separate safety-only config as their own property.' }])
       }
     }
     for (const step of property.steps) {
@@ -233,8 +246,8 @@ function skillDocument(plan: FormalPlan) {
       'Exit 0 means the property holds within its bounds and assumptions, which is a bounded result.'
     ]), '',
     'Tell a finding\'s counterexample as the code steps that break the property, never as the raw tool output.',
-    'For TLC, read each `State n: <Action ...>` line of the trace, find the action in the transition table of the property file, and write one line per state as "the actor does the code step (`path:line`)".',
-    'Take the actor from the action\'s arguments where the TLC version prints them, as in `<Read(w1) ...>`, and otherwise from the state\'s variables.',
+    'For TLA+ with Everystate, read each `State n: <Action ...>` line of the trace, find the action in the transition table of the property file, and write one line per state as "the actor does the code step (`path:line`)".',
+    'Everystate 0.4.2 prints no action arguments, so take the actor from the state\'s variables, and from the action\'s arguments only where the tool version prints them, as in `<Read(w1) ...>`.',
     'End with the state that breaks the property, naming the variable values that violate it.',
     'For Kani, give the concrete failing inputs and the failing assertion.', '',
     '## Keep the model true', '',

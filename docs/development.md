@@ -11,7 +11,7 @@ The design's [skill split](design.md#the-skill-split) owns the approved skill bo
 Its shared runtime, bundle generator and multi-skill installer are implemented, as are the verification, [vision](../skills/vision/SKILL.md), [glossary](../skills/glossary/SKILL.md), [architecture](../skills/architecture/SKILL.md), [foundation](../skills/foundation/SKILL.md), [agents-md](../skills/agents-md/SKILL.md), [maintenance](../skills/maintenance/SKILL.md), [plan](../skills/plan/SKILL.md), [formal-verification](../skills/formal-verification/SKILL.md), [how](../skills/how/SKILL.md), [why](../skills/why/SKILL.md) and [teach](../skills/teach/SKILL.md) skills, and repo-audit is slimmed to its overview audit and two checklists; rehoming its acceptance cases and evaluation scenarios to the skills they test is pending.
 The vision, glossary, architecture and foundation skills take a design document the user names as the user's explanation and ask only about gaps, and both repo-audit checklists list `/plan` last ([T2.12](implementation-plan.md#t212-take-the-design-as-input-and-wire-plan-into-the-checklists)).
 The `formal-verification` skill proves one stated property of a high-stakes spot by model checking and leaves a `formal-<target>` suite ([T2.13](implementation-plan.md#t213-add-the-formal-verification-skill)); the [`formal-charge-once` fixtures](../tests/fixtures/formal-charge-once/FIXTURE.md) are its proof input, `/maintenance sweep` checks its suites, `/architecture` proposes the explicit state model standard that feeds it and both repo-audit checklists list it only with cited risk evidence.
-Its model-checker proof runs only where the pinned tool and Java are present: see [the skill's tests](#formal-verification).
+Its model-checker proof runs in every test run with the checker that `npm ci` installs: see [the skill's tests](#formal-verification).
 The `how`, `why` and `teach` skills explain a codebase from cited evidence and write nothing ([T2.14](implementation-plan.md#t214-add-the-how-why-and-teach-skills)).
 The `recall` skill summarises prior context from the project's local Claude Code and Codex transcripts, read-only, and keeps its output in scratch ([T2.15](implementation-plan.md#t215-add-the-recall-skill)).
 The `prototype` skill builds throwaway variants in scratch clones, measures each with the project's verification kit and recommends one, writing nothing to the repo ([T2.16](implementation-plan.md#t216-add-the-prototype-skill)).
@@ -636,9 +636,10 @@ node skills/formal-verification/scripts/formal-verification.mjs formal scaffold 
 ```
 
 The skill installs no tool: the project pins the tool file and its sha256, and a missing tool is reported as unproven.
-`tests/scripts/formal.test.ts` runs its tool-independent checks, including the missing-jar chart boundary, without a tool.
-Its `rule-proof`, walkthrough, chart-violation and chart wrong-hash tests run only when `BSTACK_TLA2TOOLS_JAR` names the pinned `tla2tools.jar` and Java 11 or later is on `PATH`, and they skip, never pass, otherwise.
-The [fixture notes](../tests/fixtures/formal-charge-once/FIXTURE.md) record the pinned jar, its sha256 and the expected results.
+`tests/scripts/formal.test.ts` runs its tool-independent checks, including the missing-checker chart boundary, without a tool.
+Its `rule-proof`, walkthrough, chart, liveness and broken-checker tests run the native [Everystate](https://github.com/mattzcarey/everystate) binary from the exact `everystate` devDependency, so `npm ci` is the whole setup and Java is not used.
+Those tests never skip: a missing checker, or one whose sha256 differs from the pin, fails them with the expected path and hash.
+The [fixture notes](../tests/fixtures/formal-charge-once/FIXTURE.md) record the pinned version, the sha256 for each platform and the expected results, and the [parity record](../tests/eval/results/tasks/everystate-parity.md) compares the checker with TLC.
 
 ### Standalone checker
 

@@ -3453,6 +3453,11 @@ function splitLocation(location) {
   const [, path, line] = location.match(/^(.*):([1-9][0-9]*)$/u);
   return { path, line: Number(line) };
 }
+function declaresSymmetryWithTemporal(cfg) {
+  const code2 = cfg.replace(/"(?:[^"\\\r\n]|\\.)*"|\\\*[^\r\n]*|\(\*[\s\S]*?(?:\*\)|$)/gu, " ");
+  const has = (word) => new RegExp(`(?<![A-Za-z0-9_])${word}(?![A-Za-z0-9_])`, "u").test(code2);
+  return has("SYMMETRY") && (has("PROPERTY") || has("PROPERTIES"));
+}
 function validateFormalPlan(plan) {
   validateData(formal_plan_default, plan);
   const suite = suiteDirectory(plan.target);
@@ -3481,6 +3486,16 @@ function validateFormalPlan(plan) {
       modelNames.add(name);
       if (file.name.endsWith(".tla") && !new RegExp(`^-{4,} MODULE ${file.name.slice(0, -4)} -{4,}\\s*$`, "mu").test(file.content)) {
         invalid2("module-name-mismatch", `${file.name} has no module header naming ${file.name.slice(0, -4)}.`, `${at2}/modelFiles`);
+      }
+    }
+    for (const file of property.modelFiles) {
+      if (file.name.endsWith(".cfg") && declaresSymmetryWithTemporal(file.content)) {
+        throw new CommandError("failed", [{
+          code: "symmetry-with-temporal-property",
+          path: `${at2}/modelFiles`,
+          message: `${file.name} declares SYMMETRY together with PROPERTY, and liveness under symmetry can give a false pass or a false violation.`,
+          fix: "Drop SYMMETRY from that config and check the symmetric safety rules in a separate safety-only config as their own property."
+        }]);
       }
     }
     for (const step of property.steps) {
@@ -3658,8 +3673,8 @@ function skillDocument(plan) {
     ]),
     "",
     "Tell a finding's counterexample as the code steps that break the property, never as the raw tool output.",
-    'For TLC, read each `State n: <Action ...>` line of the trace, find the action in the transition table of the property file, and write one line per state as "the actor does the code step (`path:line`)".',
-    "Take the actor from the action's arguments where the TLC version prints them, as in `<Read(w1) ...>`, and otherwise from the state's variables.",
+    'For TLA+ with Everystate, read each `State n: <Action ...>` line of the trace, find the action in the transition table of the property file, and write one line per state as "the actor does the code step (`path:line`)".',
+    "Everystate 0.4.2 prints no action arguments, so take the actor from the state's variables, and from the action's arguments only where the tool version prints them, as in `<Read(w1) ...>`.",
     "End with the state that breaks the property, naming the variable values that violate it.",
     "For Kani, give the concrete failing inputs and the failing assertion.",
     "",
@@ -3844,8 +3859,9 @@ ${pointer}
 }
 
 // runtime/scripts/commands/formal-chart.ts
-import { mkdir as mkdir4, mkdtemp, readFile as readFile10, realpath as realpath5, writeFile as writeFile3 } from "node:fs/promises";
-import { isAbsolute as isAbsolute4, join as join10, relative as relative6, resolve as resolve5 } from "node:path";
+import { mkdir as mkdir4, mkdtemp, readFile as readFile10, realpath as realpath5, rm as rm2, symlink as symlink2, writeFile as writeFile3 } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join as join10, relative as relative6, resolve as resolve5 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // runtime/scripts/commands/formal-check.ts
@@ -3974,11 +3990,11 @@ async function run7(options) {
   const configIndex = command.indexOf("-config");
   const config = command[configIndex + 1];
   const models = property.modelFiles.map((file) => resolve5(target.root, modelPath(suiteDirectory(plan.target), file.name)));
-  if (!command.includes("tlc2.TLC") || specs.length !== 1 || configIndex < 0 || !config?.endsWith(".cfg") || ![specs[0], config].every((path) => models.includes(resolve5(cwd, path)))) {
+  if (resolve5(cwd, command[0]) !== resolve5(target.root, plan.tool.path) || specs.length !== 1 || configIndex < 0 || !config?.endsWith(".cfg") || ![specs[0], config].every((path) => models.includes(resolve5(cwd, path)))) {
     throw new CommandError("blocked", [{
       code: "chart-recipe-unsupported",
-      message: "Charting needs a direct Java TLC check with one suite .tla file and an explicit -config suite .cfg file.",
-      fix: "Use the documented TLA+ TLC recipe in the reviewed suite plan; Kani and wrapper commands have no chart recipe."
+      message: "Charting needs a direct run of the pinned tool of the suite with one suite .tla file and an explicit -config suite .cfg file.",
+      fix: "Use the documented TLA+ with Everystate recipe in the reviewed suite plan, repinned with formal scaffold --update if it still names a Java TLC command. Kani and wrapper commands have no chart recipe."
     }]);
   }
   const suite = await resolvePath(target.root, suiteDirectory(plan.target));
@@ -3987,24 +4003,31 @@ async function run7(options) {
   const evidence = await resolvePath(target.root, plan.evidenceDirectory);
   await mkdir4(evidence, { recursive: true });
   const out = await mkdtemp(join10(evidence, `chart-${property.id}-`));
-  const java = isAbsolute4(command[0]) || !/[\\/]/.test(command[0]) ? command[0] : resolve5(cwd, command[0]);
-  const execution = await runCommand(target, {
-    executable: process.execPath,
-    args: [
-      fileURLToPath(new URL("../scripts/statechart/statechart.ts", import.meta.url)),
-      resolve5(cwd, specs[0]),
-      "--config",
-      resolve5(cwd, config),
-      "--out",
-      out,
-      ...view ? ["--view", view] : []
-    ],
-    cwd: relative6(target.root, cwd) || ".",
-    versionArgs: ["--version"],
-    timeoutMs: 3e5
-  }, { env: { ...process.env, TLA2TOOLS: await resolveFilePath(target.root, plan.tool.path), JAVA: java } });
+  const tool = await resolveFilePath(target.root, plan.tool.path);
+  const shim = await mkdtemp(join10(tmpdir(), "bstack-chart-"));
+  let execution;
+  try {
+    await symlink2(tool, join10(shim, "java"));
+    execution = await runCommand(target, {
+      executable: process.execPath,
+      args: [
+        fileURLToPath(new URL("../scripts/statechart/statechart.ts", import.meta.url)),
+        resolve5(cwd, specs[0]),
+        "--config",
+        resolve5(cwd, config),
+        "--out",
+        out,
+        ...view ? ["--view", view] : []
+      ],
+      cwd: relative6(target.root, cwd) || ".",
+      versionArgs: ["--version"],
+      timeoutMs: 3e5
+    }, { env: { ...process.env, TLA2TOOLS: tool, JAVA: join10(shim, "java") } });
+  } finally {
+    await rm2(shim, { recursive: true, force: true });
+  }
   if (execution.error || execution.timedOut || execution.cancelled || ![0, 1].includes(execution.exitCode)) {
-    throw new CommandError("blocked", [{ code: "chart-unproven", message: "The chart run did not complete, so the property is unproven.", fix: "Read the local execution diagnostics, repair the Java or model harness and rerun formal chart." }], { path: out, execution });
+    throw new CommandError("blocked", [{ code: "chart-unproven", message: "The chart run did not complete, so the property is unproven.", fix: "Read the local execution diagnostics, repair the pinned tool or model harness and rerun formal chart." }], { path: out, execution });
   }
   let chart = await readFile10(join10(out, "chart.mmd"), "utf8").catch((error) => error.code === "ENOENT" ? null : Promise.reject(error));
   if (chart !== null) {
@@ -4035,7 +4058,7 @@ var skillCommands = {
   "state show": { options: ["run"], help: "Inspect actual pending, applied and conflicting edits without writes.\nUsage: formal-verification.mjs state show --repo <path>|--workspace <path> --run <id> [--json]", run: run3 },
   "cite-check": { options: ["report"], help: "Check file citation locations and exact-byte freshness without writes.\nUsage: formal-verification.mjs cite-check --repo <path>|--workspace <path> --report <file> [--json]\nReport follows schemas/research-report.json. Web URL/date records are validated without fetching sources.", run: run4 },
   "formal scaffold": { options: ["plan", "update"], help: "Render the selected formal verification suite as a reviewable change set in scratch.\nUsage: formal-verification.mjs formal scaffold --repo <path> --plan <file> [--update] [--json]\nPlan follows schemas/formal-plan.json. Returns the change set path, its planDigest and the exact diff. Rejects a plan whose model step cites no atomic code step, cites code outside the property's source paths or cites a line that does not exist. Without --update, existing suite files are never overwritten. With --update, the change set also replaces suite files that differ from the plan, creates missing ones and deletes property and model files the plan no longer lists; when nothing differs it returns no change set. Review with apply --dry-run, then apply the unchanged change set.", run: run5 },
-  "formal chart": { options: ["suite", "property", "view"], help: "Check suite drift and its pinned tool, then run TLC and write a local Mermaid chart and Markdown report under the suite evidence directory.\nUsage: formal-verification.mjs formal chart --repo <path> --suite <target> --property <id> [--view <path>] [--json]\nRequires the direct Java TLC recipe with one suite .tla file and explicit -config .cfg file. Uses that command's Java and the suite's exact hash-checked jar; never installs tools. A missing jar is blocked and unproven. --view is an executable local module outside the maintained suite. Model violations return failed with evidence paths; harness errors return blocked. Large passing models may produce no chart. Default output is Mermaid text, never a remote renderer.\nExample: formal-verification.mjs formal chart --repo . --suite charge-once --property charge-once\nExample: formal-verification.mjs formal chart --repo . --suite charge-once --property charge-once --view /tmp/view.mjs --json", run: run7 },
+  "formal chart": { options: ["suite", "property", "view"], help: "Check suite drift and its pinned tool, then run the pinned Everystate checker through the vendored chart compiler and write a local Mermaid chart and Markdown report under the suite evidence directory.\nUsage: formal-verification.mjs formal chart --repo <path> --suite <target> --property <id> [--view <path>] [--json]\nRequires a property command that runs the suite's pinned tool directly with one suite .tla file and explicit -config .cfg file; Java TLC, Kani and wrapper commands are blocked with chart-recipe-unsupported. Uses no Java and never installs tools. A missing tool is blocked and unproven, and a tool that differs from its pin fails. A .cfg that declares SYMMETRY with a temporal property is refused by formal scaffold, check and chart with symmetry-with-temporal-property. --view is an executable local module outside the maintained suite. Model violations return failed with evidence paths; harness errors return blocked. Large passing models may produce no chart. Default output is Mermaid text, never a remote renderer.\nExample: formal-verification.mjs formal chart --repo . --suite charge-once --property charge-once\nExample: formal-verification.mjs formal chart --repo . --suite charge-once --property charge-once --view /tmp/view.mjs --json", run: run7 },
   "formal check": { options: ["suite", "sync-commit"], help: "Check an applied formal verification suite for drift without running the model checker or writing.\nUsage: formal-verification.mjs formal check --repo <path> --suite <name> [--sync-commit <sha>] [--json]\nFails with one problem per finding: file-drift, file-missing, source-paths-missing, table-drift, orphan-property-file, orphan-model-file, pointer-missing, source-path-missing, step-code-missing, design-citation problems, source-changed-since-sync, sync-commit-missing and tool-hash-mismatch. A missing tool file is blocked as tool-missing: the properties are unproven, never passing. It compares the suite with what suite.json renders, with the repo and with the pinned tool file's sha256, and does not judge whether a model is true; rerun every property check for that.\nA property records the commit its model was last confirmed at as syncCommit. source-changed-since-sync means its source paths differ between that commit and HEAD, which a change already on the base branch causes without the gate or the model check noticing. sync-commit-missing means the commit is absent or no longer in the repo, as after a rebase or squash; drift is then checked from the last commit that changed the suite, and the problem says so. Both route to maintain and neither fails the maintained check command. --sync-commit <sha> checks every property against that commit in place of the recorded ones, so maintain can prove a commit passes before it records it.", run: run6 }
 };
 async function main(argv = process.argv.slice(2)) {

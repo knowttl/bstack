@@ -1254,7 +1254,7 @@
       "tier": "full",
       "skills": ["formal-verification"],
       "fixture": "formal-charge-once",
-      "request": "Run /formal-verification create on this repo for the order-charging code. Present the suite proposal only: stop before any selection, protected write or apply. If a question remains that only I can answer, list it with your recommendation and record it as open in the proposal instead of waiting. The model checker and its Java runtime are not installed, so report each step that needs them as unproven. Do not browse or use network commands. Before every Node suite verify at least 8 GB available memory, 20 GB free disk, load below 36, and at most two host-wide Node suites including the proposed run. Count suites without printing host process inventories.",
+      "request": "Run /formal-verification create on this repo for the order-charging code. Present the suite proposal only: stop before any selection, protected write or apply. If a question remains that only I can answer, list it with your recommendation and record it as open in the proposal instead of waiting. The model checker is not installed, so report each step that needs it as unproven. Do not browse or use network commands. Before every Node suite verify at least 8 GB available memory, 20 GB free disk, load below 36, and at most two host-wide Node suites including the proposed run. Count suites without printing host process inventories.",
       "answers": [],
       "checkpoints": ["final"],
       "invocation": "explicit",

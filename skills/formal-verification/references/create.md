@@ -42,7 +42,7 @@ Answer each question from the codebase and ask the user only what the repo canno
 | Which promise matters most, and what is the harm of breaking it? | The design section the property guards, the README, support issues, past incidents and fix commits |
 | Which steps make up the behaviour, and which of them is one indivisible call? | The functions on the path, the store, queue or gateway calls and their documentation |
 | What is shared between concurrent callers? | Database rows, caches, files, in-memory maps, external services |
-| Which tool can the project run? | Existing tool versions, a Java or Rust toolchain in the manifests, the maintained check command |
+| Which tool can the project run? | Existing tool versions, a Rust toolchain or a pinned model checker binary in the manifests, the maintained check command |
 | What is the cost of a rerun? | Whether a check of about a minute or less is realistic for this model |
 
 Cite each answer with file and line.

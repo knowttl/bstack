@@ -39,7 +39,7 @@ Finish(w) ==
     /\ pc' = [pc EXCEPT ![w] = "done"]
     /\ UNCHANGED charges
 
-\* Once every worker is done the run ends, so TLC must not report that as a deadlock.
+\* Once every worker is done the run ends, so the checker must not report that as a deadlock.
 Done ==
     /\ \A w \in Workers : pc[w] = "done"
     /\ UNCHANGED vars

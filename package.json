@@ -26,6 +26,7 @@
     "@typescript/typescript6": "6.0.2",
     "acorn": "8.19.0",
     "esbuild": "0.28.2",
+    "everystate": "0.4.2",
     "marked": "18.1.0",
     "oxlint": "1.90.0",
     "smol-toml": "1.9.1",

@@ -17,18 +17,6 @@ const loadSampleIntervalMs = 1000
 const windows = process.platform === 'win32'
 const allowedSkips: { when: boolean; reason: string; tests: Record<string, string[]> }[] = [
   {
-    when: true,
-    reason: 'The model checker needs Java and the pinned tla2tools.jar, which BSTACK_TLA2TOOLS_JAR opts into.',
-    tests: {
-      'tests/scripts/formal.test.ts': [
-        'formal chart refuses a wrong jar hash before running the compiler',
-        'formal chart draws the charge-once violation and reports its shortest transition-table path',
-        'rule-proof passes unchanged on the charge-once pair with the pinned tool',
-        'the walkthrough on a scratch break in the real code is flagged, fails the updated model and returns to the original result'
-      ]
-    }
-  },
-  {
     when: windows,
     reason: 'Windows lacks the POSIX file names, modes, symlinks or signals these tests depend on.',
     tests: {

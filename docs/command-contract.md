@@ -1984,6 +1984,7 @@ The generated `SKILL.md`'s Run section includes the [U3 counterexample-as-code-s
 The result carries `data.path` (the change set), `data.planDigest`, `data.files` and the exact `data.diff`.
 A property file renders its statement, then the `Harm:`, `Source paths:`, `Synced at:` (only when the property has a `syncCommit`), `Design:`, `Model files:` and `Violation diagnostic:` lines, its check command, bounds, assumptions and a `## Transition table` section with one row per model step.
 Every step's `code` must be a `path:line` location inside one of the property's `sourcePaths` whose file has that line; the schema rejects a step with none with `invalid-pattern`, and the plan fails with `step-outside-source-paths` or `step-code-missing` otherwise.
+A property whose `.cfg` model file declares both `SYMMETRY` and `PROPERTY` or `PROPERTIES` outside comments and strings fails with `symmetry-with-temporal-property`.
 Other plan validation failures use `evidence-inside-suite`, `duplicate-property`, `duplicate-model-file`, `module-name-mismatch` for a `.tla` model whose header does not name its file, `invalid-property-metadata`, `invalid-source-path`, `invalid-glob`, `unsafe-path` or the schema codes before any change set exists.
 An existing file the change set would create blocks with `suite-exists`.
 `--update` replaces each suite file whose bytes differ from the plan's rendering, creates each missing file, deletes previously managed files and unlisted files under `properties/` and `model/` that the new plan no longer renders, and appends the `AGENTS.md` pointer when absent; when nothing differs it exits 0 with `data.path` and `data.planDigest` null and an empty `data.files`.
@@ -1999,9 +2000,10 @@ An unreadable suite blocks with `suite-unavailable`.
 A passing check returns `data.target`, `data.properties`, the number of files compared and the pinned tool's path and sha256.
 It compares the suite with its own plan, the repo and the pinned tool; rerunning each property's check command establishes whether a model is true.
 
-`formal chart --repo <path> --suite <name> --property <id> [--view <path>]` runs `formal check` first and refuses every reported problem before invoking the vendored TLC chart compiler.
-It requires a direct Java TLC command naming `tlc2.TLC`, exactly one suite `.tla` file and an explicit `-config` suite `.cfg` file; other recipes block with `chart-recipe-unsupported`.
-It supplies the property's Java executable and the suite's hash-checked jar through `JAVA` and `TLA2TOOLS`, never installing tools.
+`formal chart --repo <path> --suite <name> --property <id> [--view <path>]` runs `formal check` first and refuses every reported problem before invoking the vendored chart compiler.
+It requires a property command whose executable resolves from the check directory to the suite's hash-checked pinned tool, exactly one suite `.tla` file and an explicit `-config` suite `.cfg` file; other recipes block with `chart-recipe-unsupported`.
+It supplies the pinned tool as `TLA2TOOLS` and a `java` symlink to it in a temporary directory that is always removed as `JAVA`, so no Java runtime is used, and never installs tools.
+A suite property whose `.cfg` declares both `SYMMETRY` and `PROPERTY` or `PROPERTIES` is refused by plan validation with `symmetry-with-temporal-property`, as in `formal scaffold` and `formal check`.
 An unknown property is a usage error with `property-unknown`.
 `--view` resolves from the caller's working directory and names an executable local module outside the maintained suite; a view inside it is a usage error with `view-inside-suite`.
 Each compiler run writes a fresh `chart-<property>-*` directory under the plan's evidence directory.

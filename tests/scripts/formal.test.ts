@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cpSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { chmod, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -15,13 +15,17 @@ const entry = join(root, 'skills/formal-verification/scripts/formal-verification
 const fixtures = join(root, 'tests/fixtures')
 const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
 const suite = '.agents/skills/formal-charge-once'
-const pinnedJar = readPin(readFileSync(join(fixtures, 'formal-charge-once/FIXTURE.md'), 'utf8'))
+const pin = readPin(readFileSync(join(fixtures, 'formal-charge-once/FIXTURE.md'), 'utf8'))
+const platform = `${process.platform}-${process.arch}`
+const checkerPath = join(root, 'node_modules/everystate/native', platform, process.platform === 'win32' ? 'everystate.exe' : 'everystate')
+const delimiter = process.platform === 'win32' ? ';' : ':'
 const violation = 'Invariant NoDoubleCharge is violated'
 
 type PlanOptions = {
   model?: { name: string; content: string }[]
   steps?: { action: string; code: string; atomicBecause: string }[]
   tool?: string
+  command?: string[]
   syncCommit?: string | null
 }
 type Fixture = {
@@ -35,37 +39,36 @@ type Fixture = {
 }
 
 function readPin(record: string) {
-  const pin = /^- Jar: <(?<url>https:\S+)>, sha256 `(?<sha256>[0-9a-f]{64})`, reporting "Version (?<version>[^"]+)"\.$/m.exec(record)?.groups
-  assert.ok(pin, 'formal-charge-once/FIXTURE.md must record the jar URL, sha256 and version on its "- Jar:" line')
-  return { url: pin.url!, sha256: pin.sha256!, version: pin.version! }
+  const checker = /^- Checker: `(?<name>[^@`]+)@(?<version>[^`]+)`, release <(?<url>https:\S+)>, reporting "(?<reporting>[^"]+)"\.$/m.exec(record)?.groups
+  assert.ok(checker, 'formal-charge-once/FIXTURE.md must record the checker package, version, release URL and reported version on its "- Checker:" line')
+  const hashes = Object.fromEntries([...record.matchAll(/^- sha256 (?<platform>[a-z0-9]+-[a-z0-9]+): `(?<hash>[0-9a-f]{64})`$/gm)].map(match => [match.groups!.platform, match.groups!.hash]))
+  assert.ok(Object.keys(hashes).length > 0, 'formal-charge-once/FIXTURE.md must record one "- sha256 <platform>-<arch>: `<hash>`" line per platform')
+  return { name: checker.name, version: checker.version, url: checker.url, reporting: checker.reporting, hashes }
 }
 
-async function modelChecker() {
-  const source = `Download it from ${pinnedJar.url} and check that its sha256 is ${pinnedJar.sha256}.`
-  const path = process.env.BSTACK_TLA2TOOLS_JAR
-  if (!path) return { skip: `Set BSTACK_TLA2TOOLS_JAR to the pinned tla2tools.jar to run the model checker. ${source}` }
-  const java = spawnSync('java', ['-version'], { encoding: 'utf8' })
-  if (java.error || java.status !== 0) return { skip: 'No Java runtime on PATH.' }
-  const bytes = await readFile(path).catch(() => null)
-  if (bytes === null || sha256(bytes) !== pinnedJar.sha256) return { skip: `BSTACK_TLA2TOOLS_JAR does not name the pinned tla2tools.jar. ${source}` }
-  return { path }
+function requireChecker() {
+  const expected = pin.hashes[platform]
+  const help = `The pinned checker ${pin.name}@${pin.version} for ${platform} must be at ${checkerPath} with sha256 ${expected ?? '(no pin for this platform)'}. Run npm ci.`
+  assert.ok(expected, help)
+  const bytes = existsSync(checkerPath) ? readFileSync(checkerPath) : null
+  assert.ok(bytes && sha256(bytes) === expected, help)
+  return bytes
 }
 
 async function modelFiles(tla: string) {
   return Promise.all([['ChargeOnce.tla', tla], ['ChargeOnce.cfg', 'formal-charge-once/formal/ChargeOnce.cfg']].map(async ([name, path]) => ({ name, content: await readFile(join(fixtures, path), 'utf8') })))
 }
 
-async function plan(repo: string, { model, steps, tool, syncCommit = git(repo, 'rev-parse', 'HEAD') }: PlanOptions = {}) {
+async function plan(repo: string, { model, steps, tool, command, syncCommit = git(repo, 'rev-parse', 'HEAD') }: PlanOptions = {}) {
   return {
     schemaVersion: 1, target: 'charge-once', description: 'Prove that an order is charged at most once however two workers interleave.',
-    tool: { name: 'TLC', path: 'tools/tla2tools.jar', sha256: tool, version: pinnedJar.version },
+    tool: { name: 'Everystate', path: 'tools/everystate', sha256: tool, version: pin.reporting },
     evidenceDirectory: '.formal-evidence/charge-once',
     properties: [{
       id: 'charge-once', title: 'Charge once', statement: 'However two workers interleave, an order is charged at most once.', harm: 'A customer is charged twice for one order.',
       design: { location: 'PROPERTY.md:5', state: { kind: 'sha256', value: sha256(await readFile(join(repo, 'PROPERTY.md'))) } },
       sourcePaths: ['src/charge.ts'], ...(syncCommit && { syncCommit }), bounds: ['Two workers and one order.'], assumptions: ['store.compareAndSet is atomic, trusted from the store documentation.'],
-      check: { command: ['java', '-cp', 'tools/tla2tools.jar', 'tlc2.TLC', '-noGenerateSpecTE', '-config', `${suite}/model/ChargeOnce.cfg`, '-workers', '1',
-        '-metadir', '.formal-evidence/charge-once/states', `${suite}/model/ChargeOnce.tla`], violation },
+      check: { command: command ?? ['tools/everystate', '-config', `${suite}/model/ChargeOnce.cfg`, '-workers', '1', `${suite}/model/ChargeOnce.tla`], violation },
       modelFiles: model ?? await modelFiles('formal-charge-once/formal/ChargeOnce.tla'),
       steps: steps ?? [
         { action: 'Claim(w)', code: 'src/charge.ts:2', atomicBecause: 'compareAndSet reads and writes the status in one atomic store call' },
@@ -83,16 +86,39 @@ const brokenSteps = [
   { action: 'Finish(w)', code: 'src/charge.ts:5', atomicBecause: 'one write of the final status' }
 ]
 
-async function setup(t: import('node:test').TestContext, { jar }: { jar?: string } = {}) {
+const exiting = (status: number) => `#!/bin/sh\nexit ${status}\n`
+
+async function installTool(repo: string, tool: 'real' | 'missing' | 'truncated' | 'not-executable' | Buffer | string) {
+  const file = join(repo, 'tools/everystate')
+  await mkdir(join(repo, 'tools'), { recursive: true })
+  if (tool === 'missing') return
+  const real = tool === 'real' || tool === 'not-executable' || tool === 'truncated' ? requireChecker() : null
+  await writeFile(file, tool === 'truncated' ? real!.subarray(0, 1000) : real ?? tool as Buffer | string)
+  await chmod(file, tool === 'not-executable' ? 0o644 : 0o755)
+}
+
+async function decoys(f: Fixture) {
+  const directory = join(f.cache, 'decoys')
+  const marker = join(directory, 'called')
+  await mkdir(directory)
+  for (const name of ['java', 'mise']) {
+    await writeFile(join(directory, name), `#!${process.execPath}\nimport { appendFileSync } from 'node:fs'; appendFileSync(${JSON.stringify(marker)}, '${name}\\n'); process.exit(3)\n`)
+    await chmod(join(directory, name), 0o755)
+  }
+  f.env.PATH = `${directory}${delimiter}${process.env.PATH}`
+  return marker
+}
+
+async function setup(t: import('node:test').TestContext, { real, tool: toolBytes }: { real?: boolean; tool?: Buffer | string } = {}) {
   const repo = build(t, 'formal-charge-once')
   const cache = await mkdtemp(join(tmpdir(), 'bstack formal cache '))
   t.after(() => rm(cache, { recursive: true, force: true }))
-  const stub = Buffer.from('a stand-in for the pinned tool\n')
+  const stub = Buffer.from(toolBytes ?? 'a stand-in for the pinned tool\n')
   await mkdir(join(repo, 'tools'))
-  if (jar) await cp(jar, join(repo, 'tools/tla2tools.jar'))
-  else await writeFile(join(repo, 'tools/tla2tools.jar'), stub)
+  if (real) await installTool(repo, 'real')
+  else await installTool(repo, stub)
   const env = { ...process.env, XDG_CACHE_HOME: cache, LOCALAPPDATA: cache }
-  const f = { repo, cache, env, tool: jar ? pinnedJar.sha256 : sha256(stub), call: (command: string, extra: readonly string[] = []) => runFormal(command, repo, env, extra) } as unknown as Fixture
+  const f = { repo, cache, env, tool: real ? pin.hashes[platform] : sha256(stub), call: (command: string, extra: readonly string[] = []) => runFormal(command, repo, env, extra) } as unknown as Fixture
   f.plan = options => plan(repo, { tool: f.tool, ...options })
   f.write = async (value: unknown) => {
     const file = join(cache, 'suite-plan.json')
@@ -101,7 +127,7 @@ async function setup(t: import('node:test').TestContext, { jar }: { jar?: string
   }
   const initialHead = git(repo, 'rev-parse', 'HEAD')
   f.apply = async (value: unknown, extra = []) => {
-    if (!jar && !extra.length && git(repo, 'rev-parse', 'HEAD') === initialHead && git(repo, 'status', '--porcelain') === '') {
+    if (!real && !toolBytes && !extra.length && git(repo, 'rev-parse', 'HEAD') === initialHead && git(repo, 'status', '--porcelain') === '') {
       const planJson = JSON.stringify(value)
       const defaultJson = JSON.stringify(await f.plan())
       if (planJson === defaultJson) {
@@ -180,15 +206,11 @@ test('the formal-verification skill ships only the commands its procedure runs',
   assert.deepEqual(result.stdout.match(/^ {2}\S.*$/gm)!.map(line => line.trim()).sort(), ['apply', 'cite-check', 'formal chart', 'formal check', 'formal scaffold', 'rule-proof', 'state show'])
 })
 
-test('formal chart reports a missing jar as unproven without invoking mise or writing evidence', async t => {
+test('formal chart reports a missing checker as unproven without invoking java or mise or writing evidence', async t => {
   const f = await setup(t)
   await f.apply(await f.plan())
-  await rm(join(f.repo, 'tools/tla2tools.jar'))
-  const marker = join(f.cache, 'installer-called')
-  const mise = join(f.cache, 'mise')
-  await writeFile(mise, `#!${process.execPath}\nimport { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(marker)}, 'called');\n`)
-  await chmod(mise, 0o755)
-  f.env.PATH = `${f.cache}${process.platform === 'win32' ? ';' : ':'}${process.env.PATH}`
+  await rm(join(f.repo, 'tools/everystate'))
+  const marker = await decoys(f)
   const before = await snapshot(f.repo)
   const result = f.call('formal chart', ['--suite', 'charge-once', '--property', 'charge-once'])
   assert.equal(result.exit, 2, JSON.stringify(result))
@@ -224,7 +246,7 @@ test('scaffold renders the suite, property files, transition table and model fil
   assert.match(skill, /^---\nname: formal-charge-once\ndescription: /)
   assert.match(skill, new RegExp(`sha256 \`${f.tool}\``))
   assert.match(skill, /Any other nonzero exit is a modeling error or a harness problem/)
-  assert.match(skill, /find the action in the transition table of the property file, and write one line per state as "the actor does the code step \(`path:line`\)"\.\nTake the actor from the action's arguments .*\nEnd with the state that breaks the property.*\nFor Kani, give the concrete failing inputs and the failing assertion\./)
+  assert.match(skill, /For TLA\+ with Everystate, read each `State n: <Action \.\.\.>` line of the trace, find the action in the transition table of the property file, and write one line per state as "the actor does the code step \(`path:line`\)"\.\nEverystate 0\.4\.2 prints no action arguments, so take the actor from the state's variables.*\nEnd with the state that breaks the property.*\nFor Kani, give the concrete failing inputs and the failing assertion\./)
   assert.match(await readFile(join(f.repo, '.claude/skills/formal-charge-once/SKILL.md'), 'utf8'), /\.\.\/\.\.\/\.\.\/\.agents\/skills\/formal-charge-once\/SKILL\.md/)
   assert.match(await readFile(join(f.repo, 'AGENTS.md'), 'utf8'), /\.agents\/skills\/formal-charge-once\/SKILL\.md/)
   assert.deepEqual(git(f.repo, 'status', '--porcelain', '--', 'src', 'formal', 'PROPERTY.md'), '')
@@ -306,7 +328,7 @@ test('check fails on a property file with no Source paths line, a drifted transi
   await f.apply(await f.plan())
   assert.equal(f.check().exit, 0)
   const property = join(f.repo, suite, 'properties/charge-once.md')
-  const tool = join(f.repo, 'tools/tla2tools.jar')
+  const tool = join(f.repo, 'tools/everystate')
   const [applied, pinned] = await Promise.all([readFile(property, 'utf8'), readFile(tool)])
   for (const [seed, restore, code] of [
     [() => writeFile(property, applied.replace(/^Source paths:.*\n/m, '')), () => writeFile(property, applied), 'source-paths-missing'],
@@ -408,7 +430,7 @@ for (const [name, value] of [['a short hash', 'abc1234'], ['a hash the repo does
   })
 }
 
-async function gatedBranch(t: import('node:test').TestContext, options?: { jar?: string }) {
+async function gatedBranch(t: import('node:test').TestContext, options?: Parameters<typeof setup>[1]) {
   const f = await setup(t, options)
   await f.apply(await f.plan())
   f.commit('feat: add the charge-once suite')
@@ -467,11 +489,11 @@ test('sweep routes a drifted formal suite to its maintain mode, reports a missin
   const sweep = () => runMaintenance('sweep', f.repo, f.env)
   const formal = (swept: ReturnType<typeof JSON.parse>) => swept.problems.filter((problem: NonNullable<typeof swept.problems>[number]) => problem.fix === 'Run /formal-verification maintain.')
   assert.deepEqual(formal(sweep()), [])
-  await rm(join(f.repo, 'tools/tla2tools.jar'))
+  await rm(join(f.repo, 'tools/everystate'))
   const unproven = sweep()
   assert.deepEqual(formal(unproven), [])
-  assert.deepEqual(unproven.data.coverageLimits.map((limit: NonNullable<typeof unproven.data.coverageLimits>[number]) => limit.path), ['tools/tla2tools.jar'])
-  await writeFile(join(f.repo, 'tools/tla2tools.jar'), 'a different tool\n')
+  assert.deepEqual(unproven.data.coverageLimits.map((limit: NonNullable<typeof unproven.data.coverageLimits>[number]) => limit.path), ['tools/everystate'])
+  await writeFile(join(f.repo, 'tools/everystate'), 'a different tool\n')
   await mkdir(join(f.repo, '.agents/skills/verify-formal-charge-once'), { recursive: true })
   await writeFile(join(f.repo, '.agents/skills/verify-formal-charge-once/kit.json'), '{}')
   const before = await snapshot(f.repo)
@@ -481,12 +503,10 @@ test('sweep routes a drifted formal suite to its maintain mode, reports a missin
   assert.ok(swept.problems.filter((problem: NonNullable<typeof swept.problems>[number]) => problem.fix === 'Run /verification maintain.').length > 0)
 })
 
-const checker = await modelChecker()
-
-test('formal chart refuses a wrong jar hash before running the compiler', checker, async t => {
-  const f = await setup(t, { jar: checker.path })
+test('formal chart refuses a wrong checker hash before running the compiler', async t => {
+  const f = await setup(t, { real: true })
   await f.apply(await f.plan())
-  await writeFile(join(f.repo, 'tools/tla2tools.jar'), 'wrong jar')
+  await writeFile(join(f.repo, 'tools/everystate'), 'wrong checker')
   const before = await snapshot(f.repo)
   const result = f.call('formal chart', ['--suite', 'charge-once', '--property', 'charge-once'])
   assert.equal(result.exit, 1, JSON.stringify(result))
@@ -494,14 +514,37 @@ test('formal chart refuses a wrong jar hash before running the compiler', checke
   assert.deepEqual(await snapshot(f.repo), before)
 })
 
-test('formal chart draws the charge-once violation and reports its shortest transition-table path', checker, async t => {
-  const f = await setup(t, { jar: checker.path })
+test('formal chart blocks a hash-matching checker that runs but proves nothing as unproven', async t => {
+  const f = await setup(t, { tool: exiting(0) })
+  await f.apply(await f.plan())
+  const result = f.call('formal chart', ['--suite', 'charge-once', '--property', 'charge-once'])
+  assert.equal(result.exit, 2, JSON.stringify(result))
+  assert.equal(result.status, 'blocked')
+  assert.deepEqual(codes(result), ['chart-unproven'])
+})
+
+test('formal chart blocks the old Java TLC recipe as unsupported and writes nothing', async t => {
+  const f = await setup(t)
+  const model = `${suite}/model/ChargeOnce`
+  await f.apply(await f.plan({ command: ['java', '-cp', 'tools/tla2tools.jar', 'tlc2.TLC', '-config', `${model}.cfg`, '-workers', '1', `${model}.tla`] }))
+  const before = await snapshot(f.repo)
+  const result = f.call('formal chart', ['--suite', 'charge-once', '--property', 'charge-once'])
+  assert.equal(result.exit, 2, JSON.stringify(result))
+  assert.equal(result.status, 'blocked')
+  assert.deepEqual(codes(result), ['chart-recipe-unsupported'])
+  assert.deepEqual(await snapshot(f.repo), before)
+})
+
+test('formal chart draws the charge-once violation with the pinned checker and no Java, and reports its shortest transition-table path', async t => {
+  const f = await setup(t, { real: true })
+  const marker = await decoys(f)
   await cp(join(fixtures, 'formal-charge-once-violation/overlay/src/charge.ts'), join(f.repo, 'src/charge.ts'))
   f.commit('Split the claim')
   await f.apply(await f.plan({ model: await modelFiles('formal-charge-once-violation/overlay/formal/ChargeOnce.tla'), steps: brokenSteps }))
   const result = f.call('formal chart', ['--suite', 'charge-once', '--property', 'charge-once'])
   assert.equal(result.exit, 1, JSON.stringify(result))
   assert.equal(result.status, 'failed')
+  await assert.rejects(readFile(marker), { code: 'ENOENT' })
   assert.equal(dirname(result.data.path), join(f.repo, '.formal-evidence/charge-once'))
   const chart = await readFile(result.data.chart, 'utf8')
   assert.match(chart, /stateDiagram-v2/)
@@ -521,25 +564,30 @@ test('formal chart draws the charge-once violation and reports its shortest tran
   assert.equal(f.check().exit, 0)
 })
 
-test('rule-proof passes unchanged on the charge-once pair with the pinned tool', checker, async t => {
-  const clean = build(t, 'formal-charge-once')
-  const broken = build(t, 'formal-charge-once-violation')
-  for (const repo of [clean, broken]) {
-    await mkdir(join(repo, 'tools'))
-    await cp(checker.path!, join(repo, 'tools/tla2tools.jar'))
-  }
-  const proof = (valid: string, invalid: string) => runFormal('rule-proof', clean, process.env, ['--check-plan', join(clean, 'check-plan.json'), '--check-id', 'tlc-charge-once',
-    '--valid', valid, '--violation', invalid, '--expect', violation, '--no-replacement', 'A violated invariant names the property and nothing to use instead.'])
+async function proofRepos(t: import('node:test').TestContext, clean: Parameters<typeof installTool>[1], broken: Parameters<typeof installTool>[1] = clean) {
+  const repos = { clean: build(t, 'formal-charge-once'), broken: build(t, 'formal-charge-once-violation') }
+  await installTool(repos.clean, clean)
+  await installTool(repos.broken, broken)
+  return repos
+}
+
+const proof = (clean: string, broken: string) => runFormal('rule-proof', clean, process.env, ['--check-plan', join(clean, 'check-plan.json'), '--check-id', 'everystate-charge-once',
+  '--valid', clean, '--violation', broken, '--expect', violation, '--no-replacement', 'A violated invariant names the property and nothing to use instead.'])
+const caseStatuses = (result: ReturnType<typeof proof>) => result.data.cases.map((item: NonNullable<typeof result.data.cases>[number]) => item.status)
+
+test('rule-proof passes unchanged on the charge-once pair with the pinned checker and records its version', async t => {
+  const { clean, broken } = await proofRepos(t, 'real')
   const result = proof(clean, broken)
   assert.equal(result.exit, 0, JSON.stringify(result))
   assert.equal(result.status, 'passed')
+  assert.equal(result.data.checkId, 'everystate-charge-once')
   assert.deepEqual(result.data.cases.map((item: NonNullable<typeof result.data.cases>[number]) => item.execution.exitCode), [0, 12])
+  assert.equal(result.data.cases[0].execution.toolVersion.stdout, `${pin.reporting}\n`)
   assert.match(result.data.cases[0].execution.stdout, /12 distinct states found/)
   assert.ok(result.data.cases[1].execution.stdout.includes(violation))
 
   const flawed = build(t, 'formal-charge-once')
-  await mkdir(join(flawed, 'tools'))
-  await cp(checker.path!, join(flawed, 'tools/tla2tools.jar'))
+  await installTool(flawed, 'real')
   const model = join(flawed, 'formal/ChargeOnce.tla')
   await writeFile(model, (await readFile(model, 'utf8')).replace('    /\\ UNCHANGED charges\n', ''))
   const modeling = proof(clean, flawed)
@@ -548,11 +596,29 @@ test('rule-proof passes unchanged on the charge-once pair with the pinned tool',
   assert.ok(!modeling.data.cases[1].execution.stdout.includes(violation))
 })
 
-test('the walkthrough on a scratch break in the real code is flagged, fails the updated model and returns to the original result', checker, async t => {
-  const f = await gatedBranch(t, { jar: checker.path })
+const unsound = [
+  ['a missing checker', 'missing', 'missing', 'blocked', ['blocked']],
+  ['a corrupt checker', 'truncated', 'truncated', 'blocked', ['blocked']],
+  ['a checker that is not executable', 'not-executable', 'not-executable', 'blocked', ['blocked']],
+  ['a checker that always exits 0', exiting(0), exiting(0), 'failed', ['passed', 'failed']],
+  ['a checker that exits 12 without the diagnostic on the clean control', exiting(12), exiting(12), 'blocked', ['blocked']],
+  ['a checker that exits 12 without the diagnostic on the violation', 'real', exiting(12), 'blocked', ['passed', 'blocked']]
+] satisfies [unknown, Parameters<typeof installTool>[1], Parameters<typeof installTool>[1], unknown, unknown][]
+for (const [name, clean, broken, status, cases] of unsound) {
+  test(`rule-proof does not pass with ${name}`, async t => {
+    const repos = await proofRepos(t, clean, broken)
+    const result = proof(repos.clean, repos.broken)
+    assert.notEqual(result.status, 'passed', JSON.stringify(result))
+    assert.equal(result.status, status)
+    assert.deepEqual(caseStatuses(result), cases)
+  })
+}
+
+test('the walkthrough on a scratch break in the real code is flagged, fails the updated model and returns to the original result', async t => {
+  const f = await gatedBranch(t, { real: true })
   const run = async () => {
     const [command, ...args] = (await f.plan()).properties[0].check.command
-    const result = spawnSync(command, args, { cwd: f.repo, encoding: 'utf8' })
+    const result = spawnSync(join(f.repo, command), args, { cwd: f.repo, encoding: 'utf8' })
     return { exit: result.status, output: result.stdout + result.stderr }
   }
   const original = await run()
@@ -581,4 +647,63 @@ test('the walkthrough on a scratch break in the real code is flagged, fails the 
   const restored = await run()
   assert.equal(restored.exit, original.exit)
   assert.match(restored.output, /12 distinct states found/)
+})
+
+const withModelConfig = async (f: Fixture, config: string) => {
+  const value = await f.plan()
+  value.properties[0].modelFiles[1].content = config
+  return value
+}
+
+for (const word of ['PROPERTY', 'PROPERTIES']) {
+  test(`scaffold refuses SYMMETRY together with ${word} and writes nothing`, async t => {
+    const f = await setup(t)
+    const before = await snapshot(f.repo)
+    const result = f.call('formal scaffold', ['--plan', await f.write(await withModelConfig(f, `SPECIFICATION Spec\nCONSTANTS Workers = {w1, w2}\nSYMMETRY Symmetry\n${word} Done\n`))])
+    assert.equal(result.exit, 1, JSON.stringify(result))
+    assert.equal(result.status, 'failed')
+    assert.deepEqual(codes(result), ['symmetry-with-temporal-property'])
+    assert.deepEqual(await snapshot(f.repo), before)
+  })
+}
+
+for (const [name, config] of [
+  ['SYMMETRY with INVARIANT only', 'SPECIFICATION Spec\nCONSTANTS Workers = {w1, w2}\nSYMMETRY Symmetry\nINVARIANT NoDoubleCharge\n'],
+  ['SYMMETRY with PROPERTY only in comments', 'SPECIFICATION Spec\nCONSTANTS Workers = {w1, w2}\nSYMMETRY Symmetry\nINVARIANT NoDoubleCharge\n\\* PROPERTY Done\n(* PROPERTIES Done *)\n'],
+  ['PROPERTY with SYMMETRY only in comments', 'SPECIFICATION Spec\nCONSTANTS Workers = {w1, w2}\nINVARIANT NoDoubleCharge\nPROPERTY Done\n\\* SYMMETRY Symmetry\n']
+] satisfies [unknown, unknown][]) {
+  test(`scaffold accepts ${name}`, async t => {
+    const f = await setup(t)
+    await f.apply(await withModelConfig(f, config))
+    assert.equal(f.check().exit, 0)
+  })
+}
+
+test('the pinned checker holds a liveness property under weak fairness and reports its violation without it', async t => {
+  requireChecker()
+  const directory = await mkdtemp(join(tmpdir(), 'bstack liveness '))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  await writeFile(join(directory, 'Count.tla'), `---- MODULE Count ----
+EXTENDS Naturals
+VARIABLE x
+vars == <<x>>
+Init == x = 0
+Step == x < 2 /\\ x' = x + 1
+Next == Step \\/ (x = 2 /\\ UNCHANGED x)
+Fair == Init /\\ [][Next]_vars /\\ WF_vars(Step)
+Unfair == Init /\\ [][Next]_vars
+Reaches == <>(x = 2)
+====
+`)
+  const check = (specification: string) => {
+    writeFileSync(join(directory, `${specification}.cfg`), `SPECIFICATION ${specification}\nPROPERTY Reaches\n`)
+    const result = spawnSync(checkerPath, ['-config', `${specification}.cfg`, '-workers', '1', 'Count.tla'], { cwd: directory, encoding: 'utf8' })
+    return { exit: result.status, output: result.stdout + result.stderr }
+  }
+  const fair = check('Fair')
+  assert.equal(fair.exit, 0, fair.output)
+  assert.match(fair.output, /No error has been found/)
+  const unfair = check('Unfair')
+  assert.equal(unfair.exit, 13, unfair.output)
+  assert.match(unfair.output, /Temporal properties were violated\./)
 })
