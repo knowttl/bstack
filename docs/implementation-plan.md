@@ -274,7 +274,7 @@ See [development.md](development.md#shared-runtime-and-generation) for the autho
 bstack has no hosted CI, no GitHub Actions workflows and no release automation (design "Commissioning decisions (2026-10-07)").
 Dated note, 2026-12-12: no-mistakes support was removed by owner decision, from bstack's own delivery and from every skill, so mentions of it in completed tasks below are history.
 Green work merges unattended.
-Archon uses the full-only declaration in [package.json](../package.json) for authoritative validation via `npm run validate`.
+When the maintainer's task orchestrator, a system that assigns tasks to agents and runs validation before review and merge, delivers a change, it uses the full-only declaration in [package.json](../package.json) for authoritative validation via `npm run validate`.
 For standalone delivery, install the root development lock and each skill runtime as the [README](../README.md) describes, then run [`scripts/gate-test.ts`](../scripts/gate-test.ts).
 It always runs `npm run check`, then selects affected tasks and transitive protocol dependents from the [source-to-suite map](../tests/affected.json).
 The [task registry](../tests/tasks.json) owns suite membership; repeated `--task` arguments run one union with each shared suite executed once.
@@ -610,7 +610,7 @@ Phase evidence from the design: no missing local references or undeclared runtim
 **Steps**
 
 1. Work in the existing public repo `knowttl/bstack`.
-   Preserve its `.no-mistakes.yaml` and add no workflow files.
+   Add no workflow files.
 2. Add the MIT licence file, a short README and `.gitignore` for dependencies, scratch outputs and OS files.
 3. Add the root package manifest with Node >=24 and scripts `check`, `test` and `eval`.
 4. Generate and commit the root `package-lock.json` before any `npm ci` check.
@@ -1734,14 +1734,14 @@ It follows the decision of R55.
 
 **Depends on:** T2.21.
 
-**Inputs and outputs:** The revised repository-owned validation contract -> updated bstack guidance and design/plan documents, the quoted-assignment tokenizer fix in `runtime/scripts/lib/mise.ts` without bespoke parity or Archon inventory machinery, reusable native-runner fixtures and acceptance coverage for AC-140 and AC-141.
+**Inputs and outputs:** The revised repository-owned validation contract -> updated bstack guidance and design/plan documents, the quoted-assignment tokenizer fix in `runtime/scripts/lib/mise.ts` without bespoke parity or orchestrator inventory machinery, reusable native-runner fixtures and acceptance coverage for AC-140 and AC-141.
 
 **Verification:** `npm run check`, then `npm test -- --task repo-owned-validation --task mise-check --task validation`, where `repo-owned-validation` is added by this task.
 
 **Steps**
 
-1. Align `runtime/references/mise.md`, skill guidance and `docs/design.md` with repository-owned validation and optional mise, removing superseded Archon mise-wrapping, trust-grant and bespoke parity/inventory design.
-2. Fix the quoted environment-assignment tokenizer edge case in `runtime/scripts/lib/mise.ts` so native commands invoking `mise` after quoted assignments fail with `native-requires-mise`, while keeping `kit check` working on declared native validation without an Archon suite inventory contract.
+1. Align `runtime/references/mise.md`, skill guidance and `docs/design.md` with repository-owned validation and optional mise, removing the superseded orchestrator mise-wrapping, trust-grant and bespoke parity/inventory design.
+2. Fix the quoted environment-assignment tokenizer edge case in `runtime/scripts/lib/mise.ts` so native commands invoking `mise` after quoted assignments fail with `native-requires-mise`, while keeping `kit check` working on declared native validation without a suite inventory contract.
 3. Add reusable native-runner fixtures and `tests/scripts/repo-owned-validation.test.ts` proving AC-140 and AC-141 across normal runs, intentional reductions, false-green empty suites (including one empty suite beside a passing one), static checks versus test suites, skips, missing suites or prerequisites, failures, legitimate selective no-impact pruning, and scaffolds and existing projects with and without optional mise delegation.
 
 **Done when**

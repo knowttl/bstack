@@ -69,7 +69,7 @@ Also ask: Do the documents say the suite or the gate is slow? Cite the statement
 For an existing repo, look for one authoritative `validation` declaration in the applied verification kit or the project's native manifest.
 Flag duplicate declarations and check command references against the project scripts and targets.
 Flag a missing contract, a missing full validation command or selective validation without selection coverage or a full fallback for unknown changes.
-The full command should reject empty required test suites and failures, keeping static checks distinct from test suites and full separate from any selective command; no Archon suite inventory contract or new reporting protocol is required.
+The full command should reject empty required test suites and failures, keeping static checks distinct from test suites and full separate from any selective command; no suite inventory contract or new reporting protocol is required.
 Full validation alone is valid.
 Do not expand into test sampling, timing a run or a suite audit; `/verification` owns that work.
 No incidental instance means test quality was not sampled, not that the suite is clean.

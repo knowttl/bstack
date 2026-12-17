@@ -11,7 +11,7 @@ A selection under 5 minutes without an opt-in map is exempt and reports `data.se
 
 ### Native validation conformance
 
-For a kit declaring [native validation](kit-scaffold.contract.md#native-validation-version-1), `kit check --repo <path> --app <name>` resolves the declared `validation.full` and any `validation.selective` entry points and exits 0 without requiring an Archon suite inventory contract or `--input <observations.json>`.
+For a kit declaring [native validation](kit-scaffold.contract.md#native-validation-version-1), `kit check --repo <path> --app <name>` resolves the declared `validation.full` and any `validation.selective` entry points and exits 0 without requiring a suite inventory contract or `--input <observations.json>`.
 It reads executable locations, common interpreter paths, npm scripts and Makefile targets without launching native validation, rejects missing entry points (`validation-command`) and rejects a full command that invokes the selective command through direct or nested aliases (`filtered-full`).
 Without `--input`, a pass reports `data.validation` with `mode` (`full` or `selective`), `full` and any `selective`.
 Without either declaration or input, the command retains legacy behaviour.

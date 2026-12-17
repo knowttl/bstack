@@ -238,14 +238,15 @@ A new code folder must be added to the `check` script before its files are check
 
 ### Affected validation
 
-Crewmates update and run targeted tests, run inexpensive formatting, lint and static checks, fix failures and keep selection coverage current in `tests/affected.json`.
+bstack's maintainer delivers some changes through a task orchestrator, a system that assigns tasks to agents and runs validation before review and merge.
+On such a managed task, the agent doing the task updates and runs targeted tests, runs inexpensive formatting, lint and static checks, fixes failures and keeps selection coverage current in `tests/affected.json`.
 Run relevant regressions after review fixes and diagnose failures before retrying expensive checks.
-Archon owns authoritative validation, evidence reuse and any required reruns before review and merge.
+The orchestrator owns authoritative validation, evidence reuse and any required reruns before review and merge.
 For bstack, [package.json](../package.json) declares only full validation through `npm run validate`, which runs `npm run check` and then unfiltered `npm test`.
-Affected runs provide local feedback and cannot satisfy Archon's full gate.
+Affected runs provide local feedback and cannot satisfy the orchestrator's full gate.
 Follow explicit task requests for validation without repeating completed runs.
 
-Outside Archon, run `node scripts/gate-test.ts` for the standalone delivery gate or `npm run validate` for the full offline baseline.
+Without an orchestrator, run `node scripts/gate-test.ts` for the standalone delivery gate or `npm run validate` for the full offline baseline.
 For a manual union, repeat task IDs in one invocation, for example `npm test -- --task T2.4 --task architecture`.
 The runner sorts and deduplicates suite files before execution and rejects unknown tasks, missing suites and malformed arguments.
 It passes suite paths relative to its checkout so Node's test-path globbing cannot interpret brackets in the checkout's parent path.
@@ -617,7 +618,7 @@ Its neighbours are `--task foundation --task generate-skills --task T2.9`.
 mise itself is never installed, trusted or started by bstack, and every statement about real mise behaviour comes from its documentation.
 
 `npm test -- --task repo-owned-validation` exercises the repository-owned validation contract using the reusable native-runner fixture `tests/inputs/validation/repo-owned-runner.mjs` across disposable projects with and without optional mise configuration.
-`kit check` validates declared native validation commands without requiring an Archon suite inventory contract or external observations file.
+`kit check` validates declared native validation commands without requiring a suite inventory contract or external observations file.
 
 Its fixture acceptance needs Git, Python 3, Ruff and Go on `PATH`, and the TypeScript comment-checker test needs the `ts-shop` fixture's npm install.
 `npm test -- --task verification-constraints` also proves the TypeScript mappings of SL-1, SL-2 and SL-3 through `rule-proof` on the `ts-slop` fixture, which needs that fixture's npm install.

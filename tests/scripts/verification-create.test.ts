@@ -156,10 +156,12 @@ test('create produces a kit that launches, passes doctor, drives one feature and
 })
 
 function assertValidationGuidance(skill: string) {
-  assert.match(skill, /Crewmates.*targeted tests.*format.*lint.*static checks/i)
-  assert.match(skill, /maintain test-selection coverage/i)
-  assert.match(skill, /Archon owns authoritative validation.*reuse/i)
-  assert.match(skill, /Outside Archon.*project.*policy/i)
+  assert.match(skill, /task orchestrator is a system that assigns tasks to agents/i)
+  assert.match(skill, /agent doing a task.*targeted tests.*format.*lint.*static checks/i)
+  assert.match(skill, /maintains test-selection coverage/i)
+  assert.match(skill, /orchestrator owns authoritative validation.*reuse/i)
+  assert.match(skill, /Without an orchestrator.*project.*policy/i)
+  assert.doesNotMatch(skill, /\bArchon\b|\bCrewmates?\b/i)
   assert.doesNotMatch(skill, /every change runs the full suite|for each change, run .*kit select/i)
 }
 

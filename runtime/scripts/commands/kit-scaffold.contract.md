@@ -59,7 +59,7 @@ Repository-owned validation puts the definition of a successful run in the repos
 Independent review checks that changes do not weaken tests.
 A nonempty but incomplete run can escape the nonempty rule, so responsibility for selection and coverage belongs in repository scripts and review.
 Optional `mise.toml` tasks delegate once to existing native commands without recursion or mandatory adoption.
-Archon runs the registered command in the intended checkout and trusts its exit status for suite success, while keeping generic execution integrity, review and merge controls.
+When a task orchestrator, a system that assigns tasks to agents and runs validation before review and merge, manages delivery, it runs the registered command in the intended checkout and trusts its exit status for suite success, while keeping generic execution integrity, review and merge controls.
 
 Commands are declarations for the authorised native runner.
 Reading a kit never grants permission to execute them.
@@ -76,7 +76,7 @@ A failed check remains a failure.
 
 #### Validation evidence
 
-The [evidence schema](../../schemas/validation-evidence.schema.json) describes an optional structured record format (`schema_version: 1`) for tools or local checks that choose to emit or validate one; it is not a required Archon reporting protocol.
+The [evidence schema](../../schemas/validation-evidence.schema.json) describes an optional structured record format (`schema_version: 1`) for tools or local checks that choose to emit or validate one; it is not a required reporting protocol.
 When emitted, use exact lowercase 40-digit Git object IDs in `base_sha` and `head_sha` and compare both with the requested revisions.
 If the base cannot be resolved locally, run full and retain the caller's exact base ID.
 

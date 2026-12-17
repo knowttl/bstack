@@ -326,7 +326,7 @@ test('repository-owned native runner enforces nonempty required suites, rejects 
   assert.match(fullIgnoresSelective.stderr, /empty-suite:.*integration/)
 })
 
-test('existing projects and scaffolds work with and without mise opt-in, execute each suite once without duplication and require no Archon inventory contract', async t => {
+test('existing projects and scaffolds work with and without mise opt-in, execute each suite once without duplication and require no suite inventory contract', async t => {
   const { directory, repo } = await emptyRepo(t)
   await populate(repo, await repoFiles(false))
   const tripwire = await makeTripwire(directory)
@@ -352,7 +352,8 @@ test('existing projects and scaffolds work with and without mise opt-in, execute
 
   const generatedGuide = await readFile(join(repo, '.agents/skills/verify-shop/SKILL.md'), 'utf8')
   assert.match(generatedGuide, /zero tests executed per required test suite/i)
-  assert.match(generatedGuide, /no Archon suite inventory contract/i)
+  assert.match(generatedGuide, /no suite inventory contract/i)
+  assert.doesNotMatch(generatedGuide, /\bArchon\b|\bCrewmates?\b/i)
   assert.match(generatedGuide, /optional `mise\.toml` tasks delegate once/i)
 
   const beforeAbsent = await snapshot(repo)

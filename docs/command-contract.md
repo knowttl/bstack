@@ -423,7 +423,7 @@ Sweep fixes neither: the user approves deleting the plan together with its `AGEN
 For registered documents, code changes or document age alone never produce a repair item or fail the command.
 Formal suites follow the [formal check contract](#formal-verification-skill-commands), including source drift since a property's sync commit.
 Each applied verification kit under `.agents/skills/verify-*/` is checked with the `kit check` rules and fixed by `/verification maintain`, each applied formal verification suite under `.agents/skills/formal-*/` is checked with the `formal check` rules and fixed by `/formal-verification maintain`, and a link in the root `AGENTS.md` that does not resolve is fixed by `/agents-md`.
-Sweep validates each kit's declared native validation commands through `kit check` (resolving entry points and rejecting `filtered-full`) without requiring an Archon suite inventory contract or external observations.
+Sweep validates each kit's declared native validation commands through `kit check` (resolving entry points and rejecting `filtered-full`) without requiring a suite inventory contract or external observations.
 Optional `--input <observations.json>` capture checks remain available in `kit check`.
 A suite whose pinned tool file is missing is unproven and not drifted, so it appears in `data.coverageLimits` with the tool's path and never fails sweep by itself.
 The two prefixes are distinct, so a `verify-` kit is never read as a suite.
@@ -1778,7 +1778,7 @@ Repository-owned validation puts the definition of a successful run in the repos
 Independent review checks that changes do not weaken tests.
 A nonempty but incomplete run can escape the nonempty rule, so responsibility for selection and coverage belongs in repository scripts and review.
 Optional `mise.toml` tasks delegate once to existing native commands without recursion or mandatory adoption.
-Archon runs the registered command in the intended checkout and trusts its exit status for suite success, while keeping generic execution integrity, review and merge controls.
+When a task orchestrator, a system that assigns tasks to agents and runs validation before review and merge, manages delivery, it runs the registered command in the intended checkout and trusts its exit status for suite success, while keeping generic execution integrity, review and merge controls.
 
 Commands are declarations for the authorised native runner.
 Reading a kit never grants permission to execute them.
@@ -1795,7 +1795,7 @@ A failed check remains a failure.
 
 #### Validation evidence
 
-The [evidence schema](../runtime/schemas/validation-evidence.schema.json) describes an optional structured record format (`schema_version: 1`) for tools or local checks that choose to emit or validate one; it is not a required Archon reporting protocol.
+The [evidence schema](../runtime/schemas/validation-evidence.schema.json) describes an optional structured record format (`schema_version: 1`) for tools or local checks that choose to emit or validate one; it is not a required reporting protocol.
 When emitted, use exact lowercase 40-digit Git object IDs in `base_sha` and `head_sha` and compare both with the requested revisions.
 If the base cannot be resolved locally, run full and retain the caller's exact base ID.
 
@@ -1826,7 +1826,7 @@ A selection under 5 minutes without an opt-in map is exempt and reports `data.se
 
 ### Native validation conformance
 
-For a kit declaring [native validation](#native-validation-version-1), `kit check --repo <path> --app <name>` resolves the declared `validation.full` and any `validation.selective` entry points and exits 0 without requiring an Archon suite inventory contract or `--input <observations.json>`.
+For a kit declaring [native validation](#native-validation-version-1), `kit check --repo <path> --app <name>` resolves the declared `validation.full` and any `validation.selective` entry points and exits 0 without requiring a suite inventory contract or `--input <observations.json>`.
 It reads executable locations, common interpreter paths, npm scripts and Makefile targets without launching native validation, rejects missing entry points (`validation-command`) and rejects a full command that invokes the selective command through direct or nested aliases (`filtered-full`).
 Without `--input`, a pass reports `data.validation` with `mode` (`full` or `selective`), `full` and any `selective`.
 Without either declaration or input, the command retains legacy behaviour.
