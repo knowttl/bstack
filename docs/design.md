@@ -316,7 +316,8 @@ Two limits came out of it:
 
 - `rule-proof` records the version output of the executable, here `java`, so the proof record names the Java runtime and nothing identifies TLC.
   The suite must pin and check the jar's sha256 itself (D5).
-- The tlaplus `v1.8.0` release that supplied the jar is a prerelease that was republished on 2026-10-15, and the last stable release is `v1.7.4`.
+- The tlaplus `v1.8.0` release that supplied the jar was then a prerelease, republished on 2026-10-15, and the last stable release was `v1.7.4`.
+  On 2026-12-16 upstream published `v1.8.0` as a final release with a different jar, which the fixture now pins.
   A tag alone does not pin a version.
 
 #### Skill specification

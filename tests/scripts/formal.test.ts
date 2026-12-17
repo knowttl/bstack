@@ -15,7 +15,7 @@ const entry = join(root, 'skills/formal-verification/scripts/formal-verification
 const fixtures = join(root, 'tests/fixtures')
 const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
 const suite = '.agents/skills/formal-charge-once'
-const pinnedJar = '15d103b7e5617780bcc904c0af12f1ad242e2b345c0301136c5be4588f17edac'
+const pinnedJar = readPin(readFileSync(join(fixtures, 'formal-charge-once/FIXTURE.md'), 'utf8'))
 const violation = 'Invariant NoDoubleCharge is violated'
 
 type PlanOptions = {
@@ -34,13 +34,20 @@ type Fixture = {
   check: () => ReturnType<typeof runFormal>
 }
 
+function readPin(record: string) {
+  const pin = /^- Jar: <(?<url>https:\S+)>, sha256 `(?<sha256>[0-9a-f]{64})`, reporting "Version (?<version>[^"]+)"\.$/m.exec(record)?.groups
+  assert.ok(pin, 'formal-charge-once/FIXTURE.md must record the jar URL, sha256 and version on its "- Jar:" line')
+  return { url: pin.url!, sha256: pin.sha256!, version: pin.version! }
+}
+
 async function modelChecker() {
+  const source = `Download it from ${pinnedJar.url} and check that its sha256 is ${pinnedJar.sha256}.`
   const path = process.env.BSTACK_TLA2TOOLS_JAR
-  if (!path) return { skip: 'Set BSTACK_TLA2TOOLS_JAR to the pinned tla2tools.jar to run the model checker.' }
+  if (!path) return { skip: `Set BSTACK_TLA2TOOLS_JAR to the pinned tla2tools.jar to run the model checker. ${source}` }
   const java = spawnSync('java', ['-version'], { encoding: 'utf8' })
   if (java.error || java.status !== 0) return { skip: 'No Java runtime on PATH.' }
   const bytes = await readFile(path).catch(() => null)
-  if (bytes === null || sha256(bytes) !== pinnedJar) return { skip: `${path} is not the pinned tla2tools.jar.` }
+  if (bytes === null || sha256(bytes) !== pinnedJar.sha256) return { skip: `BSTACK_TLA2TOOLS_JAR does not name the pinned tla2tools.jar. ${source}` }
   return { path }
 }
 
@@ -51,7 +58,7 @@ async function modelFiles(tla: string) {
 async function plan(repo: string, { model, steps, tool, syncCommit = git(repo, 'rev-parse', 'HEAD') }: PlanOptions = {}) {
   return {
     schemaVersion: 1, target: 'charge-once', description: 'Prove that an order is charged at most once however two workers interleave.',
-    tool: { name: 'TLC', path: 'tools/tla2tools.jar', sha256: tool, version: '2026.10.15.145915 (rev: 932d35e)' },
+    tool: { name: 'TLC', path: 'tools/tla2tools.jar', sha256: tool, version: pinnedJar.version },
     evidenceDirectory: '.formal-evidence/charge-once',
     properties: [{
       id: 'charge-once', title: 'Charge once', statement: 'However two workers interleave, an order is charged at most once.', harm: 'A customer is charged twice for one order.',
@@ -85,7 +92,7 @@ async function setup(t: import('node:test').TestContext, { jar }: { jar?: string
   if (jar) await cp(jar, join(repo, 'tools/tla2tools.jar'))
   else await writeFile(join(repo, 'tools/tla2tools.jar'), stub)
   const env = { ...process.env, XDG_CACHE_HOME: cache, LOCALAPPDATA: cache }
-  const f = { repo, cache, env, tool: jar ? pinnedJar : sha256(stub), call: (command: string, extra: readonly string[] = []) => runFormal(command, repo, env, extra) } as unknown as Fixture
+  const f = { repo, cache, env, tool: jar ? pinnedJar.sha256 : sha256(stub), call: (command: string, extra: readonly string[] = []) => runFormal(command, repo, env, extra) } as unknown as Fixture
   f.plan = options => plan(repo, { tool: f.tool, ...options })
   f.write = async (value: unknown) => {
     const file = join(cache, 'suite-plan.json')
