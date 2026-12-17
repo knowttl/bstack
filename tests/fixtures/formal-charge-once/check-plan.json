@@ -9,13 +9,13 @@
   ],
   "checks": [
     {
-      "id": "tlc-charge-once",
+      "id": "everystate-charge-once",
       "role": "protection",
       "command": {
-        "executable": "java",
-        "args": ["-cp", "../tools/tla2tools.jar", "tlc2.TLC", "-config", "ChargeOnce.cfg", "-workers", "1", "-metadir", "../states", "ChargeOnce.tla"],
+        "executable": "../tools/everystate",
+        "args": ["-config", "ChargeOnce.cfg", "-workers", "1", "ChargeOnce.tla"],
         "cwd": "formal",
-        "versionArgs": ["-version"],
+        "versionArgs": ["--version"],
         "timeoutMs": 120000
       },
       "required": true,

@@ -455,7 +455,7 @@ Tick each task when its "Done when" commands pass.
     AC-88 is covered by `tests/scripts/repo-audit-overview.test.ts`, which installs the skill through the public installer and checks both checklist orders in the final host prompt.
   - [x] T2.13 Add the `/formal-verification` skill (after T2.12) - a tenth user-started skill that proves one stated property by model checking and leaves a `formal-<target>` suite, with `formal scaffold`, `formal check`, the generalised coverage gate, the `/maintenance sweep` and `/architecture` wiring, and the `formal-charge-once` fixture pair as its proof input.
     The skill's scenario evaluations are deferred, so AC-89, AC-90, AC-96, AC-98, AC-99 and AC-100 keep planned procedures; AC-91, AC-92, AC-95 and AC-97 are covered by `tests/scripts/formal.test.ts`.
-    AC-93 and AC-94 ran against the pinned jar and are recorded in the [proof record](../tests/eval/results/tasks/T2.13.formal-proof.md) with its sha256; they skip wherever the tool is absent, so a missing tool is never a pass.
+    AC-93 and AC-94 first ran against a pinned TLC jar, as the [proof record](../tests/eval/results/tasks/T2.13.formal-proof.md) shows; since the [Everystate amendment](design.md#everystate-amendment-2026-12-17) they run in every test run and fail when the checker is absent.
     The Kani recipe has no executed evidence: the build environment has no Rust toolchain.
   - [x] T2.14 Add the `how`, `why` and `teach` skills (after T2.13) - three user-started skills that explain a codebase from cited evidence and write nothing, with `/architecture` sharing the why-evidence reference.
     The skills' scenario evaluations are deferred, so AC-102, AC-103 and AC-104 keep planned procedures; AC-101 and AC-105 are covered by `tests/scripts/research-skills.test.ts`.
@@ -463,9 +463,8 @@ Tick each task when its "Done when" commands pass.
     The skill's scenario evaluation is deferred, so AC-108 keeps a planned procedure; AC-106 and AC-107 are covered by `tests/scripts/recall.test.ts`.
   - [x] T2.16 Add the `prototype` skill (after T2.15) - a user-started skill that builds two or three throwaway variants in scratch clones, drives and measures each with the project's verification kit, and reports the evidence and a recommendation without writing to the repo.
     The skill's scenario evaluation is deferred, so AC-111 keeps a planned procedure; AC-109 and AC-110 are covered by `tests/scripts/prototype.test.ts`.
-  - [x] T2.17 Add optional TLC charts to formal verification - unchanged pinned compiler, local Mermaid output and reader-word guidance, gated by the suite and tool checks.
-    Package and task checks pass; the missing-jar proof runs offline, while AC-112 and AC-114 remain unavailable without the supplied pinned jar and Java.
-    Evidence is recorded in `tests/eval/results/tasks/T2.17.json`.
+  - [x] T2.17 Add optional model-checker charts to formal verification - unchanged pinned compiler, local Mermaid output and reader-word guidance, gated by the suite and tool checks.
+    AC-112 to AC-114 run in every test run since the [Everystate amendment](design.md#everystate-amendment-2026-12-17); the original evidence, recorded before it, is in `tests/eval/results/tasks/T2.17.json`.
   - [x] T2.18 Add the `readme` skill (after T2.17) - a user-started skill that creates or audits a project's `README.md` against a structure guide, a checklist for findability, scannability and agent readability, a leave-out list and a cold-start test, and writes only the README the author approves.
     The skill's scenario evaluation is deferred, so AC-117 keeps a planned procedure; AC-115 and AC-116 are covered by `tests/scripts/readme.test.ts`.
   - [x] T2.19 Add the `no-mistakes-tuning` skill (after T2.18) - a user-started skill that proposes a balanced no-mistakes review profile from the repo and its run history, explains every value and writes only the approved `.no-mistakes.yaml`.
@@ -1480,7 +1479,7 @@ It follows the design amendment of R44, which defines the skill's boundary, and 
 
 1. Write `skills/formal-verification/SKILL.md`, user-started only in every host and under 500 lines, with `create` and `maintain` modes, the scope rules and the honest scope limits of the design (D2, C10, C11).
    Add `agents/openai.yaml` with `allow_implicit_invocation: false`, and the `create.md`, `tools.md` and `maintain.md` references.
-   `tools.md` holds the TLA+/TLC and Kani recipes and names the other tools as guidance only (D4).
+   `tools.md` holds the TLA+ and Kani recipes and names the other tools as guidance only (D4).
    It states that the project pins the tool file and its sha256 and that bstack installs nothing (D5).
 2. Add `runtime/schemas/formal-plan.json`, `runtime/scripts/lib/formal-suite.mjs` and the `formal scaffold` and `formal check` commands, mirroring `kit-scaffold.mjs` and `kit-check.mjs`, and the `formal-verification` entry in `runtime/skills.json` (D3).
    The suite is `.agents/skills/formal-<target>/` with `SKILL.md`, `suite.json`, `properties/<id>.md`, `model/<Spec>.tla` with its `.cfg` and `scripts/map-coverage.mjs`.
@@ -1493,7 +1492,7 @@ It follows the design amendment of R44, which defines the skill's boundary, and 
    Confirm each path exists at the pin first, then replace the `NOTICE` row that records the read with the adapted destinations and what changed.
 6. Move the acceptance cases AC-89 to AC-100 from the design's "Formal verification cases" section into its numbered acceptance list, register them using this plan's existing coverage assignments, and update the registry count in `tests/scripts/acceptance.test.ts`.
    Drive `formal scaffold`, `formal check` and the coverage gate through their public commands on disposable copies of the `formal-charge-once` fixture pair.
-   Run the `rule-proof` proof of AC-93 when Java and the pinned jar are present, and report it blocked when they are not, since a missing tool is never a pass.
+   Run the `rule-proof` proof of AC-93 with the pinned checker, and fail when it is absent, since a missing tool is never a pass ([Everystate amendment](design.md#everystate-amendment-2026-12-17)).
    Run the Kani recipe once on a small crate if the toolchain is available, and otherwise leave it marked as having no executed evidence.
    Add the `tests/tasks.json` entry and unrun eval scenarios, and update the README status and installation lists.
 
@@ -1504,7 +1503,7 @@ It follows the design amendment of R44, which defines the skill's boundary, and 
 - `formal scaffold` renders a suite from a plan, and `formal check` rejects each failure listed in step 2 through the public command.
 - The generalised gate fails a change to a declared source path when no model changed, and accepts it with a `No-proof-impact:` line.
 - `/maintenance sweep` lists a drifted `formal-*` suite with `/formal-verification maintain`.
-- The `formal-charge-once` pair passes the unchanged `rule-proof` command with the pinned jar, and the result is recorded with the jar's sha256.
+- The `formal-charge-once` pair passes the unchanged `rule-proof` command with the pinned checker.
 - Every evaluation of the skill stays deferred and is listed as a follow-up.
 
 **Covers:** AC-89 to AC-100.
@@ -1590,23 +1589,23 @@ It follows the research amendment of R47 and the build choices of R51.
 
 **Covers:** AC-109 to AC-111.
 
-### T2.17 Add optional TLC charts to formal verification
+### T2.17 Add optional model-checker charts to formal verification
 
 **Depends on:** T2.13 and the merged statechart design amendment.
-**Read:** Design "Statechart amendment (2026-10-29)", S1 to S6.
+**Read:** Design "Statechart amendment (2026-10-29)", S1 to S6, and "Everystate amendment (2026-12-17)", E1 to E5.
 **Inputs:** The applied TLA+ suite and pstack statechart at `c742dd61706fbacc1b95f1a20b7b988cf096ce6c`.
 **Outputs:** Unchanged raw and installed compiler trees, `formal chart`, the chart reference, source hashes, attribution and acceptance evidence.
 **Verification:** `npm run check`, then `npm test -- --task T2.17`.
 
 1. Pin and fetch the raw compiler, recording each copied file's SHA-256, and declare its unbundled installed tree in the skill manifest.
-2. Run `formal check` before charting, then supply the checked jar and the property's Java to the unchanged compiler.
-   A missing jar is blocked and unproven and never invokes an installer.
+2. Run `formal check` before charting, then run the unchanged compiler with the suite's hash-checked tool.
+   A missing tool is blocked and unproven and never invokes an installer.
 3. Write each chart run beneath the suite's evidence directory, keep views outside maintained suite files, and show Mermaid locally by default.
 4. Adapt reader-word labels, hide rules, marks and bug-path hand-off into the optional create Step 8 and maintain M4 guidance.
-5. Prove the missing-jar boundary offline and the violation and wrong-hash cases only when `BSTACK_TLA2TOOLS_JAR` and Java supply the pinned tool.
-   Record unavailable real-tool cases as skipped, never passed.
+5. Prove the missing-tool boundary offline and the violation and wrong-hash cases with the pinned checker from `npm ci`.
+   An unavailable checker fails those cases, and they never skip.
 
-Done when: The package and task checks pass, every installed compiler byte matches the upstream manifest, and AC-112 to AC-114 have recorded outcomes or explicit missing-tool limitations.
+Done when: The package and task checks pass, every installed compiler byte matches the upstream manifest, and AC-112 to AC-114 pass.
 Reader-word authoring and replay evaluations remain deferred.
 Re-sync with `node upstream/fetch.ts`, regenerate the installed tree and rerun this task's acceptance cases.
 
@@ -2334,11 +2333,11 @@ Fixture freshness follows the [evaluation contract](evaluation.md#scenarios-and-
 | T2.10 | AC-76, AC-77, AC-78, AC-118, AC-119, AC-121 | Repeated-mistake evidence and threshold, higher rung with a replacement-naming diagnostic, and proof on a real past occurrence; the TypeScript 7 checker fallback and the fast-feedback create and maintain fixtures | AC-118 passes in `tests/scripts/verification-constraints.test.ts`; the other procedures are planned and the scenario evaluation is deferred. |
 | T2.11 | AC-79, AC-80, AC-81, AC-82, AC-83 | Inputs and gaps, builder check, story-map units with evidence, `plan check` rejections and acceptance, and the write boundary | AC-82 passes in `tests/scripts/plan.test.ts`; the other procedures are planned and the scenario evaluations are deferred. |
 | T2.12 | AC-84, AC-85, AC-86, AC-87, AC-88 | A named design document taken as the explanation by each of the four setup skills, and `/plan` last in both checklists | AC-88 passes in `tests/scripts/repo-audit-overview.test.ts` against both checklist orders in the installed host prompt; AC-84 to AC-87 are planned and live scenario evaluations are deferred. |
-| T2.13 | AC-89, AC-90, AC-91, AC-92, AC-93, AC-94, AC-95, AC-96, AC-97, AC-98, AC-99, AC-100 | Explicit-only start, repo-first target and tool choice, suite rendering, `formal check` rejections, the `rule-proof` proof and the walkthrough, the generalised gate, `maintain` triage, sweep and repo-audit wiring, the write boundary and the architecture standard | AC-91, AC-92, AC-95 and AC-97 pass in `tests/scripts/formal.test.ts`; AC-93 and AC-94 pass in the same file only with the pinned `tla2tools.jar` and Java, and their recorded result is in the [T2.13 proof record](../tests/eval/results/tasks/T2.13.formal-proof.md); the other procedures are planned and the scenario evaluations are deferred. |
+| T2.13 | AC-89, AC-90, AC-91, AC-92, AC-93, AC-94, AC-95, AC-96, AC-97, AC-98, AC-99, AC-100 | Explicit-only start, repo-first target and tool choice, suite rendering, `formal check` rejections, the `rule-proof` proof and the walkthrough, the generalised gate, `maintain` triage, sweep and repo-audit wiring, the write boundary and the architecture standard | AC-91 to AC-95 and AC-97 pass in `tests/scripts/formal.test.ts`, with AC-93 and AC-94 run by the pinned checker from `npm ci`; the first recorded result is in the [T2.13 proof record](../tests/eval/results/tasks/T2.13.formal-proof.md); the other procedures are planned and the scenario evaluations are deferred. |
 | T2.14 | AC-101, AC-102, AC-103, AC-104, AC-105 | Explicit-only start, source-cited `/why` with untrusted connector text, cited `/how` mechanics, `/teach` joining both, and the one shared why-evidence reference | AC-101 and AC-105 pass in `tests/scripts/research-skills.test.ts`; AC-102, AC-103 and AC-104 are planned and the scenario evaluations are deferred. |
 | T2.15 | AC-106, AC-107, AC-108 | Explicit-only start, the `transcripts` digest limited to this project's sessions with transcripts and repo unchanged, and the cited, secret-free summary in scratch | AC-106 and AC-107 pass in `tests/scripts/recall.test.ts`; AC-108 is planned and the scenario evaluation is deferred. |
 | T2.16 | AC-109, AC-110, AC-111 | Explicit-only start, the kit measurement of a passing and a failing variant in scratch clones with the target unchanged, and the report that recommends from the measured evidence | AC-109 and AC-110 pass in `tests/scripts/prototype.test.ts`; AC-111 is planned and the scenario evaluation is deferred. |
-| T2.17 | AC-112, AC-113, AC-114 | Local TLC charts with a checked project pin, missing-tool blocking and wrong-hash refusal | AC-113 runs offline in `tests/scripts/formal.test.ts`; AC-112 and AC-114 require `BSTACK_TLA2TOOLS_JAR` and Java and skip otherwise. Reader-word and triage evaluations remain deferred. |
+| T2.17 | AC-112, AC-113, AC-114 | Local model-checker charts with a checked project pin, missing-tool blocking and wrong-hash refusal | AC-112 to AC-114 pass in `tests/scripts/formal.test.ts`, with AC-112 and AC-114 run by the pinned checker from `npm ci`. Reader-word and triage evaluations remain deferred. |
 | T2.18 | AC-115, AC-116, AC-117 | Explicit-only start, the one reviewed README write with a dry run that changes nothing, and the audit and draft of a README against the checklist | AC-115 and AC-116 pass in `tests/scripts/readme.test.ts`; AC-117 is planned and the scenario evaluation is deferred. |
 | T2.20 | AC-125, AC-126, AC-127, AC-128, AC-129, AC-130, AC-131, AC-132 | Package and routing registration, `design check` on valid and defective designs, the `/plan` round trip, protected writes, principles resolution and the public-repo privacy guard | AC-126, AC-127, AC-128, AC-130 and AC-131 pass in `tests/scripts/design.test.ts` and `tests/scripts/design-privacy.test.ts`; AC-125, AC-129 and AC-132 are planned until U4 adds the install and `apply` tests and the held-out routing run. |
 | T2.21 | AC-133, AC-134, AC-135, AC-136 | Absent, matched, conflicting, drifting, incompatible, inexact, stale-lock, accidental-mise, unreadable and changed-input fixtures against a tripwire `mise` | AC-133 to AC-136 pass in `tests/scripts/mise-check.test.ts`; fixture evidence only, and the real-host pilot stays pending. |

@@ -42,7 +42,7 @@ Leave those on the calling agent instead.
 | Turn a repeated mistake from commits, PRs or transcripts into a proven check | `/verification correct` | `model` |
 | Garden the repo: find weeds that recur twice or more across its history and code (reverts, workaround markers, skipped tests, god files, test-map gaps) and route each to its owner, or stop with no action | `/garden` | `model` |
 | Plain improvement requests: improve this repo, prune dead code, simplify, cut complexity or polish the product, as read-only disjoint units that can be fixed in parallel | `/garden` | `model` |
-| Prove a high-stakes concurrency, retry, lock or state-machine property with a model checker, maintain a formal suite, or chart a TLC counterexample trace | `/formal-verification` | `user-only` |
+| Prove a high-stakes concurrency, retry, lock or state-machine property with a model checker, maintain a formal suite, or chart a TLA+ counterexample trace | `/formal-verification` | `user-only` |
 | Register docs and code scopes, set up doc-drift checks, or sweep the whole repo for stale docs, validation commands and test-selection coverage | `/maintenance` (`create` or `sweep`) | `user-only` |
 | Create, slim down or audit `AGENTS.md` / `CLAUDE.md` pointers | `/agents-md` | `model` |
 | Create or audit a repository's `README.md` for clarity, installation and agent setup | `/readme` | `model` |

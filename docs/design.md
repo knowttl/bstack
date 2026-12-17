@@ -234,7 +234,7 @@ Elsewhere in this document they are cited as "formal verification D3" and so on.
 | D1 | `sibling-skill`: a new `/formal-verification` skill | A new sibling skill, because each skill "does one job, runs on its own, and installs alone" and `/verification` already has the longest `SKILL.md`. Shared commands are bundled per skill from `runtime/skills.json`, so a sibling copies no code. A `/verification formal` mode and an `/architecture` mode were the alternatives |
 | D2 | `create-maintain` | The modes are `create` and `maintain`. `maintain` runs the drift check, reruns every check, re-proves changed properties and triages each problem into one of four classes: model drift, modeling error, real bug or harness gap. `correct` is not added because `/verification correct` already owns turning repeated mistakes into checks |
 | D3 | `plan-rendered`: `suite.json`, `formal scaffold` and `formal check`, and the generalised coverage gate with a `No-proof-impact:` trailer | The suite is rendered from a plan the way the verification kit is. `suite.json` renders the suite's `SKILL.md`, its property files and its transition table. `formal scaffold` and `formal check` mirror `kit scaffold` and `kit check`. Each property file carries a `Source paths:` line. The coverage gate `map-coverage.mjs` is generalised to read `properties/` and to accept a `No-proof-impact: <id>: <reason>` commit line, so one gate covers kits and suites |
-| D4 | `question-first-two-recipes`: TLA+/TLC and Kani recipes, others guidance only, property-based testing excluded | The tool follows the kind of question. The first release carries two worked recipes: TLA+ with TLC, which the experiment below ran, and Kani, which has no executed evidence. Apalache, Quint, Dafny, Lean and CBMC are guidance only. Property-based testing is excluded because it samples inputs, so it is a test |
+| D4 | `question-first-two-recipes`: TLA+ and Kani recipes, others guidance only, property-based testing excluded | The tool follows the kind of question. The first release carries two worked recipes: TLA+, which the experiment below ran with TLC and the [Everystate amendment](#everystate-amendment-2026-12-17) moved to Everystate, and Kani, which has no executed evidence. Apalache, Quint, Dafny, Lean and CBMC are guidance only. Property-based testing is excluded because it samples inputs, so it is a test |
 | D5 | `project-pins-doctor`: exact file and sha256 pinned by the project, checked by the suite's doctor | The project pins the exact tool file and its sha256, and the suite's doctor command checks both. bstack never installs, fetches or commits a tool |
 | D6 | `rule-proof-plus-walkthrough` | The clean-versus-broken proof reuses `rule-proof` unchanged, as the experiment below shows. A walkthrough adds the code half: an agent follows the generated skill on a scratch break in the real code, then the code is restored and the check must return to its original result. This is the pattern of correct mode, which "reuses `rule-proof` and `baseline check` and adds no script". A new `formal prove` command and the mechanical proof alone were the alternatives |
 | D7 | `evidence-gated-standard` in /architecture | "Explicit state model" becomes a rule `/architecture` proposes only with cited evidence. It goes in `skills/architecture/references/design-standards.md`, proposed as a top-rung change when two cited branches must stay in sync, with an inspection signal in `skills/architecture/references/architecture.md` that never counts as a violation by itself. Refactors are reported for the user to select, and their models go to `/formal-verification` |
@@ -269,15 +269,15 @@ What each correction means for the prompt:
 - C5: "prefer state machines over scattered booleans" cannot be a universal rule, because "avoid universal architecture prescriptions" and "No single architecture style is required" already stand, and no skill rewrites product code.
   D7 is the accepted form.
 - C6: the transition table is rendered from the suite plan, so the drift check covers it.
-  A chart generated from TLC's reachable states and counterexamples is not a free-hand diagram; the [statechart amendment](#statechart-amendment-2026-10-29) permits it as an optional reading aid, while the rendered transition table stays authoritative.
+  A chart generated from the model checker's reachable states and counterexamples is not a free-hand diagram; the [statechart amendment](#statechart-amendment-2026-10-29) permits it as an optional reading aid, while the rendered transition table stays authoritative.
 - C7: a Kani harness normally lives in the crate under `#[cfg(kani)]`, which is an edit inside the product's source paths and needs its own explicit approval.
   A TLA+ model lives entirely inside the suite folder.
-- C8: a scratch break in the real code does not change a TLA+ design model, so TLC alone never catches it.
+- C8: a scratch break in the real code does not change a TLA+ design model, so the model checker alone never catches it.
   What can be proven is the loop: the gate flags the change, the agent updates the model and the check fails.
   The skill states this limit.
   Kani runs on the code, so it catches a code break directly.
 - C9: this amendment adds the decisions, the R-number, T2.13, the acceptance cases, the NOTICE pin and the fixture, as R41 and R42 did for `plan`.
-- C10: the suite needs the project's own Java with TLC, or Rust with Kani.
+- C10: the suite needs the project's own pinned Everystate binary, or Rust with Kani.
   The doctor check confirms the pinned tool, and a missing tool means unproven, never a pass.
 - C11: descriptions serve as trigger indexes by starting with the capability and having a `Use when` clause with plain-language requests; shipped skills allow implicit invocation.
 - C12: `sweep` finds kits by the `verify-` folder prefix, so a suite is `formal-<target>`.
@@ -315,7 +315,8 @@ The [`formal-charge-once` fixture](../tests/fixtures/formal-charge-once/FIXTURE.
 Two limits came out of it:
 
 - `rule-proof` records the version output of the executable, here `java`, so the proof record names the Java runtime and nothing identifies TLC.
-  The suite must pin and check the jar's sha256 itself (D5).
+  The suite must pin and check the tool's sha256 itself (D5).
+  Under the [Everystate amendment](#everystate-amendment-2026-12-17) the executable is the checker, so the record names its version, and the hash still identifies its bytes.
 - The tlaplus `v1.8.0` release that supplied the jar was then a prerelease, republished on 2026-10-15, and the last stable release was `v1.7.4`.
   On 2026-12-16 upstream published `v1.8.0` as a final release with a different jar, which the fixture now pins.
   A tag alone does not pin a version.
@@ -342,7 +343,7 @@ Two limits came out of it:
   6. Report one outcome: clean, changed or blocked.
 - Generated suite: `.agents/skills/formal-<target>/` holding `SKILL.md`, `suite.json`, `properties/<id>.md`, `model/<Spec>.tla` with its `.cfg` and `scripts/map-coverage.mjs`, a `.claude/skills/formal-<target>/SKILL.md` pointer and one `AGENTS.md` pointer line.
   For Kani, a `#[cfg(kani)]` harness in the crate is approved separately (C7).
-  TLC's `states/` output goes to the evidence directory, never into the suite.
+  Any working files of the tool go to the evidence directory, never into the suite.
 - New or changed files: `skills/formal-verification/` with `SKILL.md`, `agents/openai.yaml` and `references/create.md`, `tools.md` and `maintain.md`; `runtime/schemas/formal-plan.json`; `runtime/scripts/lib/formal-suite.mjs`; `runtime/scripts/commands/formal-scaffold.mjs` and `formal-check.mjs`; the generalised `runtime/assets/map-coverage.mjs`; `sweep.mjs`; a `runtime/skills.json` entry; the two architecture references of D7; and the repo-audit checklists.
 - Package rules to respect: a `SKILL.md` body under 500 lines and a table of contents in any reference over 100 lines.
 
@@ -355,7 +356,7 @@ The skill must state these limits.
 - The gate notices changes to declared source paths only.
 - Atomicity assumptions, such as an atomic `compareAndSet`, are trusted from documentation and not verified.
 - Whether a fresh agent follows the generated skill correctly is unproven until a model-run evaluation exists.
-- A team without Java or Rust gets an unproven result, not a pass (C10).
+- A team without the pinned tool or its toolchain gets an unproven result, not a pass (C10).
 - Choosing the strongest target is a judgement call that scripts cannot check.
 
 #### Formal verification cases
@@ -378,7 +379,7 @@ The formal verification decisions D1 to D9 and corrections C1 to C12 stand, and 
 |---|---|---|
 | U1 | `per-property-sync-commit` | Add a per-property sync commit and nonzero `formal check` problems for missing sync commits and source drift, with `maintain` advancing only after a full check against the proposed commit passes under the U1 contract below |
 | U2 | `maintain-replays-and-audits` | `maintain` replays each counterexample against the real code before it triages the failure: it walks the trace one step at a time, and a step that cannot happen in the code means model drift or a modeling error, while a trace whose every step can happen means a real bug and the report names the commit that introduced it. The agreed source of D2 stays the tie-breaker when the replay is unclear. A scratch reproduction is evidence for the report and is never committed to product code. It re-checks each `No-proof-impact: <id>: <reason>` trailer found since the sync commit against the model and the transition table, and does not accept the message as the evidence. It reports a property that passed before the update and fails after as an old pass on a stale description, and allows one report to list an applied correction and a real bug together. The reader checklist adds covered functions that were renamed, split or moved, and new writers of the state the property guards |
-| U3 | `counterexample-as-code-steps` | The generated suite's "Run" section tells a counterexample as code steps instead of only naming the trace. For TLC, each `State n: <Action ...>` line of the trace is looked up in the property's transition table and told as "the actor does the code step (`path:line`)", ending with the state that breaks the property; where the TLC version prints the actor beside the action, the story names it. For Kani, it gives the concrete failing inputs and the failing assertion. The instruction needs no new command |
+| U3 | `counterexample-as-code-steps` | The generated suite's "Run" section tells a counterexample as code steps instead of only naming the trace. For TLA+, each `State n: <Action ...>` line of the trace is looked up in the property's transition table and told as "the actor does the code step (`path:line`)", ending with the state that breaks the property; where the checker version prints the actor beside the action, the story names it. For Kani, it gives the concrete failing inputs and the failing assertion. The instruction needs no new command |
 | U4 | `no-verifier-routes-to-verification` | When the question is about one function over every input and no code-level verifier runs on the language, `tools.md` tells the agent to say so, not to hand-model the function in TLA+, and to name `/verification` for a generated-input test of the real code. CrossHair, a Python SMT-backed checker, joins the guidance-only list without a recipe and without a pin. D4's exclusion of property-based testing from formal verification stands, because the route is to `/verification` and the test stays a test |
 
 What each decision means:
@@ -445,10 +446,11 @@ This amendment registers no acceptance case, because no behaviour exists yet.
 
 The maintainer selected "Decision for statechart: adapt" after reviewing pstack's [`statechart`](https://github.com/cursor/plugins/tree/c742dd61706fbacc1b95f1a20b7b988cf096ce6c/pstack/skills/statechart) at `c742dd61706fbacc1b95f1a20b7b988cf096ce6c` in `cursor/plugins`.
 S1 to S6 below stand as recommended.
-This amendment owns the chart requirements; [T2.17](implementation-plan.md#t217-add-optional-tlc-charts-to-formal-verification) records implementation status and build evidence.
+The [Everystate amendment](#everystate-amendment-2026-12-17) replaces the Java, jar and skip terms of S3 and S6 and leaves the rest standing.
+This amendment owns the chart requirements; [T2.17](implementation-plan.md#t217-add-optional-model-checker-charts-to-formal-verification) records implementation status and build evidence.
 
-The compiler runs the real TLC model checker, reads its state graph and messages, and produces Mermaid and a Markdown report.
-It does not reimplement TLC or prove that the model matches the code.
+The compiler runs the suite's pinned model checker, reads its state graph and messages, and produces Mermaid and a Markdown report.
+It does not reimplement the checker or prove that the model matches the code.
 The chart adds reader-word labels, rule marks and shortest bug paths to U3's code-step explanation.
 The existing reviewed-apply boundary and D5's exact tool pin stand.
 
@@ -487,20 +489,38 @@ The intake review ran the compiler on a synthetic approval-lifecycle model with 
 It found a three-step violation path and generated a chart of eight states and eight arrows.
 Repeating the run with a different TLC release produced a byte-identical `chart.mmd`; that observation does not replace the project's exact jar hash check.
 The review also rendered the synthetic chart with `pele@1.9.0` with networking disabled.
-These are intake review observations, not acceptance results for the bstack command; build evidence is owned by [T2.17](implementation-plan.md#t217-add-optional-tlc-charts-to-formal-verification).
+These are intake review observations, not acceptance results for the bstack command; build evidence is owned by [T2.17](implementation-plan.md#t217-add-optional-model-checker-charts-to-formal-verification).
 
 #### Proof for the build
 
-The build registers AC-112 to AC-114 and records task evidence through bstack's delivery gate under [T2.17](implementation-plan.md#t217-add-optional-tlc-charts-to-formal-verification).
+The build registers AC-112 to AC-114 and records task evidence through bstack's delivery gate under [T2.17](implementation-plan.md#t217-add-optional-model-checker-charts-to-formal-verification).
 Use public commands on disposable copies of the `formal-charge-once` fixture and its violation variant.
 
 - On the broken variant, `formal chart` writes `chart.mmd` with a `breaks` state and a report containing a shortest bug path whose steps map to transition-table actions.
-- With the jar missing, the command returns `blocked` and reports unproven without invoking mise or any installer.
-- With the wrong jar hash, the `formal check` precondition refuses charting before the compiler runs.
+- With the tool missing, the command returns `blocked` and reports unproven without invoking mise or any installer.
+- With the wrong tool hash, the `formal check` precondition refuses charting before the compiler runs.
 
-The broken-variant and wrong-hash cases require `BSTACK_TLA2TOOLS_JAR` and Java; otherwise they are skipped and the real-tool proof remains unavailable.
+The broken-variant and wrong-hash cases use the pinned checker and fail when it is absent, as Everystate E2 requires.
 Agent evaluation of reader-word labels and triage remains deferred until an executed evaluation exists.
 Applying charts to real project suites, creating new suites and correcting the fixture's historical release-hash note are separate follow-up decisions.
+
+### Everystate amendment (2026-12-17)
+
+The maintainer approved moving formal verification from TLC on Java to [Everystate](https://github.com/mattzcarey/everystate), on the condition that it matches TLC on every existing bstack model first.
+It does: the [parity record](../tests/eval/results/tasks/everystate-parity.md) holds the per-case verdicts, times, memory and gaps.
+In this section E1 to E5 mean the requirements below.
+Earlier sections that describe a TLC run stay as the record of that run.
+
+| ID | Requirement |
+|---|---|
+| E1 | The TLA+ recipe runs the project's pinned native Everystate binary directly. No Java runtime, jar or environment variable is needed, and D5 stands: the project pins the file and its sha256, and the skill downloads nothing |
+| E2 | bstack's own tests take the checker from the exact `everystate` 0.4.2 devDependency that `npm ci` installs, and compare its bytes with the hash in the [fixture notes](../tests/fixtures/formal-charge-once/FIXTURE.md). A missing or different checker fails those tests. They never skip |
+| E3 | `formal chart` accepts only a property command that runs the suite's hash-checked tool directly. It starts the unchanged vendored compiler with `JAVA` naming a temporary `java` link to that tool, because Everystate accepts TLC's Java command line under that name, so S2 stands. A Java TLC command is blocked as unsupported |
+| E4 | A suite whose `.cfg` declares both `SYMMETRY` and a temporal property is refused, because liveness checked under symmetry can pass falsely. TLC prints a warning for it and Everystate 0.4.2 prints nothing |
+| E5 | A missing, corrupt, unrunnable or silently failing checker is never a pass in `formal check`, `formal chart` or `rule-proof` |
+
+Everystate 0.4.2 also misses violations in a few forms that no bstack model uses; the [tool guide](../skills/formal-verification/references/tools.md#known-limits-of-everystate-042) tells a suite author to avoid them.
+A suite generated before this amendment needs one `formal scaffold --update`, and a suite that names a Java TLC command also needs a reviewed repin before it can be charted.
 
 ### Research, prototyping and writing amendment (2026-10-24)
 
@@ -950,7 +970,7 @@ The `/maintenance sweep` mode, not repo-audit, reports later drift.
 ### formal-verification
 
 - Contract: ["Formal verification commissioning decisions (2026-10-18)"](#formal-verification-commissioning-decisions-2026-10-18), whose decisions D1 to D9 and corrections C1 to C12 are the requirements.
-- `create`: proves one stated property of one high-stakes spot, with a model checker such as TLA+ with TLC or a prover such as Kani, and leaves a `formal-<target>` suite the project reruns. One property per run.
+- `create`: proves one stated property of one high-stakes spot, with a model checker such as Everystate for TLA+ or a prover such as Kani, and leaves a `formal-<target>` suite the project reruns. One property per run.
 - `maintain`: runs the suite's drift check, reruns every property, re-proves the changed ones and triages each problem as model drift, modeling error, real bug or harness gap.
 - Renders the suite from `suite.json` with `formal scaffold`, and checks it with `formal check`, which verifies the property files' `Source paths:` lines, the rendered transition table and the pinned tool's sha256. A missing tool is reported as unproven.
 - Proves a check can fail with the unchanged `rule-proof` command, then with a walkthrough on a scratch break in the real code. A TLA+ model cannot see a code change on its own, so the coverage gate flags the change and the agent updates the model.
@@ -2587,7 +2607,7 @@ The implementation plan cites these by number as AC-1, AC-2 and so on.
 91. `formal scaffold` renders the suite's `SKILL.md`, property files, transition table and model files from the plan into a `formal-<target>` folder, and rejects a model step that cites no atomic code step (formal verification D3, C6, C12).
 92. `formal check` fails on a property file with no `Source paths:` line, a transition table that differs from the plan and a tool file whose sha256 differs from the pin, and reports a missing tool as unproven and never as a pass (formal verification D3, D5, C10).
 93. `rule-proof` passes unchanged on the `formal-charge-once` pair, with the clean fixture exiting 0 and the violation fixture exiting 12 with "Invariant NoDoubleCharge is violated", and the suite reports a modeling error (exit 75) as a modeling error and not as a finding (formal verification D6).
-94. In the walkthrough on a scratch break in the real code, the gate flags the changed source path, the agent updates the model and the check fails, and after the code and model are restored the result returns to the original; the skill states that TLC alone cannot see the code change (formal verification D6, C8).
+94. In the walkthrough on a scratch break in the real code, the gate flags the changed source path, the agent updates the model and the check fails, and after the code and model are restored the result returns to the original; the skill states that the model checker alone cannot see the code change (formal verification D6, C8).
 95. The generalised coverage gate fails a change to a declared source path of a property when no model changed, and accepts it with a `No-proof-impact: <id>: <reason>` commit line (formal verification D3).
 96. `/formal-verification maintain` runs `formal check`, has one reader compare each property with the code, reruns every property, triages each problem as model drift, modeling error, real bug or harness gap, and reports clean, changed or blocked (formal verification D2).
 97. `/maintenance sweep` checks a `formal-*` suite next to the kit and routes a drifted one to `/formal-verification maintain`, and it does not mistake a `verify-` kit for a suite (formal verification D8, C12).
@@ -2607,8 +2627,8 @@ The implementation plan cites these by number as AC-1, AC-2 and so on.
 111. `/prototype` on a fixture project with a kit builds two or three variants in scratch, reports the measured outcome of each and a recommendation that the measures support, says so when they do not decide, stops without a kit, and leaves the repo unchanged (research amendment A4).
 
 112. `formal chart` on the broken `formal-charge-once` fixture writes `chart.mmd` with a `breaks` state and a report whose shortest bug path maps to transition-table actions (statechart S3, S5, S6).
-113. `formal chart` with a missing pinned jar returns `blocked`, reports unproven and never invokes mise or writes chart evidence (statechart S3).
-114. `formal chart` refuses a wrong jar hash through its `formal check` precondition before running the compiler (statechart S3).
+113. `formal chart` with a missing pinned tool returns `blocked`, reports unproven and never invokes Java or mise or writes chart evidence (statechart S3, Everystate E3).
+114. `formal chart` refuses a wrong tool hash through its `formal check` precondition before running the compiler (statechart S3).
 115. `/readme` has a trigger-quality description and a final next-step suggestion that names a real bstack skill, ships only `apply`, `state show` and `cite-check`, and starts no other skill during its procedure (R54).
 116. `apply` run through `/readme` creates and then replaces only the approved `README.md` with exactly the approved bytes, and a dry run changes nothing (R54).
 117. `/readme` on a fixture project whose README buries the install command, names no entry point and lists a command that does not exist reports each failing checklist item with its README line, the invented command and the content that belongs in other files, and leaves the README unchanged until the author approves the exact bytes; on a fixture project with no README it drafts one in the structure guide's order whose every command traces to the project's source (R54).
@@ -2763,3 +2783,4 @@ Historical entries keep their original decisions and name their current applicat
 | R55, 2026-11-02 | The maintainer asked for a skill that sets a repeatable standard for configuring no-mistakes, so review stays practical and fast and trivial changes do not pay for a full review | `/no-mistakes-tuning` is a built skill that inspects a repo, its `.no-mistakes.yaml` and its no-mistakes run history read-only, proposes a balanced review profile with a reason and trade-off for every value, and writes only the approved `.no-mistakes.yaml` through `apply`. Build choices: it edits only `auto_fix`, `ignore_patterns` and `review.path_instructions`, leaving test and lint commands and gates to `/verification` and the documentation ownership map to `/maintenance`; it proposes only keys documented by the installed no-mistakes version, checked against v1.84.0 and v1.106.1; review focus is steered by instruction text because no-mistakes has no severity threshold or category switch, and non-blocking `info` is the threshold the instruction sets; ignoring prose documentation, CI workflows, hostile input and concurrency windows are decisions put to the user per repo, never defaults; global-only settings such as review models are reported, never written; the profile's values come from an aggregate reading of recorded runs and no run data ships with the skill; its scenario evaluation stays deferred |
 | R56, 2026-12-06 | The maintainer approved the `/design` skill proposal with the engineering panel's changes | The [design skill decisions](#design-skill-commissioning-decisions-2026-12-06) record D1 to D5 as amended by C1 to C11 and supersede the planning workflow's choice to keep the design interview outside bstack. U1 records the amendment and adds the public-repo privacy guard; `/design` itself is built in U2 to U4 |
 | R57, 2026-12-15 | The maintainer approved planning and implementation of optional mise support across bstack and Archon, with separate approval for installs, provisioning, pilots and activation, and no fleet changes | The [optional mise amendment](#optional-mise-amendment-2026-12-15) records M1 to M6. PR 1 builds the conventions, the read-only `mise check` command and its schema, and AC-133 to AC-136 register its fixtures. Build choices: the assessment is a pure function over a path-to-bytes map so later commands share one rule set; the command hashes its inputs before and after the read and blocks on a change; only `smol-toml` 1.9.1 is added, bundled like `yaml`; the shared command traversal in `validation-command.ts` now serves both `kit check` and the assessment, with pnpm and yarn script resolution and all make recipes visited only for the assessment, so `kit check` results are unchanged. PR 2 adds the create-only `mise scaffold`, the `project create` assessment and the foundation opt-in with AC-137 to AC-139. PR 3 stays planned, and every statement about real mise behaviour comes from its documentation and has not been executed |
+| R58, 2026-12-17 | The maintainer approved the move from TLC to Everystate once it matched TLC on the existing models | The [Everystate amendment](#everystate-amendment-2026-12-17) records E1 to E5 and the [parity record](../tests/eval/results/tasks/everystate-parity.md) holds the evidence. Build choices: the checker comes from an exact devDependency so a fresh `npm ci` is the whole setup; its linux-x64 binary is byte-identical to the approved release file; the vendored chart compiler stays unchanged |

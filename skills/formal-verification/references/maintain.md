@@ -92,6 +92,7 @@ After applying, run `formal check` again and every changed property, then prove 
 This intermediate check must report no problems other than `source-changed-since-sync` and `sync-commit-missing`; resolve any other problem before proceeding to the final sync commit step, whose proposed-commit check must report no problems at all.
 
 Add or remove a property by editing the plan's `properties`, and keep each property's `sourcePaths` narrow and true, because the coverage gate reads them.
+A suite generated before the Everystate move has rendered text that changed, so it needs `formal scaffold --update` once even if nothing else changed.
 A repin of the tool is a plan change: record the new file's sha256 and version only after the user has approved the new file.
 
 ## Move the sync commit

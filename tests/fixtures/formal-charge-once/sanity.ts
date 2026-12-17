@@ -34,4 +34,4 @@ const plan = JSON.parse(await read('check-plan.json'))
 const [source] = plan.acceptanceSources
 assert.equal(createHash('sha256').update(await readFile(join(path, source.path))).digest('hex'), source.contentHash)
 assert.deepEqual(plan.checks.map((check: NonNullable<typeof plan.checks>[number]) => [check.id, check.role, check.command.cwd, check.command.timeoutMs]),
-  [['tlc-charge-once', 'protection', 'formal', 120000]])
+  [['everystate-charge-once', 'protection', 'formal', 120000]])

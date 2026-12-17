@@ -7,7 +7,7 @@ The tool follows the kind of question, and the first release carries two worked 
 
 - [Choose by the question](#choose-by-the-question)
 - [Pin the tool](#pin-the-tool)
-- [Recipe: TLA+ with TLC](#recipe-tla-with-tlc)
+- [Recipe: TLA+ with Everystate](#recipe-tla-with-everystate)
 - [Recipe: Kani](#recipe-kani)
 - [Guidance only](#guidance-only)
 - [Not formal verification](#not-formal-verification)
@@ -16,9 +16,9 @@ The tool follows the kind of question, and the first release carries two worked 
 
 | Question | Suits | Recipe |
 |---|---|---|
-| Can these steps happen in a bad order, or can two callers interleave badly? | A model checker over a small model of the design | TLA+ with TLC |
-| Does a pending job eventually finish or an eligible caller eventually get service? | A temporal property under the scheduler guarantees the project can justify | TLA+ with TLC |
-| Do two runs agree on observable results under equal public inputs or a change to private inputs? | A paired model or bounded harness that compares two runs (self-composition) | TLA+ with TLC or Kani for Rust |
+| Can these steps happen in a bad order, or can two callers interleave badly? | A model checker over a small model of the design | TLA+ with Everystate |
+| Does a pending job eventually finish or an eligible caller eventually get service? | A temporal property under the scheduler guarantees the project can justify | TLA+ with Everystate |
+| Do two runs agree on observable results under equal public inputs or a change to private inputs? | A paired model or bounded harness that compares two runs (self-composition) | TLA+ with Everystate or Kani for Rust |
 | Does this function behave for every input up to a bound, with no overflow, panic or out-of-bounds access? | A bounded verifier that runs on the code | Kani, for Rust |
 | Must this hold at every size, where a bound is not enough? | A proof assistant | Guidance only |
 | Does this one function behave for every input, in a language where no code-level verifier runs? | Nothing in formal verification; a generated-input test of the real code | None: say so, do not hand-model the function in TLA+, and name `/verification` |
@@ -38,12 +38,13 @@ bstack never installs, fetches or commits a tool, so the project puts the file a
 - Record the file's path, its sha256 and the version it reports in the suite plan.
 - A release tag alone does not pin a version, because a release can be republished under the same tag; the hash is the pin.
 - A missing file means every property is unproven, never passing, and a different hash is drift to review and repin.
-- The proof records the version of the executable it ran, such as `java`, so nothing in a `rule-proof` record names the model checker.
+- The proof records `everystate --version`, which is not proof of the bytes, so the pinned hash still identifies the tool.
 
-## Recipe: TLA+ with TLC
+## Recipe: TLA+ with Everystate
 
 Use it when the question is about order or interleaving.
-It needs the project's own Java runtime, version 11 or later, and the pinned `tla2tools.jar`.
+It needs only the pinned native Everystate binary, with no Java runtime.
+The project puts that binary at the pinned path with its executable bit set, taken from the release archive or from the `everystate` npm package's `native/<platform>-<arch>/` folder, and bstack never downloads it.
 
 1. Model the design in one TLA+ module whose name matches its file name, with the workers or actors as a constant set and one action per atomic code step.
    Write a comment above each action naming the code line it stands for, and keep the transition table in the suite plan the same.
@@ -52,24 +53,23 @@ It needs the project's own Java runtime, version 11 or later, and the pinned `tl
    Put any required weak or strong fairness (`WF` or `SF`) in the specification and record the scheduler guarantee that supports it in the plan.
 3. Bound the model with the constants in the configuration, such as two workers, and list the bound in the plan.
 4. Let the run end without a deadlock report when every actor is done, with an action that leaves the state unchanged once all are finished.
-5. Run it from the repo root, with the working files in the evidence directory and no trace file left beside the model:
+5. Run it from the repo root. Everystate writes no working files and no trace spec:
 
 ~~~sh
-java -cp tools/tla2tools.jar tlc2.TLC -noGenerateSpecTE -config <suite>/model/<Spec>.cfg -workers 1 -metadir <evidence>/states <suite>/model/<Spec>.tla
+tools/everystate -config <suite>/model/<Spec>.cfg -workers 1 <suite>/model/<Spec>.tla
 ~~~
-
-`-noGenerateSpecTE` needs TLC from tlaplus v1.8.0, which writes a `<Spec>_TTrace_<n>.tla` trace spec beside the model on a violation unless the flag is given.
-On v1.7.x, omit the flag: that version rejects it with exit 1 and writes no trace spec anyway.
 
 Read the exit code with the output.
 
-| Result | Meaning | What to do |
+| Exit | Meaning | What to do |
 |---|---|---|
-| Exit 0 and no error | The configured property holds within the model's bounds and assumptions | Report a bounded pass |
-| Exit 12 with `Invariant <Name> is violated` | A counterexample exists | In create, report the finding as [Step 5](../SKILL.md#step-5-run-on-the-current-code) describes; in maintain, replay before triage as the maintain guide describes |
-| Nonzero exit with the pinned tool's temporal-property violation diagnostic | A trace violates the progress property | Replay the trace, including any repeating steps and scheduling assumptions |
-| Exit 1 with `unrecognized option` | A harness gap: the jar is older than the flags in the command, such as `-noGenerateSpecTE` on v1.7.x | Drop the unsupported flag or pin a newer jar, and never report it as a finding or a modeling error |
-| Exit 75, such as a branch that leaves a variable unassigned | A modeling error | Correct the model through the suite plan and never report it as a finding |
+| 0, no error | The configured property holds within the model's bounds and assumptions | Report a bounded pass |
+| 12 with `Invariant <Name> is violated` | A counterexample exists | In create, report the finding as [Step 5](../SKILL.md#step-5-run-on-the-current-code) describes, and in maintain, replay before triage as the maintain guide describes |
+| 13 with `Temporal properties were violated.`, or `Action property <Name> is violated.` for `[][A]_v` | A trace violates the progress or action property | Replay the trace, including any repeating steps and scheduling assumptions |
+| 11 | Deadlock | Add a stuttering action once every actor is done, or treat it as a finding if the code can really stall |
+| 75, such as a branch that leaves a variable unassigned | A modeling error | Correct the model through the suite plan and never report it as a finding |
+| 76 or 255 | An evaluation error in the model | Correct the model and never report it as a finding |
+| 150 or 151 | A parse or configuration error | Correct the module or the `.cfg` and never report it as a finding |
 
 For a safety invariant, pin the diagnostic `Invariant <Name> is violated`.
 For a temporal property, record the diagnostic emitted by the pinned tool on a proved failure.
@@ -77,6 +77,21 @@ A nonzero exit without the selected diagnostic does not establish a violation.
 
 An atomic call, such as a store's `compareAndSet`, is one action in the model, and that atomicity is an assumption trusted from the store's documentation.
 Splitting a read from its later write into two actions is what lets the model find a double charge.
+
+### Known limits of Everystate 0.4.2
+
+The checker follows [its conformance notes](https://github.com/mattzcarey/everystate/blob/v0.4.2/CONFORMANCE.md), and a few limits matter for a suite.
+
+- `formal scaffold` and `formal check` refuse a `.cfg` that declares SYMMETRY with a temporal property, because liveness checked under symmetry can pass falsely or report a false violation, in TLC as well.
+  Check symmetric safety rules in a separate safety-only config.
+- Labels and subexpression selectors are rejected with exit 150.
+- State is held in memory only, so a model must fit in memory.
+- In these confirmed cases 0.4.2 reports no error where TLC finds a violation or an error, so do not use these forms in a model:
+  a LET name or operator parameter that stands for a primed expression, as in `LET a == x' IN ...`,
+  a primed application of a function over an infinite set, as in `f'[0]` with `f == [i \in Nat |-> x]`,
+  a parameter, bound or LET name that reuses a module-level name,
+  and a duplicate single-value directive, such as `CHECK_DEADLOCK` given twice in the `.cfg`.
+- A pass shows only that the checker found no error, so run a seeded break ([Step 6](../SKILL.md#step-6-prove-it-can-fail)) to show the model can fail.
 
 See [TLA+ safety, liveness and fairness](https://lamport.azurewebsites.net/tla/safety-liveness.pdf) for the fairness operators.
 
