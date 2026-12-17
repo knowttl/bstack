@@ -168,6 +168,16 @@ async function suiteSandbox(t: import('node:test').TestContext, suites: Record<s
   return directory
 }
 
+const listedSkip = 'transcripts releases early inspection streams across large host histories'
+
+async function applyWindowsSkipsHere(directory: string) {
+  const runner = join(directory, 'scripts', 'test.ts')
+  const source = await readFile(runner, 'utf8')
+  const applied = source.replace('when: windows,', 'when: true,')
+  assert.notEqual(applied, source)
+  await writeFile(runner, applied)
+}
+
 const passingSuite = "import test from 'node:test'\ntest('passes', () => {})\n"
 
 for (const [path, concurrency] of [['single worker', '1'], ['parallel worker', '2']] as const) {
@@ -192,24 +202,26 @@ test('runs', () => {})
 test('declared skip', { skip: true }, () => {})
 test('parent', async t => { await t.test('nested skip', t => t.skip('no network')) })
 describe.skip('skipped suite', () => { test('hidden', () => {}) })
-test.skip('formal chart refuses a wrong jar hash before running the compiler', () => {})
+test.skip('${listedSkip}', () => {})
 `
     })
+    await applyWindowsSkipsHere(directory)
     const result = runWithConcurrency(directory, 1, concurrency)
     assert.equal(result.status, 1, result.stderr + result.stdout)
     assert.deepEqual(result.stderr.split('\n').filter(line => line.startsWith('Unexpected skip')).sort(), [
       'Unexpected skip in tests/scripts/skipping.test.ts: declared skip',
-      'Unexpected skip in tests/scripts/skipping.test.ts: formal chart refuses a wrong jar hash before running the compiler',
       'Unexpected skip in tests/scripts/skipping.test.ts: nested skip (no network)',
-      'Unexpected skip in tests/scripts/skipping.test.ts: skipped suite'
+      'Unexpected skip in tests/scripts/skipping.test.ts: skipped suite',
+      `Unexpected skip in tests/scripts/skipping.test.ts: ${listedSkip}`
     ])
   })
 
   test(`the ${path} run accepts a skip listed for its file`, async t => {
     const directory = await suiteSandbox(t, {
       passing: passingSuite,
-      formal: "import test from 'node:test'\ntest.skip('formal chart refuses a wrong jar hash before running the compiler', () => {})\n"
+      recall: `import test from 'node:test'\ntest.skip('${listedSkip}', () => {})\n`
     })
+    await applyWindowsSkipsHere(directory)
     const result = runWithConcurrency(directory, 1, concurrency)
     assert.equal(result.status, 0, result.stderr + result.stdout)
     assert.match(result.stdout, /# skipped 1\n/)
@@ -218,10 +230,18 @@ test.skip('formal chart refuses a wrong jar hash before running the compiler', (
 
 test('a skip listed for Windows is accepted only there', async t => {
   const directory = await suiteSandbox(t, {
-    recall: "import test from 'node:test'\ntest.skip('transcripts releases early inspection streams across large host histories', () => {})\n"
+    recall: `import test from 'node:test'\ntest.skip('${listedSkip}', () => {})\n`
   })
   const result = runWithConcurrency(directory, 1, '1')
   assert.equal(result.status, process.platform === 'win32' ? 0 : 1, result.stderr + result.stdout)
+})
+
+test('a skipped model checker test fails the run', async t => {
+  const name = 'rule-proof passes unchanged on the charge-once pair with the pinned checker and records its version'
+  const directory = await suiteSandbox(t, { formal: `import test from 'node:test'\ntest.skip('${name}', () => {})\n` })
+  const result = runWithConcurrency(directory, 1, '1')
+  assert.equal(result.status, 1, result.stderr + result.stdout)
+  assert.ok(result.stderr.includes(`Unexpected skip in tests/scripts/formal.test.ts: ${name}`), result.stderr)
 })
 
 const evidenceSeedInputs = ['scripts', 'runtime/scripts/lib'].map(path => join(root, path))
