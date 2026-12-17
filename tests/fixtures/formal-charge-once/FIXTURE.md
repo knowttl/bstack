@@ -10,8 +10,10 @@ Serves the `/formal-verification` acceptance cases as the clean-versus-broken in
 Neither fixture installs a tool.
 Put the pinned TLC jar at `tools/tla2tools.jar` in each built folder, which `.gitignore` keeps out of the repo, and use a Java runtime of version 11 or later.
 
-- Jar: `tla2tools.jar` from the tlaplus `v1.8.0` release asset, sha256 `15d103b7e5617780bcc904c0af12f1ad242e2b345c0301136c5be4588f17edac`, reporting "Version 2026.10.15.145915 (rev: 932d35e)".
-  That release is a prerelease republished on 2026-10-15, so the tag alone does not pin a version; check the hash.
+- Jar: <https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar>, sha256 `b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7`, reporting "Version 2026.12.16.022133 (rev: 7c00e6c)".
+  This line is the only copy of the pin, and `tests/scripts/formal.test.ts` reads the URL, hash and version from it.
+  It is the final `v1.8.0` release of 2026-12-16, which replaced the prerelease file pinned before under the same tag, so the tag alone does not pin a version.
+  If the download has a different hash, review the new file and repin it here.
 - Expected with the unchanged `rule-proof` command (`--check-id tlc-charge-once --expect 'Invariant NoDoubleCharge is violated' --no-replacement '<reason>'`): the clean fixture exits 0 with 12 distinct states, the violation fixture exits 12, and the proof passes.
 - TLC exits 75 for a modelling error such as a branch that leaves `charges` unassigned, which is a different signal from the 12 of a property violation.
 - On a violation TLC writes a `ChargeOnce_TTrace_*.tla` trace spec beside the model, which `.gitignore` keeps out of the repo.
