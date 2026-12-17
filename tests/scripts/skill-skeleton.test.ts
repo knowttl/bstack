@@ -65,19 +65,33 @@ test('an unimplemented command returns usage exit 3', () => {
   assert.match(result.stdout, /not implemented yet/)
 })
 
-test('agent pointers and verification guidance defer delivery checks to project policy and Archon', async () => {
+test('agent pointers and verification guidance defer delivery checks to project policy or a task orchestrator', async () => {
   for (const path of ['agents-md/references/agents-md.md', 'verification/references/fast-feedback.md']) {
     const guide = await readFile(join(skill, '..', path), 'utf8')
-    assert.match(guide, /Archon owns authoritative validation/i, path)
-    assert.match(guide, /Outside Archon.*project.*policy/i, path)
+    assert.match(guide, /task orchestrator is a system that assigns tasks to agents/i, path)
+    assert.match(guide, /orchestrator owns authoritative validation/i, path)
+    assert.match(guide, /Without (a task|an) orchestrator.*project.*policy/i, path)
     assert.doesNotMatch(guide, /once before the gate|never replaces the full run|before every hand-in/i, path)
   }
+})
+
+test('shipped skills and their runtime sources name no private delivery workflow', async () => {
+  const root = resolve(skill, '../..')
+  const offenders: string[] = []
+  for (const top of ['skills', 'runtime']) {
+    for (const entry of await readdir(join(root, top), { recursive: true, withFileTypes: true })) {
+      const path = join(entry.parentPath, entry.name)
+      if (!entry.isFile() || path.includes(`${join('node_modules', '')}`)) continue
+      if (/\b(?:Archon|Crewmates?)\b/i.test(await readFile(path, 'utf8'))) offenders.push(path.slice(root.length + 1))
+    }
+  }
+  assert.deepEqual(offenders, [])
 })
 
 test('verification documents repository-owned validation and keeps external observations optional', async () => {
   const guide = await readFile(join(skill, '..', 'verification', 'SKILL.md'), 'utf8')
   assert.match(guide, /zero tests executed per required test suite/i)
-  assert.match(guide, /without requiring an Archon inventory contract or external observations file/i)
+  assert.match(guide, /without requiring a suite inventory contract or external observations file/i)
   assert.match(guide, /optional `--input <observations\.json>`/i)
   assert.match(guide, /independent.*outside the repo/)
 })

@@ -85,7 +85,7 @@ Intentional test-count reductions are fine, with no historical inventory, count 
 Keep full and selective commands distinct, adding selective validation only when its coverage and fallback are proven and preserving documented legitimate selective no-impact behaviour separately from full validation.
 Independent review checks that changes do not weaken tests, and optional `mise.toml` task aliases delegate once to existing native commands without recursion.
 When moving an existing declaration from a native manifest into the kit, keep one authoritative copy.
-Archon runs the registered command in the intended checkout and trusts its exit status for suite success (no new reporting protocol is required; [validation evidence](../schemas/validation-evidence.schema.json) is optional for local structured capture only).
+When a task orchestrator, a system that assigns tasks to agents and runs validation before review and merge, manages delivery, it runs the registered command in the intended checkout and trusts its exit status for suite success (no new reporting protocol is required; [validation evidence](../schemas/validation-evidence.schema.json) is optional for local structured capture only).
 The optional `selection` block below serves local `kit select`.
 Omit it for full-only validation or when a native selector already owns the mapping.
 Never copy the native map into the kit.

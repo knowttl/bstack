@@ -2045,7 +2045,7 @@
       "procedure": {
         "status": "completed",
         "path": "tests/scripts/repo-owned-validation.test.ts",
-        "name": "existing projects and scaffolds work with and without mise opt-in, execute each suite once without duplication and require no Archon inventory contract",
+        "name": "existing projects and scaffolds work with and without mise opt-in, execute each suite once without duplication and require no suite inventory contract",
         "artifacts": ["tests/scripts/repo-owned-validation.test.ts", "tests/inputs/validation/repo-owned-runner.mjs", "tests/scripts/mise-check.test.ts"]
       }
     }

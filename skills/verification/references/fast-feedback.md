@@ -67,14 +67,15 @@ Prove normal success and an actual empty run that would otherwise exit 0, includ
 An intentional reduction in test count is fine; no historical inventory, count floor beyond nonempty, per-deletion approvals or new reporting protocol is required.
 Reuse the project's native selector or the kit map without maintaining a second map.
 
-Crewmates update tests and selection coverage, run targeted tests and cheap formatting, lint and static checks, and fix failures before hand-in.
+A task orchestrator is a system that assigns tasks to agents and runs validation before review and merge.
+When one manages delivery, the agent doing a task updates tests and selection coverage, runs targeted tests and cheap formatting, lint and static checks, and fixes failures before hand-in.
 After review fixes, run the relevant regressions.
 Diagnose failures before retrying expensive checks.
-Archon owns authoritative validation, runs the registered command in the intended checkout and trusts its exit status for suite success, while keeping generic execution integrity, timeout, cancellation, scheduling, exact revision, command identity, clean checkout, stale-result safeguards, review, merge controls and failure diagnostics.
-Archon performs no mise-specific wrapping, approval storage, tool parsing, trust grants, diagnostic scripts or new fallback, and a missing required command fails clearly.
+The orchestrator owns authoritative validation, runs the registered command in the intended checkout and trusts its exit status for suite success, while keeping generic execution integrity, timeout, cancellation, scheduling, exact revision, command identity, clean checkout, stale-result safeguards, review, merge controls and failure diagnostics.
+It needs no mise-specific wrapping, approval storage, tool parsing, trust grants, diagnostic scripts or new fallback, and a missing required command fails clearly.
 Independent review checks that the change does not weaken tests; a nonempty but incomplete run can escape the nonempty rule, so responsibility for selection and coverage belongs in repository scripts and review.
 Local results never waive mandatory checks or independent review.
-Outside Archon, follow the project delivery policy and run the maintained check and full suite when required.
+Without an orchestrator, follow the project delivery policy and run the maintained check and full suite when required.
 
 Rejecting false-green empty runs in native runners:
 
@@ -119,7 +120,7 @@ The selector runs locally and needs no hosted CI.
    Failure of the selected command is a failure, not a reason to retry a smaller set.
 
 Print the resolved base, changed paths, selected modules and commands, and the reason for any full fallback.
-When a project also records structured local capture, it may follow the optional [validation evidence schema](../schemas/validation-evidence.schema.json) for version 1 records; this schema is optional and is not a mandatory Archon reporting protocol.
+When a project also records structured local capture, it may follow the optional [validation evidence schema](../schemas/validation-evidence.schema.json) for version 1 records; this schema is optional and is not a mandatory reporting protocol.
 When capturing such a record, bind `base_sha` and `head_sha` to the exact requested revisions, record the actual `mode` (`full_fallback` only when a selective request runs full), report `result` as `passed` only when every selected and mandatory check ran successfully with no missing required suite, and use `failed` for a check failure or `blocked` when required validation cannot run.
 The full fallback is an explicit exception to the targeted-command preference; it must run the complete baseline rather than report a false success.
 

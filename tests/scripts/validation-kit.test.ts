@@ -107,7 +107,7 @@ for (const [name, plan] of Object.entries({ legacy: { ...full, validation: undef
     if (plan.validation) {
       assert.match(guide, name === 'full' ? /full-only repository-owned validation/ : /validation\.selective/)
       assert.match(guide, /zero tests executed per required test suite/i)
-      assert.match(guide, /no Archon suite inventory contract/i)
+      assert.match(guide, /no suite inventory contract/i)
     } else {
       assert.doesNotMatch(guide, /validation\.full/)
     }

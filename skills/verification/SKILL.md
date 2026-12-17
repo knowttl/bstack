@@ -31,7 +31,7 @@ Done when: The surface, launch command, drive harness, evidence, isolation limit
 
 Define the kit's validation contract using the [agent loop](references/fast-feedback.md#agent-loop-contract).
 The repository defines a successful run with one native suite implementation: `validation.full` runs all required suites and exits nonzero on missing suites, unexpected skips, missing prerequisites, infrastructure failures, test failures and zero tests executed per required test suite (including one empty suite beside a passing one), keeping static checks distinct from test suites and full separate from any selective command (preserving documented legitimate selective no-impact behaviour).
-Intentional test-count reductions are fine without an Archon suite inventory contract, count floor beyond nonempty, per-deletion approvals or new reporting protocol, and optional `mise.toml` task aliases delegate once to existing native commands without recursion.
+Intentional test-count reductions are fine without a suite inventory contract, count floor beyond nonempty, per-deletion approvals or new reporting protocol, and optional `mise.toml` task aliases delegate once to existing native commands without recursion.
 Identify the full command and prove conformance before enabling selective validation, keeping one source of test-selection rules.
 Write the scratch plan following `schemas/kit-plan.json` and [writing.md](references/writing.md) with the top 3-5 user-facing features (each step asserting user-visible output, not exit code alone), `coverageGate: true` when the user wants the [coverage gate](references/create.md#the-coverage-gate), and each feedback layer's command and measured time (or named prerequisite). Obtain user selection.
 
@@ -99,7 +99,7 @@ Maintain requires an applied kit (otherwise run `create`). Follow [maintain.md](
 ### Step M1: Check the kit for drift
 
 Run `node scripts/verification.mjs kit check --repo <target> --app <app> --json` and record every finding for triage.
-`kit check` checks kit drift and resolves declared native validation commands without requiring an Archon inventory contract or external observations file.
+`kit check` checks kit drift and resolves declared native validation commands without requiring a suite inventory contract or external observations file.
 When checking conformance against an approved base or candidate change, optional `--input <observations.json>` remains available on a clean checkout.
 When used, supply authenticated observations from an independent runner outside the repository rather than a repo-written file.
 

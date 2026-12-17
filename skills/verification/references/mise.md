@@ -12,7 +12,7 @@ This reference owns the portable `mise.toml` profile, the places its pins come f
 - [Scaffolding](#scaffolding)
 - [Portability invariants](#portability-invariants)
 - [Assessment record](#assessment-record)
-- [Repository-owned validation and Archon](#repository-owned-validation-and-archon)
+- [Repository-owned validation and task orchestrators](#repository-owned-validation-and-task-orchestrators)
 
 ## Ownership
 
@@ -21,8 +21,8 @@ This reference owns the portable `mise.toml` profile, the places its pins come f
 | Successful run definition (required suites, explicit nonzero exits on missing suites, unexpected skips, missing prerequisites, infrastructure failures, test failures and zero tests executed per required test suite, and existing thresholds; static checks distinct from test suites) | Project repository | Native manifest, `Makefile`, scripts |
 | Full and distinct selective native commands (preserving documented legitimate selective no-impact behaviour separately from full validation) | Project repository | Native manifest, `Makefile`, scripts, or kit `validation` declaration |
 | Optional exact tool pins and task aliases delegating once to existing native commands | Project repository, checked by bstack | Root `mise.toml`, derived from native manifests |
-| Running the registered command in the intended checkout and trusting its exit status, plus generic execution integrity, timeout, cancellation, scheduling, exact revision, command identity, clean checkout, stale-result safeguards, review, merge controls and failure diagnostics | Archon | Existing execution and delivery controls; no mise-specific wrapping, approval storage, tool parsing, trust grants, diagnostic scripts or new fallback |
-| Installing mise or host tools | Host owner | Separate approval, never bstack or Archon |
+| Running the registered command in the intended checkout and trusting its exit status, plus generic execution integrity, timeout, cancellation, scheduling, exact revision, command identity, clean checkout, stale-result safeguards, review, merge controls and failure diagnostics | Task orchestrator, when one manages delivery, otherwise the person running the command | Existing execution and delivery controls; no mise-specific wrapping, approval storage, tool parsing, trust grants, diagnostic scripts or new fallback |
+| Installing mise or host tools | Host owner | Separate approval, never bstack or a task orchestrator |
 
 ## The portable profile
 
@@ -59,7 +59,7 @@ run = "pnpm run validate"
    When it is committed, its versions must match `[tools]`.
 
 Keeping the profile free of `[settings]`, `[env]` and `[hooks]` keeps the file declarative and portable.
-Archon does not parse `mise.toml`, wrap commands in `mise` or manage mise trust grants.
+A task orchestrator, a system that assigns tasks to agents and runs validation before review and merge, does not need to parse `mise.toml`, wrap commands in `mise` or manage mise trust grants.
 
 ## Where pins come from
 
@@ -171,7 +171,7 @@ The command hashes every input before and after the read.
 A byte that changes between the two passes returns `blocked` with `changed-input`.
 The same bytes always give the same record, including the same `config_digest`.
 
-## Repository-owned validation and Archon
+## Repository-owned validation and task orchestrators
 
 The project repository defines what constitutes a successful run:
 
@@ -182,8 +182,8 @@ The project repository defines what constitutes a successful run:
 - Independent review checks that a change does not weaken tests; a nonempty but incomplete run can escape the nonempty rule, so responsibility for selection and coverage belongs in repository scripts and review.
 - Each suite keeps one native implementation. Optional `mise.toml` task aliases delegate once to existing native commands without recursion or mandatory adoption.
 
-Archon runs the registered command in the intended checkout and trusts its exit status for suite success, while keeping its generic execution integrity, timeout, cancellation, scheduling, exact revision, command identity, clean checkout, stale-result safeguards, review, merge controls and failure diagnostics.
-Archon performs no mise-specific wrapping, approval storage, tool parsing, trust grants, diagnostic scripts or new fallback, and a missing required command fails clearly.
+A task orchestrator, when one manages delivery, runs the registered command in the intended checkout and trusts its exit status for suite success, while keeping its generic execution integrity, timeout, cancellation, scheduling, exact revision, command identity, clean checkout, stale-result safeguards, review, merge controls and failure diagnostics.
+The orchestrator needs no mise-specific wrapping, approval storage, tool parsing, trust grants, diagnostic scripts or new fallback, and a missing required command fails clearly.
 
 Example of one native suite implementation in `package.json` with an optional `mise.toml` delegating once without recursion:
 

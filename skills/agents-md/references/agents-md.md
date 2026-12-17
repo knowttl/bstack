@@ -68,12 +68,13 @@ For example, with links omitted here:
 
 ```md
 Iterate with the affected-test command, `<affected command>`, defined in <defining file>.
-Outside Archon, run `<check command>` and `<full command>` when required by the project delivery policy in <defining file>.
+Without a task orchestrator, run `<check command>` and `<full command>` when required by the project delivery policy in <defining file>.
 ```
 
-For Archon projects, point Crewmates to the verification kit or native project guidance for targeted tests, inexpensive checks and selection coverage.
+A task orchestrator is a system that assigns tasks to agents and runs validation before review and merge.
+For projects delivered through one, point the agents doing tasks to the verification kit or native project guidance for targeted tests, inexpensive checks and selection coverage.
 Link to the single validation declaration in the kit or native manifest, keeping full and selective commands distinct.
-Archon owns authoritative validation: it runs the registered command in the intended checkout and trusts its exit status for suite success, with no Archon suite inventory contract or new reporting protocol required.
+The orchestrator owns authoritative validation: it runs the registered command in the intended checkout and trusts its exit status for suite success, with no suite inventory contract or new reporting protocol required.
 Flag instructions that duplicate completed runs, assign mandatory check selection to agents or copy the selection map.
 Omit undefined commands and report missing policy to the author.
 Another skill normally adds its own line when it writes its document, so do not rewrite a line it owns.
