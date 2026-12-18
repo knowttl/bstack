@@ -213,6 +213,7 @@ Read each reference only when the current step needs it, once per run unless it 
 | Adding the safety section's `AGENTS.md` pointer | `references/agents-pointer.md` |
 | The repo has or asks for optional mise pins and tasks, or `mise check` reports a finding | `references/mise.md` |
 | Planning feedback layers, proposing affected/full commands or auditing suite speed | `references/fast-feedback.md` |
+| Recording or comparing optional diagnostic-only verification performance data | `references/performance-diagnostics.md` |
 | Proposing hard constraints, rule proofs or a baseline, or running a correct pass | `references/constraints.md` |
 | Selecting slop rules for a language or banning prose comments | `references/slop-baseline.md` |
 | The product calls an outside service or API | `references/third-party.md` |
