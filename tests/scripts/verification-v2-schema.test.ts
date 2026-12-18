@@ -444,3 +444,95 @@ test('v2 enforces expected context bindings on receipts', t => {
     assert.equal(output.problems[0].code, code)
   }
 })
+
+test('v2 rejects level 1 and level 2 full receipts with reused checks', t => {
+  const reusedEntry = {
+    check: 'static',
+    reason: 'cached',
+    provenance: {
+      receipt_fingerprint: RECEIPT_FP,
+      base_sha: BASE_SHA,
+      head_sha: HEAD_SHA,
+      integrated_tree_sha: TREE_SHA,
+      inputs_fingerprint: INPUTS_FP,
+      policy_fingerprint: POLICY_FP,
+      environment_fingerprint: ENV_FP,
+      toolchain_fingerprint: TOOL_FP,
+      recorded_at: '2026-01-01T00:00:00Z'
+    }
+  }
+  for (const level of [1, 2] as const) {
+    const base = makeFullResponse(level, false)
+    const payload = {
+      ...base,
+      coverage: {
+        ...base.coverage,
+        executed: base.coverage.executed.filter(item => item.check !== 'static'),
+        reused: [reusedEntry]
+      }
+    }
+    const output = checkV2(t, payload)
+    assert.equal(output.code, 1)
+    assert.ok(output.problems.some((problem: { code: string }) => problem.code === 'unsupported-reuse'), JSON.stringify(output.problems))
+  }
+  const level2Incremental = {
+    ...makeVerifyResponse(2),
+    coverage: { ...makeVerifyResponse(2).coverage, mode: 'incremental' }
+  }
+  const incOutput = checkV2(t, level2Incremental)
+  assert.equal(incOutput.code, 1)
+  assert.ok(incOutput.problems.some((problem: { code: string }) => problem.code === 'invalid-level-mode'), JSON.stringify(incOutput.problems))
+})
+
+test('v2 rejects full-mode verify passes and full plans with omitted checks', t => {
+  const policyFallback = {
+    ...makeVerifyResponse(2),
+    policy: {
+      ...makeVerifyResponse(2).policy,
+      policy_changed: true,
+      requires_broader_verification: true
+    },
+    coverage: {
+      mode: 'full',
+      full_fallback: true,
+      selected: ['static', 'unit'],
+      executed: [
+        { check: 'static', result: 'passed', duration_ms: 10 },
+        { check: 'unit', result: 'passed', duration_ms: 20 }
+      ],
+      reused: [],
+      omitted: [{ check: 'integration', reason: 'skipped' }],
+      failed: []
+    },
+    reasons: [{ code: 'policy_changed', message: 'Policy changed, running full verification.' }]
+  }
+  const fallbackOutput = checkV2(t, policyFallback)
+  assert.equal(fallbackOutput.code, 1)
+  assert.ok(fallbackOutput.problems.some((problem: { code: string }) => problem.code === 'incomplete-full'), JSON.stringify(fallbackOutput.problems))
+
+  const level1Verify = {
+    ...makeVerifyResponse(1),
+    coverage: {
+      ...makeVerifyResponse(1).coverage,
+      omitted: [{ check: 'integration', reason: 'skipped' }]
+    }
+  }
+  const l1Output = checkV2(t, level1Verify)
+  assert.equal(l1Output.code, 1)
+  assert.ok(l1Output.problems.some((problem: { code: string }) => problem.code === 'incomplete-full'), JSON.stringify(l1Output.problems))
+
+  const fullPlanWithOmission = {
+    ...makePlanResponse(2),
+    selection: {
+      mode: 'full',
+      full_fallback: true,
+      selected: ['static', 'unit'],
+      predicted_reuse: [],
+      omitted: [{ check: 'integration', reason: 'skipped' }]
+    },
+    reasons: [{ code: 'unknown_path', message: 'Fallback to full plan.' }]
+  }
+  const planOutput = checkV2(t, fullPlanWithOmission)
+  assert.equal(planOutput.code, 1)
+  assert.ok(planOutput.problems.some((problem: { code: string }) => problem.code === 'incomplete-full'), JSON.stringify(planOutput.problems))
+})
