@@ -29,15 +29,15 @@ function parseArgs(argv) {
   const operation = argv[0]
   const options = { fresh: false, level: null, base: null, head: null, cache: null, trustedPolicy: null, policy: null }
   for (let i = 1; i < argv.length; i++) {
-    const token = argv[i]
-    if (token === '--fresh') options.fresh = true
-    else if (token === '--level') options.level = Number(argv[++i])
-    else if (token === '--base') options.base = argv[++i]
-    else if (token === '--head') options.head = argv[++i]
-    else if (token === '--cache') options.cache = argv[++i]
-    else if (token === '--trusted-policy') options.trustedPolicy = argv[++i]
-    else if (token === '--policy') options.policy = argv[++i]
-    else throw new Error(`Unknown argument: ${token}`)
+    const arg = argv[i]
+    if (arg === '--fresh') options.fresh = true
+    else if (arg === '--level') options.level = Number(argv[++i])
+    else if (arg === '--base') options.base = argv[++i]
+    else if (arg === '--head') options.head = argv[++i]
+    else if (arg === '--cache') options.cache = argv[++i]
+    else if (arg === '--trusted-policy') options.trustedPolicy = argv[++i]
+    else if (arg === '--policy') options.policy = argv[++i]
+    else throw new Error(`Unknown argument: ${arg}`)
   }
   return { operation, options }
 }
