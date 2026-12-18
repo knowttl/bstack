@@ -221,10 +221,25 @@ test('AC-1 identical_request: repeat level-3 verify reuses verified passing rece
   const { workspace, projectDir, cacheDir, baseSha } = createDisposableProject(t)
   const headSha = applyMutations(projectDir, scenario.mutations, 'identical request change')
 
+  const coldPlan = runCli(projectDir, workspace, ['plan', '--base', baseSha, '--head', headSha, '--cache', cacheDir])
+  assert.equal(coldPlan.exit, 0)
+  assert.deepEqual(coldPlan.observedExecutions, [])
+  assert.deepEqual(coldPlan.payload.prediction.reusable_candidates, [])
+
   const first = runCli(projectDir, workspace, ['verify', '--base', baseSha, '--head', headSha, '--cache', cacheDir])
   assert.equal(first.exit, 0)
   assert.deepEqual(first.payload.coverage.reused, [])
   assert.deepEqual(first.observedExecutions, ['lint', 'core', 'alpha'])
+
+  const warmPlan = runCli(projectDir, workspace, ['plan', '--base', baseSha, '--head', headSha, '--cache', cacheDir])
+  assert.equal(warmPlan.exit, 0)
+  assert.deepEqual(warmPlan.observedExecutions, [])
+  const warmPlanVerdict = oracle.validatePlan(warmPlan.payload, {
+    observedExecutions: warmPlan.observedExecutions,
+    requiredChecks: scenario.positive.required_checks
+  })
+  assert.equal(warmPlanVerdict.ok, true, JSON.stringify(warmPlanVerdict.diagnostics))
+  assert.deepEqual(warmPlan.payload.prediction.reusable_candidates, ['lint', 'core', 'alpha'])
 
   const second = runCli(projectDir, workspace, ['verify', '--base', baseSha, '--head', headSha, '--cache', cacheDir])
   assert.equal(second.exit, 0)
@@ -271,6 +286,16 @@ test('AC-1 changed_environment: environment change invalidates reuse and catches
   assert.deepEqual(strictRun.payload.coverage.reused, [])
   assert.deepEqual(strictRun.observedExecutions, strictRun.payload.coverage.executed)
   assert.notEqual(strictRun.payload.environment.digest, defaultRun.payload.environment.digest)
+  const strictVerdict = oracle.validateReceipt(strictRun.payload, {
+    expectedOperation: 'verify',
+    expectedBaseSha: baseSha,
+    expectedHeadSha: headSha,
+    requireCleanTree: true,
+    trustedMandatory: manifest.disposable_project.mandatory_checks,
+    requiredChecks: scenario.positive.required_checks,
+    observedExecutions: strictRun.observedExecutions
+  })
+  assert.equal(strictVerdict.ok, true, JSON.stringify(strictVerdict.diagnostics))
 
   const staleReuse = structuredClone(strictRun.payload)
   staleReuse.coverage.executed = []
@@ -332,6 +357,15 @@ test('AC-1 deliberate_defect: clean control passes, defective revision fails bot
   const cleanVerify = runCli(projectDir, workspace, ['verify', '--base', baseSha, '--head', baseSha, '--cache', cacheDir])
   assert.equal(cleanVerify.exit, 0)
   assert.equal(cleanVerify.payload.result, 'passed')
+  const cleanVerdict = oracle.validateReceipt(cleanVerify.payload, {
+    expectedOperation: 'verify',
+    expectedBaseSha: baseSha,
+    expectedHeadSha: baseSha,
+    requireCleanTree: true,
+    trustedMandatory: manifest.disposable_project.mandatory_checks,
+    observedExecutions: cleanVerify.observedExecutions
+  })
+  assert.equal(cleanVerdict.ok, true, JSON.stringify(cleanVerdict.diagnostics))
 
   const defectHead = applyMutations(projectDir, scenario.mutations, 'deliberate beta defect')
   const defectVerify = runCli(projectDir, workspace, ['verify', '--base', baseSha, '--head', defectHead, '--cache', cacheDir])
@@ -402,6 +436,17 @@ test('AC-1 interacting_main_update: compatible merge passes and breaking main-br
   const cleanFull = runCli(clean.projectDir, clean.workspace, ['full', '--base', cleanMain, '--head', cleanMerged, '--fresh'])
   assert.equal(cleanVerify.exit, 0)
   assert.equal(cleanFull.exit, 0)
+  const cleanVerdict = oracle.validateReceipt(cleanVerify.payload, {
+    expectedOperation: 'verify',
+    expectedBaseSha: cleanMain,
+    expectedHeadSha: cleanMerged,
+    requireCleanTree: true,
+    trustedMandatory: manifest.disposable_project.mandatory_checks,
+    requiredChecks: scenario.positive.required_checks,
+    observedExecutions: cleanVerify.observedExecutions,
+    freshFullResult: cleanFull.payload.result
+  })
+  assert.equal(cleanVerdict.ok, true, JSON.stringify(cleanVerdict.diagnostics))
 
   const breaking = createDisposableProject(t)
   git(breaking.projectDir, 'checkout', '-qb', 'feature')
@@ -424,4 +469,19 @@ test('AC-1 interacting_main_update: compatible merge passes and breaking main-br
   assert.equal(mergedFull.exit, 1)
   assert.ok(mergedVerify.payload.coverage.failed.includes(scenario.seeded_negative.expected_failing_check))
   assert.ok(mergedFull.payload.coverage.failed.includes(scenario.seeded_negative.expected_failing_check))
+
+  const forgedPass = structuredClone(mergedVerify.payload)
+  forgedPass.result = 'passed'
+  forgedPass.coverage.failed = []
+  const rejected = oracle.validateReceipt(forgedPass, {
+    expectedOperation: 'verify',
+    expectedBaseSha: breakingMain,
+    expectedHeadSha: breakingMerged,
+    freshFullResult: mergedFull.payload.result
+  })
+  assert.equal(rejected.ok, false)
+  assert.ok(
+    rejected.diagnostics.some(d => d.code === scenario.seeded_negative.expected_rejection_code),
+    JSON.stringify(rejected.diagnostics)
+  )
 })
