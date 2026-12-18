@@ -1,0 +1,5 @@
+{
+  "base_price": 100,
+  "tax_rate": 0.05,
+  "expected_label": "$105.00"
+}

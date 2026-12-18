@@ -1,0 +1,105 @@
+{
+  "suite": "ac2-fault-controls",
+  "acceptance_criterion": "AC-2",
+  "controls": [
+    {
+      "id": "malformed_evidence",
+      "category": "malformed",
+      "cases": [
+        { "name": "corrupt_json", "expected_code": "malformed-evidence" },
+        { "name": "missing_sections", "expected_code": "malformed-evidence" },
+        { "name": "camel_case_keys", "expected_code": "malformed-evidence" },
+        { "name": "zero_sha", "expected_code": "malformed-evidence" }
+      ]
+    },
+    {
+      "id": "incomplete_evidence",
+      "category": "incomplete",
+      "cases": [
+        { "name": "missing_selected_execution", "expected_code": "unsafe-skip" },
+        { "name": "non_passing_missing_skip_reason", "expected_code": "incomplete-evidence" },
+        { "name": "full_omits_suite_check", "expected_code": "incomplete-evidence" },
+        { "name": "unselected_execution", "expected_code": "incomplete-evidence" }
+      ]
+    },
+    {
+      "id": "failed_evidence",
+      "category": "failed",
+      "cases": [
+        { "name": "passed_with_failed_checks", "expected_code": "failed-evidence" },
+        { "name": "reuse_prior_failed_receipt", "expected_code": "failed-evidence" }
+      ]
+    },
+    {
+      "id": "interrupted_evidence",
+      "category": "interrupted",
+      "cases": [
+        { "name": "completed_false", "expected_code": "interrupted-evidence" },
+        { "name": "truncated_receipt_file", "expected_code": "malformed-evidence" }
+      ]
+    },
+    {
+      "id": "untrusted_evidence",
+      "category": "untrusted",
+      "cases": [
+        { "name": "receipt_inside_repo", "expected_code": "untrusted-evidence" },
+        { "name": "unknown_producer", "expected_code": "untrusted-evidence" },
+        { "name": "forged_reuse_reference", "expected_code": "untrusted-evidence" },
+        { "name": "plan_as_pass_evidence", "expected_code": "plan-not-evidence" }
+      ]
+    },
+    {
+      "id": "stale_evidence",
+      "category": "stale",
+      "cases": [
+        { "name": "stale_head_sha", "expected_code": "stale-evidence" },
+        { "name": "stale_base_sha", "expected_code": "stale-evidence" },
+        { "name": "dirty_working_tree", "expected_code": "stale-evidence" },
+        { "name": "policy_digest_drift", "expected_code": "stale-evidence" },
+        { "name": "environment_digest_drift", "expected_code": "stale-evidence" }
+      ]
+    },
+    {
+      "id": "mandatory_fresh",
+      "category": "mandatory_fresh",
+      "cases": [
+        { "name": "fresh_override_reused_checks", "expected_code": "fresh-required" },
+        { "name": "fresh_override_missing_flag", "expected_code": "fresh-required" }
+      ]
+    },
+    {
+      "id": "concurrent_equivalent_requests",
+      "category": "concurrency",
+      "parallel_count": 4,
+      "expect_atomic_valid_receipts": true
+    },
+    {
+      "id": "concurrent_distinct_requests",
+      "category": "concurrency",
+      "expect_no_cross_contamination": true
+    },
+    {
+      "id": "legacy_full_commands",
+      "category": "legacy_full",
+      "command": "node legacy-full.mjs",
+      "expected_checks": ["lint", "core", "alpha", "beta", "integration"],
+      "reject_reuse_at_level_1": "unsafe-reuse"
+    },
+    {
+      "id": "v1_compatibility",
+      "category": "v1_compat",
+      "v1_schema": "skills/verification/schemas/validation-evidence.schema.json",
+      "v2_rejects_v1_code": "version-mismatch"
+    },
+    {
+      "id": "unsafe_optimization_rejection",
+      "category": "unsafe_optimization",
+      "cases": [
+        { "name": "filtered_full", "expected_code": "filtered-full" },
+        { "name": "silent_skip_pass", "expected_code": "unsafe-skip" },
+        { "name": "unobserved_execution_claim", "expected_code": "unobserved-execution" },
+        { "name": "reuse_at_level_2", "expected_code": "unsafe-reuse" }
+      ]
+    }
+  ]
+}
