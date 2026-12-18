@@ -48,14 +48,14 @@ function parseCli(argv) {
     seedInvalid: ''
   }
   for (let index = 0; index < argv.length; index++) {
-    const token = argv[index]
-    if (token === '--repo') args.repo = resolve(argv[++index] ?? '')
-    else if (token === '--request') args.request = resolve(argv[++index] ?? '')
-    else if (token === '--level') args.level = Number(argv[++index])
-    else if (token === '--cache') args.cache = resolve(argv[++index] ?? '')
-    else if (token === '--policy-changed') args.policyChanged = true
-    else if (token === '--seed-invalid') args.seedInvalid = argv[++index] ?? ''
-    else throw new Error(`Unknown argument: ${token}`)
+    const flag = argv[index]
+    if (flag === '--repo') args.repo = resolve(argv[++index] ?? '')
+    else if (flag === '--request') args.request = resolve(argv[++index] ?? '')
+    else if (flag === '--level') args.level = Number(argv[++index])
+    else if (flag === '--cache') args.cache = resolve(argv[++index] ?? '')
+    else if (flag === '--policy-changed') args.policyChanged = true
+    else if (flag === '--seed-invalid') args.seedInvalid = argv[++index] ?? ''
+    else throw new Error(`Unknown argument: ${flag}`)
   }
   if (!args.request) throw new Error('Missing required --request <json-file> argument.')
   if (![1, 2, 3].includes(args.level)) throw new Error(`Invalid --level: ${args.level}. Expected 1, 2, or 3.`)
