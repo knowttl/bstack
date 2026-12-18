@@ -162,9 +162,16 @@ function parseTapWorker(raw: string) {
   return { body: lines.slice(start, end), counts }
 }
 
+type WorkerPart = { raw: string; suites: string[]; exitCode: number }
+
+function safeDuration(value: unknown) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0
+}
+
 function suiteProblems(rawParts: string[], suiteNames: string[]) {
   const active = new Set<string>()
   const skips: string[] = []
+  const failingFiles = new Set<string>()
   for (const line of rawParts.join('\n').split('\n')) {
     if (!line) continue
     let event: ReporterEvent
@@ -175,59 +182,94 @@ function suiteProblems(rawParts: string[], suiteNames: string[]) {
     const placeholder = type === 'test:pass' && event.nesting === 0 && name.replaceAll('\\', '/') === file
     if (skipped || kind !== 'suite' && !placeholder) active.add(file)
     if (skipped && !allowedSkips.some(({ when, tests }) => when && tests[file]?.includes(name))) {
+      failingFiles.add(file)
       skips.push(`Unexpected skip in ${file}: ${name}${typeof skip === 'string' && skip ? ` (${skip})` : ''}`)
     }
   }
-  return [...suiteNames.filter(name => !active.has(name)).map(name => `Test file ran no tests: ${name}`), ...skips]
+  const emptyFiles = suiteNames.filter(name => !active.has(name))
+  for (const name of emptyFiles) failingFiles.add(name)
+  return {
+    messages: [...emptyFiles.map(name => `Test file ran no tests: ${name}`), ...skips],
+    failingFiles
+  }
 }
 
-function buildMergedEvents(rawParts: string[], suiteNames: string[], totalDurationMs: number, overallSuccess: boolean) {
+function buildMergedEvents(
+  workerParts: WorkerPart[],
+  suiteNames: string[],
+  totalDurationMs: number,
+  overallSuccess: boolean,
+  failingFiles: ReadonlySet<string> = new Set()
+) {
   const events: ReporterEvent[] = []
   const byFile = new Map<string, { tests: number; failed: number; passed: number; cancelled: number; skipped: number; todo: number; topLevel: number; suites: number; durationMs: number; success: boolean }>()
   for (const name of suiteNames) {
-    byFile.set(name, { tests: 0, failed: 0, passed: 0, cancelled: 0, skipped: 0, todo: 0, topLevel: 0, suites: 0, durationMs: 0, success: true })
+    byFile.set(name, { tests: 0, failed: 0, passed: 0, cancelled: 0, skipped: 0, todo: 0, topLevel: 0, suites: 0, durationMs: 0, success: !failingFiles.has(name) })
   }
   const totals = { tests: 0, failed: 0, passed: 0, cancelled: 0, skipped: 0, todo: 0, topLevel: 0, suites: 0 }
   let workerSummarySuccess = true
-  for (const raw of rawParts) {
-    for (const line of raw.split('\n')) {
+  for (const part of workerParts) {
+    let sawWorkerSummary = false
+    let parseError = false
+    const seenLines = new Set<string>()
+    for (const line of part.raw.split('\n')) {
       if (!line) continue
       let parsed: ReporterEvent
-      try { parsed = JSON.parse(line) as ReporterEvent } catch { continue }
+      try { parsed = JSON.parse(line) as ReporterEvent } catch {
+        parseError = true
+        continue
+      }
       if (parsed.type === 'test:summary') {
         if (parsed.file === null && parsed.counts) {
-          totals.tests += parsed.counts.tests ?? 0
-          totals.failed += parsed.counts.failed ?? 0
-          totals.passed += parsed.counts.passed ?? 0
-          totals.cancelled += parsed.counts.cancelled ?? 0
-          totals.skipped += parsed.counts.skipped ?? 0
-          totals.todo += parsed.counts.todo ?? 0
-          totals.topLevel += parsed.counts.topLevel ?? 0
-          totals.suites += parsed.counts.suites ?? 0
+          if (!sawWorkerSummary) {
+            totals.tests += parsed.counts.tests ?? 0
+            totals.failed += parsed.counts.failed ?? 0
+            totals.passed += parsed.counts.passed ?? 0
+            totals.cancelled += parsed.counts.cancelled ?? 0
+            totals.skipped += parsed.counts.skipped ?? 0
+            totals.todo += parsed.counts.todo ?? 0
+            totals.topLevel += parsed.counts.topLevel ?? 0
+            totals.suites += parsed.counts.suites ?? 0
+            sawWorkerSummary = true
+          }
           if (!parsed.success) workerSummarySuccess = false
         }
         continue
       }
+      if (seenLines.has(line)) continue
+      seenLines.add(line)
       events.push(parsed)
       if (parsed.file && byFile.has(parsed.file)) {
         const entry = byFile.get(parsed.file)!
         if (parsed.type === 'test:pass' || parsed.type === 'test:fail') {
-          entry.tests++
           if (parsed.nesting === 0) {
             entry.topLevel++
-            entry.durationMs += parsed.duration_ms ?? 0
+            entry.durationMs += safeDuration(parsed.duration_ms)
           }
-          if (parsed.type === 'test:fail') {
-            entry.failed++
-            entry.success = false
-          } else if (parsed.skip !== undefined && parsed.skip !== false) {
-            entry.skipped++
-          } else if (parsed.todo !== undefined && parsed.todo !== false) {
-            entry.todo++
+          if (parsed.kind === 'suite') {
+            entry.suites++
+            if (parsed.type === 'test:fail') entry.success = false
           } else {
-            entry.passed++
+            entry.tests++
+            if (parsed.type === 'test:fail') {
+              entry.failed++
+              entry.success = false
+            } else if (parsed.skip !== undefined && parsed.skip !== false) {
+              entry.skipped++
+            } else if (parsed.todo !== undefined && parsed.todo !== false) {
+              entry.todo++
+            } else {
+              entry.passed++
+            }
           }
         }
+      }
+    }
+    if (parseError || !sawWorkerSummary || part.exitCode !== 0 && part.suites.every(name => byFile.get(name)?.success)) {
+      workerSummarySuccess = false
+      for (const name of part.suites) {
+        const entry = byFile.get(name)
+        if (entry) entry.success = false
       }
     }
   }
@@ -255,9 +297,12 @@ function buildMergedEvents(rawParts: string[], suiteNames: string[], totalDurati
     file: null,
     counts: totals,
     success: overallSuccess && workerSummarySuccess,
-    duration_ms: totalDurationMs
+    duration_ms: safeDuration(totalDurationMs)
   })
-  return events.map(event => JSON.stringify(event)).join('\n') + '\n'
+  return {
+    text: events.map(event => JSON.stringify(event)).join('\n') + '\n',
+    byFile
+  }
 }
 
 try {
@@ -388,11 +433,13 @@ try {
   }, loadSampleIntervalMs)
   loadSampler.unref()
   let mergedEventsText = ''
+  const measuredTotals = new Map<string, number>()
   const eventsBase = capture ?? join(runTmpDir, 'run')
   const rejectProblems = (rawParts: string[]) => {
     const problems = suiteProblems(rawParts, files.map(suiteName))
-    for (const problem of problems) console.error(problem)
-    if (problems.length && process.exitCode === 0) process.exitCode = 1
+    for (const problem of problems.messages) console.error(problem)
+    if (problems.messages.length && process.exitCode === 0) process.exitCode = 1
+    return problems
   }
   try {
     if (workerCount === 1) {
@@ -413,9 +460,17 @@ try {
       const saved = transcript ? finished(transcript).catch(error => { child.kill(); throw error }) : Promise.resolve()
       process.exitCode = (await Promise.all([completion, saved]))[0]
       const rawEvents = await readFile(`${eventsBase}.events`, 'utf8').catch(() => '')
-      rejectProblems([rawEvents])
-      if (capture) {
-        mergedEventsText = buildMergedEvents([rawEvents], files.map(suiteName), performance.now() - startedAt, process.exitCode === 0)
+      const problems = rejectProblems([rawEvents])
+      if (capture || !args.length) {
+        const merged = buildMergedEvents(
+          [{ raw: rawEvents, suites: files.map(suiteName), exitCode: process.exitCode ?? 1 }],
+          files.map(suiteName),
+          performance.now() - startedAt,
+          process.exitCode === 0,
+          problems.failingFiles
+        )
+        mergedEventsText = merged.text
+        for (const [name, entry] of merged.byFile) measuredTotals.set(name, entry.durationMs)
       }
     } else {
       const batches: string[][] = []
@@ -447,12 +502,13 @@ try {
       emit('TAP version 13\n')
       let rootIndex = 0
       const totalCounts: TapCounts = { tests: 0, suites: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0 }
-      const workerEventPaths: string[] = []
+      const workerRecords: { eventPath: string; suites: string[]; exitCode: number }[] = []
       const codes: number[] = []
       let nextBatch = 0
       const runBatch = (batch: string[], index: number) => new Promise<number>((resolveCode, reject) => {
         const eventPath = `${eventsBase}.worker-${index}.events`
-        workerEventPaths.push(eventPath)
+        const record = { eventPath, suites: batch.map(suiteName), exitCode: 1 }
+        workerRecords.push(record)
         const runnerArgs = ['--test', '--test-isolation=none', '--test-reporter=tap', '--test-reporter-destination=stdout',
           `--test-reporter=${join(root, 'scripts', 'test-reporter.ts')}`, `--test-reporter-destination=${eventPath}`, ...batch.map(path => relative(root, path))]
         const child = spawn(process.execPath, runnerArgs, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: workerEnv })
@@ -474,7 +530,8 @@ try {
           totalCounts.cancelled += parsed.counts.cancelled
           totalCounts.skipped += parsed.counts.skipped
           totalCounts.todo += parsed.counts.todo
-          resolveCode(code ?? 1)
+          record.exitCode = code ?? 1
+          resolveCode(record.exitCode)
         })
       })
       await Promise.all(Array.from({ length: Math.min(workerCount, batches.length) }, async () => {
@@ -488,18 +545,23 @@ try {
       transcript?.end()
       if (transcript) await finished(transcript)
       process.exitCode = codes.find(code => code !== 0) ?? 0
-      const rawParts = await Promise.all(workerEventPaths.map(path => readFile(path, 'utf8').catch(() => '')))
-      await Promise.all(workerEventPaths.map(path => rm(path, { force: true })))
-      rejectProblems(rawParts)
-      if (capture) {
-        mergedEventsText = buildMergedEvents(rawParts, files.map(suiteName), elapsedMs, process.exitCode === 0)
+      const workerParts: WorkerPart[] = await Promise.all(workerRecords.map(async record => ({
+        raw: await readFile(record.eventPath, 'utf8').catch(() => ''),
+        suites: record.suites,
+        exitCode: record.exitCode
+      })))
+      await Promise.all(workerRecords.map(record => rm(record.eventPath, { force: true })))
+      const problems = rejectProblems(workerParts.map(part => part.raw))
+      if (capture || !args.length) {
+        const merged = buildMergedEvents(workerParts, files.map(suiteName), elapsedMs, process.exitCode === 0, problems.failingFiles)
+        mergedEventsText = merged.text
+        for (const [name, entry] of merged.byFile) measuredTotals.set(name, entry.durationMs)
       }
     }
   } finally {
     clearInterval(loadSampler)
     await rm(runTmpDir, { recursive: true, force: true })
   }
-  const measuredTotals = new Map<string, number>()
   if (capture) {
     const output = redactEvidence(await readFile(`${capture}.tap`, 'utf8'))
     const events = redactEvidence(mergedEventsText)
@@ -511,15 +573,6 @@ try {
       suites: files.map(path => relative(root, path).replaceAll('\\', '/')),
       outputSha256: evidence.hash(output), eventsSha256: evidence.hash(events) }, null, 2) + '\n')
     const measured: Record<string, number> = { ...cachedTimings }
-    for (const line of events.split('\n')) {
-      if (!line) continue
-      try {
-        const event = JSON.parse(line) as { type?: string; nesting?: number; file?: string; duration_ms?: number }
-        if (event.type === 'test:pass' && event.nesting === 0 && event.file && typeof event.duration_ms === 'number') {
-          measuredTotals.set(event.file, (measuredTotals.get(event.file) ?? 0) + event.duration_ms)
-        }
-      } catch {}
-    }
     for (const [name, duration] of measuredTotals) measured[name] = Math.round(duration)
     await writeFile(timingsPath, JSON.stringify(measured, null, 2) + '\n').catch(() => {})
   }
