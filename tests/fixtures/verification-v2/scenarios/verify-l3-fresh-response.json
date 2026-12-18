@@ -1,0 +1,69 @@
+{
+  "schema_version": 2,
+  "message_type": "response",
+  "operation": "verify",
+  "fresh": true,
+  "level": 3,
+  "workload": "default",
+  "revision": {
+    "base_sha": "1111111111111111111111111111111111111111",
+    "head_sha": "2222222222222222222222222222222222222222",
+    "integrated_tree_sha": "3333333333333333333333333333333333333333"
+  },
+  "policy": {
+    "policy_source": "trusted_base",
+    "policy_fingerprint": "b222222222222222222222222222222222222222222222222222222222222222",
+    "policy_changed": false,
+    "requires_broader_verification": false,
+    "mandatory_checks": ["static"],
+    "protected_paths": ["package.json"]
+  },
+  "environment": {
+    "os": "linux",
+    "arch": "x64",
+    "environment_fingerprint": "c333333333333333333333333333333333333333333333333333333333333333"
+  },
+  "toolchain": {
+    "runtime": "node-v24.14.0",
+    "runner": "bstack-verification-v2-reference-runner@2.0.0",
+    "toolchain_fingerprint": "d444444444444444444444444444444444444444444444444444444444444444"
+  },
+  "fingerprints": {
+    "inputs_fingerprint": "a111111111111111111111111111111111111111111111111111111111111111",
+    "policy_fingerprint": "b222222222222222222222222222222222222222222222222222222222222222",
+    "environment_fingerprint": "c333333333333333333333333333333333333333333333333333333333333333",
+    "toolchain_fingerprint": "d444444444444444444444444444444444444444444444444444444444444444",
+    "receipt_fingerprint": "e555555555555555555555555555555555555555555555555555555555555555"
+  },
+  "trust": {
+    "status": "trusted",
+    "authority": "project_runner",
+    "policy_verified": true
+  },
+  "coverage": {
+    "mode": "selective",
+    "full_fallback": false,
+    "selected": ["static", "unit"],
+    "executed": [
+      { "check": "static", "result": "passed", "duration_ms": 10 },
+      { "check": "unit", "result": "passed", "duration_ms": 22, "tests_executed": 2 }
+    ],
+    "reused": [],
+    "omitted": [
+      { "check": "integration", "reason": "unaffected" }
+    ],
+    "failed": []
+  },
+  "duration_ms": 34,
+  "result": "passed",
+  "reasons": [
+    {
+      "code": "selective_route_selection",
+      "message": "Selected static, unit from changed_paths."
+    },
+    {
+      "code": "fresh_requested",
+      "message": "Fresh execution requested; reuse bypassed."
+    }
+  ]
+}

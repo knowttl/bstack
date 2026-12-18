@@ -1,0 +1,65 @@
+{
+  "schema_version": 2,
+  "message_type": "response",
+  "operation": "full",
+  "fresh": true,
+  "level": 1,
+  "workload": "default",
+  "revision": {
+    "base_sha": "1111111111111111111111111111111111111111",
+    "head_sha": "2222222222222222222222222222222222222222",
+    "integrated_tree_sha": "3333333333333333333333333333333333333333"
+  },
+  "policy": {
+    "policy_source": "trusted_base",
+    "policy_fingerprint": "b222222222222222222222222222222222222222222222222222222222222222",
+    "policy_changed": false,
+    "requires_broader_verification": false,
+    "mandatory_checks": ["static"],
+    "protected_paths": ["package.json"]
+  },
+  "environment": {
+    "os": "linux",
+    "arch": "x64",
+    "environment_fingerprint": "c333333333333333333333333333333333333333333333333333333333333333"
+  },
+  "toolchain": {
+    "runtime": "node-v24.14.0",
+    "runner": "bstack-verification-v2-reference-runner@2.0.0",
+    "toolchain_fingerprint": "d444444444444444444444444444444444444444444444444444444444444444"
+  },
+  "fingerprints": {
+    "inputs_fingerprint": "a111111111111111111111111111111111111111111111111111111111111111",
+    "policy_fingerprint": "b222222222222222222222222222222222222222222222222222222222222222",
+    "environment_fingerprint": "c333333333333333333333333333333333333333333333333333333333333333",
+    "toolchain_fingerprint": "d444444444444444444444444444444444444444444444444444444444444444",
+    "receipt_fingerprint": "e555555555555555555555555555555555555555555555555555555555555555"
+  },
+  "trust": {
+    "status": "trusted",
+    "authority": "project_runner",
+    "policy_verified": true
+  },
+  "coverage": {
+    "mode": "full",
+    "full_fallback": false,
+    "selected": ["static", "unit"],
+    "executed": [
+      { "check": "static", "result": "passed", "duration_ms": 10 },
+      { "check": "unit", "result": "passed", "duration_ms": 20, "tests_executed": 2 }
+    ],
+    "reused": [],
+    "omitted": [
+      { "check": "integration", "reason": "unaffected" }
+    ],
+    "failed": []
+  },
+  "duration_ms": 32,
+  "result": "passed",
+  "reasons": [
+    {
+      "code": "full_operation",
+      "message": "Full operation executes all checks without omission."
+    }
+  ]
+}

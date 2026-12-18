@@ -13,7 +13,7 @@
     "schemas": [
       "baseline.schema.json", "change-set.schema.json", "check-plan.json", "evidence.schema.json", "findings.schema.json",
       "kit-plan.json", "mise-assessment.schema.json", "mise-plan.json", "probe-record.json", "probe-spec.json", "project.schema.json", "resume-state.schema.json",
-      "validation-evidence.schema.json"
+      "validation-evidence.schema.json", "verification-v2.schema.json"
     ],
     "assets": ["map-coverage.mjs", "smol-toml-LICENSE.txt"],
     "references": [

@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "message_type": "request",
+  "operation": "plan",
+  "workload": "default",
+  "revision": {
+    "base_sha": "1111111111111111111111111111111111111111",
+    "head_sha": "2222222222222222222222222222222222222222",
+    "integrated_tree_sha": "3333333333333333333333333333333333333333"
+  },
+  "policy": {
+    "policy_source": "trusted_base",
+    "policy_fingerprint": "b222222222222222222222222222222222222222222222222222222222222222",
+    "mandatory_checks": ["static"],
+    "protected_paths": ["package.json"]
+  },
+  "changed_paths": ["src/math.mjs"]
+}

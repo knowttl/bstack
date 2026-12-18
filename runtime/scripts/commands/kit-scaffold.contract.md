@@ -93,3 +93,26 @@ Use `failed` for a check failure and `blocked` when required validation cannot r
 Optional `reports` entries reference CTRF, JUnit or native output by `format` and `path`, including a Heavy failure receipt as a native report.
 
 The [record validator](../lib/validation-evidence.ts) checks relationships between fields beyond the schema subset for callers that opt into structured evidence or optional `kit check --input` captures.
+
+### Native verification version 2 (opt-in)
+
+The opt-in version 2 contract lives alongside unchanged version 1 validation and uses `schema_version: 2` in the [verification version 2 schema](../../schemas/verification-v2.schema.json) (packaged at `skills/verification/schemas/verification-v2.schema.json`).
+All request and response payloads use strict JSON `snake_case` with no undeclared fields, discriminated by `operation` (`capabilities`, `plan`, `verify`, `full`) and `message_type` (`request`, `response`).
+Capability levels are explicit: level `1` (`basic`, requiring `capabilities` and `full`), level `2` (`selective`, adding `plan` and `verify` without reuse), and level `3` (`incremental`, allowing proven check reuse).
+A boolean `fresh` override is valid only on `verify` and `full` requests and receipts (never on `capabilities` or `plan`); when `fresh` is `true`, no check may be reused.
+`plan` predicts selection and optional level 3 reuse without executing checks and can never report `passed`.
+
+`verify` and `full` receipts bind `workload`, `revision` (`base_sha`, `head_sha`, `integrated_tree_sha`), `environment`, `toolchain`, `coverage`, `policy`, `fingerprints`, `trust`, `duration_ms`, `result` and `reasons`.
+Every reused check must carry `provenance` whose `inputs_fingerprint`, `policy_fingerprint`, `environment_fingerprint` and `toolchain_fingerprint` match the receipt fingerprints.
+`blocked`, `unsupported` and fallback responses must include explicit `reasons`.
+An `unsupported`, `blocked`, `untrusted` or `uncertain` status, or an unverified policy (`policy_verified: false`), never grants a `passed` result.
+The [version 2 validator](../lib/verification-v2.ts) enforces these semantic and provenance invariants beyond the JSON Schema structure.
+
+Onboarding is incremental and project owned:
+
+- Module, dependency and runtime selection remain project owned; keep generation deterministic and keep full commands simple.
+- Roll back to version 1 or full-only validation at any time without breaking existing commands or kits.
+- Policy changes and protected-path edits require trusted broader verification (full mode with `full_fallback: true` on `verify` and zero reused checks).
+- Prove selective and incremental optimisations with fresh same-revision comparisons and seeded faults before relying on them.
+- The coordinator remains responsible for evidence validation and coordination, and independent review still runs after required verification.
+- Adopting version 2 requires no live activation and introduces no new roles, public release changes, installation steps or consumer edits.
