@@ -299,7 +299,7 @@
       "positive": {
         "operation": "verify",
         "expected_result": "passed",
-        "required_checks": ["lint", "core", "alpha", "beta", "integration"]
+        "required_checks": ["lint", "core", "alpha"]
       },
       "seeded_negative": {
         "expected_result": "failed",

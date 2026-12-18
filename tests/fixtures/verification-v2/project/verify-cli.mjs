@@ -274,7 +274,7 @@ function main() {
   const environment = collectEnvironment(effectivePolicy.environment_keys ?? [])
   const selection = selectChecks(operation, level, inputs, effectivePolicy, policyChanged)
   const cacheKey = sha256(JSON.stringify({
-    operation,
+    operation: operation === 'plan' ? 'verify' : operation,
     level,
     base_sha: inputs.base_sha,
     head_sha: inputs.head_sha,
