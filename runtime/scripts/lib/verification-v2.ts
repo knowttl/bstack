@@ -385,8 +385,17 @@ function validatePlanResponse(record: PlanResponse, problems: Problem[]) {
   const add = (code: string, path: string, message: string) => problems.push({ code, path, message, fix: SCHEMA_FIX })
   const selectedSet = new Set(record.selection.selected)
   const mandatorySet = new Set(record.policy.mandatory_checks)
+  if (record.level === 1 && record.selection.mode !== 'full') {
+    add('invalid-level-mode', '$/selection/mode', 'Level 1 plan must use full mode.')
+  }
+  if (record.level === 2 && record.selection.mode === 'incremental') {
+    add('invalid-level-mode', '$/selection/mode', 'Level 2 plan cannot use incremental mode.')
+  }
   if (record.level < 3 && record.selection.predicted_reuse.length > 0) {
     add('unsupported-reuse', '$/selection/predicted_reuse', 'Levels below 3 cannot predict reused checks.')
+  }
+  if (record.result === 'planned' && record.selection.mode === 'full' && record.selection.omitted.length > 0) {
+    add('incomplete-full', '$/selection/omitted', 'Full plan cannot omit checks.')
   }
   for (const [index, check] of record.selection.predicted_reuse.entries()) {
     if (!selectedSet.has(check)) {
@@ -452,24 +461,25 @@ function validateReceiptResponse(record: VerifyResponse | FullResponse, problems
     if (record.coverage.full_fallback !== false) {
       add('invalid-full-mode', '$/coverage/full_fallback', 'Full operation must report full_fallback as false.')
     }
-    if (record.result === 'passed' && record.coverage.omitted.length > 0) {
-      add('incomplete-full', '$/coverage/omitted', 'Full pass cannot omit checks.')
+  } else if (record.coverage.full_fallback) {
+    if (record.coverage.mode !== 'full') {
+      add('invalid-fallback', '$/coverage/full_fallback', 'Fallback verify receipt must report full coverage mode.')
     }
-  } else {
-    if (record.coverage.full_fallback) {
-      if (record.coverage.mode !== 'full') {
-        add('invalid-fallback', '$/coverage/full_fallback', 'Fallback verify receipt must report full coverage mode.')
-      }
-      if (record.reasons.length === 0) {
-        add('invalid-fallback', '$/reasons', 'Fallback verify receipt must include at least one reason.')
-      }
+    if (record.reasons.length === 0) {
+      add('invalid-fallback', '$/reasons', 'Fallback verify receipt must include at least one reason.')
     }
-    if (record.level === 1 && (record.coverage.mode !== 'full' || record.coverage.reused.length > 0)) {
-      add('invalid-level-mode', record.coverage.mode !== 'full' ? '$/coverage/mode' : '$/coverage/reused', 'Level 1 verify receipt must run in full mode without reuse.')
-    }
-    if (record.level === 2 && record.coverage.reused.length > 0) {
-      add('unsupported-reuse', '$/coverage/reused', 'Level 2 verify receipt cannot reuse checks.')
-    }
+  }
+  if (record.level === 1 && record.coverage.mode !== 'full') {
+    add('invalid-level-mode', '$/coverage/mode', 'Level 1 receipt must run in full mode.')
+  }
+  if (record.level === 2 && record.coverage.mode === 'incremental') {
+    add('invalid-level-mode', '$/coverage/mode', 'Level 2 receipt cannot run in incremental mode.')
+  }
+  if (record.level < 3 && record.coverage.reused.length > 0) {
+    add('unsupported-reuse', '$/coverage/reused', 'Levels below 3 cannot reuse checks.')
+  }
+  if (record.result === 'passed' && record.coverage.mode === 'full' && record.coverage.omitted.length > 0) {
+    add('incomplete-full', '$/coverage/omitted', 'Full pass cannot omit checks.')
   }
   if (record.fresh && record.coverage.reused.length > 0) {
     add('fresh-reuse-violation', '$/coverage/reused', 'Fresh verification cannot reuse checks.')
