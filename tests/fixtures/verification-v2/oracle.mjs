@@ -139,6 +139,18 @@ export function validatePlan(payload, context = {}) {
       }
     }
   }
+  if (Array.isArray(context.excludedChecks) && isPlainObject(payload.prediction) && isStringArray(payload.prediction.selected)) {
+    for (const excluded of context.excludedChecks) {
+      if (payload.prediction.selected.includes(excluded)) {
+        diagnostics.push({
+          code: 'excluded-check-selected',
+          path: '$/prediction/selected',
+          message: `Plan selected excluded check: ${excluded}.`,
+          fix: 'Exclude unaffected checks from prediction.selected when selective pruning applies.'
+        })
+      }
+    }
+  }
   if (context.requireFullFallback && payload.prediction?.full_fallback !== true) {
     diagnostics.push({
       code: 'missing-fallback',
@@ -644,6 +656,13 @@ export function validateReceipt(receipt, context = {}) {
       path: '$/result',
       message: `Receipt claimed passed, but fresh full execution on the identical revision returned ${context.freshFullResult}.`,
       fix: 'Selective or incremental verification must never pass when fresh full fails.'
+    })
+  } else if (context.freshFullResult === 'passed' && receipt.result === 'failed') {
+    diagnostics.push({
+      code: 'fresh-full-mismatch',
+      path: '$/result',
+      message: 'Receipt claimed failed, but fresh full execution on the identical revision returned passed.',
+      fix: 'Investigate flaky or misconfigured selective verification so failing receipts agree with fresh full execution.'
     })
   }
 
