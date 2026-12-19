@@ -44,7 +44,8 @@ The claims of every registered document are judged by reading the whole current 
 4. For each registered README, check its instructions and factual claims against current commands, configuration and behaviour.
    For each registered vision, compare its purpose, users and non-goals with current behaviour and approved intent; report mismatches for `/vision` without deciding a new purpose.
    For every other registered document, compare its claims with their current repository evidence and name its owning mode or manual correction when no skill owns it.
-5. Cite document and repository `path:line` evidence for every drift item, and word it as a count and a mode, for example `3 new terms in packages/billing - run /glossary maintain`.
+5. Check `docs/` against the standard layout in the pointer guide and flag committed PR-only screenshots/assets (such as `docs/evidence/`), one-off scratch analyses, or hand-written file/field catalogs for manual cleanup.
+6. Cite document and repository `path:line` evidence for every drift item, and word it as a count and a mode, for example `3 new terms in packages/billing - run /glossary maintain`.
    Record each document as current, drifted or unchecked, naming any inaccessible evidence and unreviewed repository areas.
 
 Do not define a term, choose a meaning or edit a boundary here.

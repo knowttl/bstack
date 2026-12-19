@@ -11,7 +11,7 @@ Its procedure starts no other skill; a follow-up skill runs only from the closin
 Resolve the target before proceeding: an existing repo is passed as `--repo`, and an existing directory that is not a Git repo is passed as `--workspace`.
 
 This skill creates the root `AGENTS.md` when the project has none and maintains it when it has one.
-The file holds pointers to the project's rules, evidence requirements and maintained check commands, never full copies of them.
+The file is a lean three-tier operating briefing: it keeps irreversible turn-1 guardrails, exact check and test commands, a compact area routing table, and the concise Pull requests and Documentation rules inline, while pointing to repo-local sources for deeper rules and evidence requirements rather than copying them.
 Every other skill adds only the one line for what it wrote; this skill owns the file, its structure, the `CLAUDE.md` merge and the pointer audit.
 It measures the size of the instructions an agent loads and audits the content of distinct nested instruction files for review only, editing a line there only when the user selects it, reports `CLAUDE.local.md` as possible shadowing without editing it, and inspects and reports nothing outside the selected repo, including ancestor directories and user profiles.
 It removes a `CLAUDE.md` only after rechecking the host's official loading documentation and getting the author's approval.
@@ -73,14 +73,15 @@ Done when: Each candidate has a decision to merge, keep or leave, the host check
 
 ### Step 4: Draft AGENTS.md
 
-Draft the complete root file in scratch following the pointer shape in the [pointer guide](references/agents-pointer.md), keeping the lines other skills added and the author's order.
-Add pointers only for sources that exist, and word each as one sentence saying when an agent should use the source.
+Draft the complete root file in scratch following the three-tier shape in the [pointer guide](references/agents-pointer.md), keeping the lines other skills added and the author's order.
+Keep root compact (soft budget ~600 to 1,200 approximate tokens, review trigger above ~1,500) and omit sections that do not apply.
+Add pointers only for repo-local sources that exist, and word each so an agent knows when to open it.
 Use the [AGENTS.md guide](references/agents-md.md#affected-and-full-commands) to propose command and validation policy pointers for standalone work and work delivered through a task orchestrator.
 Fold in repo-owned `CLAUDE.md` content that the author chose to merge, as pointers where a source already holds it and as kept text where none does.
-Leave out vocabulary, vision, design and standards text.
+Leave out vocabulary, vision, design details, marketing copy, and auto-append clauses.
 Write the sentences by the [writing reference](references/writing.md).
 
-Done when: The draft is in scratch, every line is a pointer or merged text the author chose to keep, and every link resolves.
+Done when: The draft is in scratch, every inline line earns its place under the three-tier standard, every link resolves inside the repo, and the root token budget is noted.
 
 ### Step 5: Review and apply
 
