@@ -277,3 +277,21 @@ test('existing verification skill commands and optional mise CLI remain intact',
   assert.equal(miseHelp.status, 0, miseHelp.stderr)
   assert.match(miseHelp.stdout, /mise check/)
 })
+
+test('affected map registers performance suite and maps fixture and skill paths', () => {
+  const script = [
+    "import { loadAffected } from './scripts/lib/affected.ts'",
+    'const affected = await loadAffected(process.cwd())',
+    'console.log(JSON.stringify({',
+    "  suite: [...affected.select('tests/scripts/verification-v2-performance.test.ts').tasks],",
+    "  fixture: [...affected.select('tests/fixtures/verification-v2/performance/manifest.json').tasks],",
+    "  skill: [...affected.select('skills/verification/references/performance-diagnostics.md').tasks]",
+    '}))'
+  ].join('\n')
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], { cwd: root, encoding: 'utf8' })
+  assert.equal(result.status, 0, result.stderr)
+  const selected = JSON.parse(result.stdout) as { suite: string[]; fixture: string[]; skill: string[] }
+  assert.ok(selected.suite.includes('verification-v2-performance'))
+  assert.ok(selected.fixture.includes('verification-v2-performance'))
+  assert.ok(selected.skill.includes('verification-v2-performance'))
+})
