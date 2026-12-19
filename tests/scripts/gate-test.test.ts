@@ -497,3 +497,44 @@ test('a cached always-run suite stays cached when an unrelated command changes',
   assert.match(result.stdout, /Cached 2 passing suite\(s\) with unchanged inputs: tests\/scripts\/package-check.test.ts, tests\/scripts\/skill-skeleton.test.ts\n/)
   assert.match(result.stdout, /Selected 1 suite\(s\): tests\/scripts\/history.test.ts\n/)
 })
+
+test('scripts/check.ts fails early on an unregistered suite and runs checks once registered or removed', async t => {
+  const repo = await fixture(t)
+  await cp(join(root, 'scripts/check.ts'), join(repo, 'scripts/check.ts'))
+  const stubChecks = [
+    ['tsc', 'node_modules/typescript/bin/tsc'],
+    ['generate-skills', 'scripts/generate-skills.ts'],
+    ['generate-readme', 'scripts/generate-readme.ts'],
+    ['generate-contract', 'scripts/generate-contract.ts'],
+    ['check-package', 'scripts/check-package.mjs'],
+    ['generate-checker', 'scripts/generate-checker.ts'],
+    ['eval-routing', 'scripts/eval-routing.ts'],
+    ['oxlint', 'node_modules/oxlint/bin/oxlint'],
+    ['check-comments', 'scripts/check-comments.mjs'],
+    ['test-budget', 'scripts/check-test-budget.ts']
+  ] as const
+  for (const [name, scriptPath] of stubChecks) await put(repo, scriptPath, `console.log('RAN ${name}')\n`)
+
+  const runCheckScript = () => spawnSync(process.execPath, [join(repo, 'scripts/check.ts')], { cwd: repo, encoding: 'utf8' })
+  const unregisteredPath = 'tests/scripts/unregistered.test.ts'
+  await put(repo, unregisteredPath, "import test from 'node:test'\ntest('unregistered', () => {})\n")
+
+  const failed = runCheckScript()
+  assert.equal(failed.status, 1, failed.stdout + failed.stderr)
+  assert.equal(failed.stderr, `unregistered suite: ${unregisteredPath}\n`)
+  assert.equal(failed.stdout, '')
+
+  const registeredTasks = { ...registry, 'gate-test': [...registry['gate-test'], unregisteredPath] }
+  await put(repo, 'tests/tasks.json', JSON.stringify(registeredTasks))
+  const registered = runCheckScript()
+  assert.equal(registered.status, 0, registered.stdout + registered.stderr)
+  assert.equal(registered.stderr, '')
+  for (const [name] of stubChecks) assert.match(registered.stdout, new RegExp(`^RAN ${name}$`, 'm'))
+
+  await rm(join(repo, unregisteredPath))
+  await put(repo, 'tests/tasks.json', JSON.stringify(registry))
+  const removed = runCheckScript()
+  assert.equal(removed.status, 0, removed.stdout + removed.stderr)
+  assert.equal(removed.stderr, '')
+  for (const [name] of stubChecks) assert.match(removed.stdout, new RegExp(`^RAN ${name}$`, 'm'))
+})
