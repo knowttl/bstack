@@ -194,12 +194,22 @@ function cacheFilePath(cacheDir, key) {
   return join(resolve(cacheDir), `${key}.json`)
 }
 
+function isNonEmptyStringArray(value) {
+  return Array.isArray(value) && value.every(item => typeof item === 'string' && item.trim().length > 0)
+}
+
 function readReusableReceipt(cacheDir, key, expected) {
   if (!cacheDir) return null
   const file = cacheFilePath(cacheDir, key)
   if (!existsSync(file)) return null
   try {
     const parsed = JSON.parse(readFileSync(file, 'utf8'))
+    const executed = isNonEmptyStringArray(parsed?.coverage?.executed) ? parsed.coverage.executed : null
+    const reused = isNonEmptyStringArray(parsed?.coverage?.reused) ? parsed.coverage.reused : null
+    const failed = isNonEmptyStringArray(parsed?.coverage?.failed) ? parsed.coverage.failed : null
+    if (!executed || !reused || !failed || failed.length > 0) return null
+    const covered = new Set([...executed, ...reused])
+    const coversAll = Array.isArray(expected.selected) && expected.selected.every(name => covered.has(name))
     if (
       parsed?.schema_version === 2 &&
       parsed?.result === 'passed' &&
@@ -208,7 +218,8 @@ function readReusableReceipt(cacheDir, key, expected) {
       parsed?.inputs?.base_sha === expected.base_sha &&
       parsed?.inputs?.head_sha === expected.head_sha &&
       parsed?.policy?.digest === expected.policy_digest &&
-      parsed?.environment?.digest === expected.environment_digest
+      parsed?.environment?.digest === expected.environment_digest &&
+      coversAll
     ) {
       return parsed
     }
@@ -295,7 +306,8 @@ function main() {
           base_sha: inputs.base_sha,
           head_sha: inputs.head_sha,
           policy_digest: policyDigest,
-          environment_digest: environment.digest
+          environment_digest: environment.digest,
+          selected: selection.selected
         })
       : null
     const payload = {
@@ -323,7 +335,8 @@ function main() {
         base_sha: inputs.base_sha,
         head_sha: inputs.head_sha,
         policy_digest: policyDigest,
-        environment_digest: environment.digest
+        environment_digest: environment.digest,
+        selected: selection.selected
       })
     : null
 

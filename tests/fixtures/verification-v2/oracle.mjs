@@ -14,6 +14,14 @@ function isStringArray(value) {
   return Array.isArray(value) && value.every(item => typeof item === 'string' && item.trim().length > 0)
 }
 
+function isValidSkipEntry(entry) {
+  return isPlainObject(entry) &&
+    typeof entry.name === 'string' &&
+    entry.name.trim().length > 0 &&
+    typeof entry.reason === 'string' &&
+    entry.reason.trim().length > 0
+}
+
 function hasOnlySnakeKeys(value, path, diagnostics) {
   if (Array.isArray(value)) {
     value.forEach((item, index) => hasOnlySnakeKeys(item, `${path}/${index}`, diagnostics))
@@ -325,14 +333,61 @@ export function validateReceipt(receipt, context = {}) {
     })
   }
 
-  const selected = isStringArray(coverage.selected) ? coverage.selected : []
-  const executed = isStringArray(coverage.executed) ? coverage.executed : []
-  const reused = isStringArray(coverage.reused) ? coverage.reused : []
-  const skipped = Array.isArray(coverage.skipped) ? coverage.skipped : []
-  const failed = isStringArray(coverage.failed) ? coverage.failed : []
+  const selectedValid = isStringArray(coverage.selected)
+  const executedValid = isStringArray(coverage.executed)
+  const reusedValid = isStringArray(coverage.reused)
+  const skippedValid = Array.isArray(coverage.skipped) && coverage.skipped.every(isValidSkipEntry)
+  const failedValid = isStringArray(coverage.failed)
+
+  if (!selectedValid) {
+    diagnostics.push({
+      code: 'malformed-evidence',
+      path: '$/coverage/selected',
+      message: 'coverage.selected must be an array of non-empty check names.',
+      fix: 'Record coverage.selected as an array of non-empty strings.'
+    })
+  }
+  if (!executedValid) {
+    diagnostics.push({
+      code: 'malformed-evidence',
+      path: '$/coverage/executed',
+      message: 'coverage.executed must be an array of non-empty check names.',
+      fix: 'Record coverage.executed as an array of non-empty strings.'
+    })
+  }
+  if (!reusedValid) {
+    diagnostics.push({
+      code: 'malformed-evidence',
+      path: '$/coverage/reused',
+      message: 'coverage.reused must be an array of non-empty check names.',
+      fix: 'Record coverage.reused as an array of non-empty strings.'
+    })
+  }
+  if (!skippedValid) {
+    diagnostics.push({
+      code: 'malformed-evidence',
+      path: '$/coverage/skipped',
+      message: 'coverage.skipped must be an array of objects with non-empty string name and reason.',
+      fix: 'Record each skipped check as { name, reason } with non-empty strings.'
+    })
+  }
+  if (!failedValid) {
+    diagnostics.push({
+      code: 'malformed-evidence',
+      path: '$/coverage/failed',
+      message: 'coverage.failed must be an array of non-empty check names.',
+      fix: 'Record coverage.failed as an array of non-empty strings.'
+    })
+  }
+
+  const selected = selectedValid ? coverage.selected : []
+  const executed = executedValid ? coverage.executed : []
+  const reused = reusedValid ? coverage.reused : []
+  const skipped = skippedValid ? coverage.skipped : []
+  const failed = failedValid ? coverage.failed : []
   const covered = new Set([...executed, ...reused])
 
-  if (!isStringArray(coverage.selected) || selected.length === 0) {
+  if (selectedValid && selected.length === 0) {
     diagnostics.push({
       code: 'incomplete-evidence',
       path: '$/coverage/selected',
@@ -422,6 +477,30 @@ export function validateReceipt(receipt, context = {}) {
           message: `Prior receipt ${provenance.reused_from} does not match current revision, policy, or environment.`,
           fix: 'Invalidate stale receipts and execute fresh.'
         })
+      } else {
+        const priorFailed = isStringArray(prior.coverage?.failed) ? new Set(prior.coverage.failed) : null
+        const priorExecuted = isStringArray(prior.coverage?.executed) ? prior.coverage.executed : []
+        const priorReused = isStringArray(prior.coverage?.reused) ? prior.coverage.reused : []
+        if (priorFailed === null || priorFailed.size > 0) {
+          diagnostics.push({
+            code: 'failed-evidence',
+            path: '$/provenance/reused_from',
+            message: `Prior receipt ${provenance.reused_from} has malformed or non-empty failed checks and cannot be reused.`,
+            fix: 'Reuse only from a verified passing prior receipt with no failed checks.'
+          })
+        } else {
+          const priorCovered = new Set([...priorExecuted, ...priorReused].filter(name => !priorFailed.has(name)))
+          for (const name of reused) {
+            if (!priorCovered.has(name)) {
+              diagnostics.push({
+                code: 'unsafe-reuse',
+                path: '$/coverage/reused',
+                message: `Reused check ${name} was not covered by prior receipt ${provenance.reused_from}.`,
+                fix: 'Only reuse checks that were executed or validly reused in the referenced prior receipt.'
+              })
+            }
+          }
+        }
       }
     }
   }
