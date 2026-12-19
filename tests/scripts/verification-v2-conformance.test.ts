@@ -935,3 +935,162 @@ test('AC-1 interacting_main_update: compatible merge passes and breaking main-br
     JSON.stringify(rejected.diagnostics)
   )
 })
+
+type CliRun = ReturnType<typeof runCli>
+type DisposableCtx = ReturnType<typeof createDisposableProject>
+type ReceiptCheck = {
+  run: CliRun; operation: 'verify' | 'full'; baseSha: string; headSha: string
+  expectedResult: 'passed' | 'failed'; expectedFailingCheck?: string; requireFresh?: boolean
+  freshFullResult?: string; priorReceipts?: Map<string, unknown>
+}
+type MatrixRun = { plan: CliRun; warmPlan: CliRun; expectWarmPlanReuse: boolean; receipts: ReceiptCheck[]; extraPlan?: CliRun }
+
+function runMatrixOp(ctx: DisposableCtx, op: string, base: string, head: string, extra: string[] = [], env: Record<string, string> = {}) {
+  return runCli(ctx.projectDir, ctx.workspace, [op, '--base', base, '--head', head, '--cache', ctx.cacheDir, '--trusted-policy', ctx.trustedPolicyPath, ...extra], env)
+}
+
+function runStandardMatrix(ctx: DisposableCtx, base: string, head: string, env: Record<string, string> = {}) {
+  return {
+    plan: runMatrixOp(ctx, 'plan', base, head, [], env),
+    verify: runMatrixOp(ctx, 'verify', base, head, [], env),
+    warmPlan: runMatrixOp(ctx, 'plan', base, head, [], env),
+    full: runMatrixOp(ctx, 'full', base, head, ['--fresh'], env)
+  }
+}
+
+function setupMergedProject(t: import('node:test').TestContext, branchMutations: Mutation[], mainMutations: Mutation[]) {
+  const ctx = createDisposableProject(t)
+  gitMatrix(ctx.projectDir, 'checkout', '-qb', 'feature')
+  applyMutations(ctx.projectDir, branchMutations, 'matrix feature')
+  gitMatrix(ctx.projectDir, 'checkout', '-q', 'main')
+  const mainSha = applyMutations(ctx.projectDir, mainMutations, 'matrix main')
+  gitMatrix(ctx.projectDir, 'checkout', '-q', 'feature')
+  gitMatrix(ctx.projectDir, 'merge', '--no-edit', '-q', 'main')
+  return { ...ctx, baseSha: mainSha, headSha: gitMatrix(ctx.projectDir, 'rev-parse', 'HEAD') }
+}
+
+function executeMatrixScenario(t: import('node:test').TestContext, scenario: Scenario): MatrixRun {
+  if (scenario.id === 'unrelated_main_update') {
+    const m = setupMergedProject(t, scenario.branch_mutations, scenario.main_mutations)
+    const { plan, verify, warmPlan, full } = runStandardMatrix(m, m.baseSha, m.headSha)
+    return { plan, warmPlan, expectWarmPlanReuse: true, receipts: [{ run: verify, operation: 'verify', baseSha: m.baseSha, headSha: m.headSha, expectedResult: 'passed', freshFullResult: full.payload.result }] }
+  }
+  if (scenario.id === 'interacting_main_update') {
+    const clean = setupMergedProject(t, scenario.branch_mutations, scenario.main_mutations_clean)
+    const { plan, verify, warmPlan, full } = runStandardMatrix(clean, clean.baseSha, clean.headSha)
+    const brk = setupMergedProject(t, scenario.branch_mutations, scenario.main_mutations_breaking)
+    const extraPlan = runMatrixOp(brk, 'plan', brk.baseSha, brk.headSha)
+    const brkVerify = runMatrixOp(brk, 'verify', brk.baseSha, brk.headSha)
+    const brkFull = runMatrixOp(brk, 'full', brk.baseSha, brk.headSha, ['--fresh'])
+    return {
+      plan, warmPlan, extraPlan, expectWarmPlanReuse: true,
+      receipts: [
+        { run: verify, operation: 'verify', baseSha: clean.baseSha, headSha: clean.headSha, expectedResult: 'passed', freshFullResult: full.payload.result },
+        { run: brkVerify, operation: 'verify', baseSha: brk.baseSha, headSha: brk.headSha, expectedResult: 'failed', expectedFailingCheck: scenario.seeded_negative.expected_failing_check, freshFullResult: brkFull.payload.result }
+      ]
+    }
+  }
+  const ctx = createDisposableProject(t)
+  const headSha = applyMutations(ctx.projectDir, scenario.mutations, `matrix ${scenario.id}`)
+  if (scenario.id === 'identical_request') {
+    const plan = runMatrixOp(ctx, 'plan', ctx.baseSha, headSha)
+    const first = runMatrixOp(ctx, 'verify', ctx.baseSha, headSha)
+    const warmPlan = runMatrixOp(ctx, 'plan', ctx.baseSha, headSha)
+    const repeat = runMatrixOp(ctx, 'verify', ctx.baseSha, headSha)
+    const full = runMatrixOp(ctx, 'full', ctx.baseSha, headSha, ['--fresh'])
+    return { plan, warmPlan, expectWarmPlanReuse: true, receipts: [{ run: repeat, operation: 'verify', baseSha: ctx.baseSha, headSha, expectedResult: 'passed', freshFullResult: full.payload.result, priorReceipts: new Map([[first.payload.provenance.receipt_id, first.payload]]) }] }
+  }
+  if (scenario.id === 'changed_environment') {
+    const { initial_env: initialEnv, changed_env: changedEnv } = scenario.positive
+    runMatrixOp(ctx, 'verify', ctx.baseSha, headSha, [], initialEnv)
+    const { plan, verify, warmPlan, full } = runStandardMatrix(ctx, ctx.baseSha, headSha, changedEnv)
+    return { plan, warmPlan, expectWarmPlanReuse: true, receipts: [{ run: verify, operation: 'verify', baseSha: ctx.baseSha, headSha, expectedResult: 'passed', freshFullResult: full.payload.result }] }
+  }
+  if (scenario.id === 'explicit_fresh') {
+    const plan = runMatrixOp(ctx, 'plan', ctx.baseSha, headSha)
+    runMatrixOp(ctx, 'verify', ctx.baseSha, headSha)
+    const warmPlan = runMatrixOp(ctx, 'plan', ctx.baseSha, headSha)
+    const receipts: ReceiptCheck[] = scenario.positive.operations.map((op: 'verify' | 'full') => ({
+      run: runMatrixOp(ctx, op, ctx.baseSha, headSha, ['--fresh']), operation: op, baseSha: ctx.baseSha, headSha, expectedResult: 'passed', requireFresh: true
+    }))
+    return { plan, warmPlan, expectWarmPlanReuse: true, receipts }
+  }
+  const { plan, verify, warmPlan, full } = runStandardMatrix(ctx, ctx.baseSha, headSha)
+  const expectedResult = scenario.positive.expected_result as 'passed' | 'failed'
+  return {
+    plan, warmPlan, expectWarmPlanReuse: expectedResult === 'passed',
+    receipts: [{ run: verify, operation: 'verify', baseSha: ctx.baseSha, headSha, expectedResult, expectedFailingCheck: scenario.positive.expected_failing_check, freshFullResult: full.payload.result }]
+  }
+}
+
+function assertChangeMatrixEvidence(scenarios: Scenario[], runs: Map<string, MatrixRun>) {
+  for (const scenario of scenarios) {
+    const run = runs.get(scenario.id)
+    assert.ok(run, `missing scenario in matrix run: ${scenario.id}`)
+    const requiredChecks = scenario.positive.required_checks
+    const excludedChecks = scenario.positive.excluded_checks ?? []
+    const requireFullFallback = Boolean(scenario.positive.require_full_fallback)
+    const trustedMandatory = scenario.positive.trusted_mandatory ?? scenarioManifest.disposable_project.mandatory_checks
+    for (const [label, planRun, expectReuse] of [['plan', run.plan, false], ['warmPlan', run.warmPlan, run.expectWarmPlanReuse], ...(run.extraPlan ? [['extraPlan', run.extraPlan, false]] : [])] as Array<[string, CliRun, boolean]>) {
+      assert.equal(planRun.exit, 0, `${scenario.id} ${label} exited ${planRun.exit}`)
+      const planVerdict = oracle.validatePlan(planRun.payload, { observedExecutions: planRun.observedExecutions, requiredChecks, requireFullFallback })
+      assert.equal(planVerdict.ok, true, `${scenario.id} ${label}: ${JSON.stringify(planVerdict.diagnostics)}`)
+      assert.deepEqual(planRun.payload.prediction.reusable_candidates, expectReuse ? planRun.payload.prediction.selected : [], `${scenario.id} ${label} reusable_candidates drift`)
+    }
+    for (const entry of run.receipts) {
+      assert.equal(entry.run.exit, entry.expectedResult === 'passed' ? 0 : 1, `${scenario.id} ${entry.operation} exit mismatch`)
+      assert.equal(entry.run.payload.result, entry.expectedResult, `${scenario.id} ${entry.operation} result mismatch`)
+      const verdict = oracle.validateReceipt(entry.run.payload, {
+        expectedOperation: entry.operation, expectedBaseSha: entry.baseSha, expectedHeadSha: entry.headSha,
+        requireCleanTree: true, requireFresh: Boolean(entry.requireFresh), allChecks: scenarioManifest.disposable_project.all_checks,
+        trustedMandatory, requiredChecks, requireFullFallback, observedExecutions: entry.run.observedExecutions,
+        freshFullResult: entry.freshFullResult, priorReceipts: entry.priorReceipts
+      })
+      assert.equal(verdict.ok, true, `${scenario.id} ${entry.operation}: ${JSON.stringify(verdict.diagnostics)}`)
+      for (const excluded of excludedChecks) {
+        assert.equal(entry.run.payload.coverage.selected.includes(excluded), false, `${scenario.id} selected excluded check ${excluded}`)
+        assert.equal(entry.run.payload.coverage.executed.includes(excluded), false, `${scenario.id} executed excluded check ${excluded}`)
+      }
+      if (entry.expectedFailingCheck) assert.ok(entry.run.payload.coverage.failed.includes(entry.expectedFailingCheck), `${scenario.id} missing failing check ${entry.expectedFailingCheck}`)
+      if (scenario.positive.allow_reuse_on_repeat === true) {
+        assert.deepEqual(entry.run.observedExecutions, [], `${scenario.id} expected reuse with zero executions`)
+        assert.deepEqual(entry.run.payload.coverage.reused, entry.run.payload.coverage.selected, `${scenario.id} expected full reuse`)
+      } else {
+        assert.deepEqual(entry.run.payload.coverage.reused, [], `${scenario.id} unexpected reuse`)
+        assert.deepEqual(entry.run.observedExecutions, entry.run.payload.coverage.executed, `${scenario.id} execution mismatch without reuse`)
+      }
+    }
+  }
+}
+
+test('AC-1 shared matrix validates plan, warm-cache reuse prediction, and receipt evidence for every scenario', t => {
+  assert.ok(ac1.scenarios.length >= 11)
+  const runs = new Map<string, MatrixRun>(ac1.scenarios.map((scenario: Scenario) => [scenario.id, executeMatrixScenario(t, scenario)]))
+  assert.deepEqual([...runs.keys()], ac1.scenarios.map((scenario: Scenario) => scenario.id))
+  assertChangeMatrixEvidence(ac1.scenarios, runs)
+})
+
+test('AC-2 change matrix fails on missing scenario, expected-check drift, and reuse drift while clean matrix passes', t => {
+  const subset = ['isolated_feature', 'identical_request', 'changed_environment'].map(scenarioById)
+  const runs = new Map<string, MatrixRun>(subset.map(scenario => [scenario.id, executeMatrixScenario(t, scenario)]))
+  const cloneRun = (id: string, mutate: (copy: MatrixRun) => void) => { const m = new Map(runs); const c = structuredClone(runs.get(id)!); mutate(c); m.set(id, c); return m }
+  assertChangeMatrixEvidence(subset, runs)
+  const missingRuns = new Map(runs)
+  missingRuns.delete('identical_request')
+  assert.throws(() => assertChangeMatrixEvidence(subset, missingRuns), /missing scenario.*identical_request/i)
+  assert.throws(() => assertChangeMatrixEvidence(ac1.scenarios, runs), /missing scenario/i)
+  const driftedRequired = structuredClone(subset)
+  driftedRequired[0].positive.required_checks = [...driftedRequired[0].positive.required_checks, 'beta']
+  assert.throws(() => assertChangeMatrixEvidence(driftedRequired, runs), /missing-dependent/)
+  const driftedExcluded = structuredClone(subset)
+  driftedExcluded[0].positive.excluded_checks = [...(driftedExcluded[0].positive.excluded_checks ?? []), 'alpha']
+  assert.throws(() => assertChangeMatrixEvidence(driftedExcluded, runs), /excluded check/i)
+  const forbidReuse = structuredClone(subset)
+  forbidReuse[1].positive.allow_reuse_on_repeat = false
+  assert.throws(() => assertChangeMatrixEvidence(forbidReuse, runs), /unexpected reuse/i)
+  const expectReuse = structuredClone(subset)
+  expectReuse[2].positive.allow_reuse_on_repeat = true
+  assert.throws(() => assertChangeMatrixEvidence(expectReuse, runs), /expected reuse/i)
+  assert.throws(() => assertChangeMatrixEvidence(subset, cloneRun('identical_request', c => { c.warmPlan.payload.prediction.reusable_candidates = [] })), /reusable_candidates drift/i)
+  assert.throws(() => assertChangeMatrixEvidence(subset, cloneRun('identical_request', c => { c.warmPlan.observedExecutions = ['alpha'] })), /plan-executed-checks/)
+})
