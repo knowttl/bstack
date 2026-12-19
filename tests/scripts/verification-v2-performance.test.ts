@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -278,20 +278,70 @@ test('existing verification skill commands and optional mise CLI remain intact',
   assert.match(miseHelp.stdout, /mise check/)
 })
 
-test('affected map registers performance suite and maps fixture and skill paths', () => {
+test('affected map registers performance suite, preserves overlap and runtime mappings, and depends on rule order', async () => {
   const script = [
     "import { loadAffected } from './scripts/lib/affected.ts'",
     'const affected = await loadAffected(process.cwd())',
     'console.log(JSON.stringify({',
     "  suite: [...affected.select('tests/scripts/verification-v2-performance.test.ts').tasks],",
-    "  fixture: [...affected.select('tests/fixtures/verification-v2/performance/manifest.json').tasks],",
+    "  perfFixture: [...affected.select('tests/fixtures/verification-v2/performance/manifest.json').tasks],",
+    "  v2Fixture: [...affected.select('tests/fixtures/verification-v2/manifest.json').tasks],",
+    "  v2Schema: [...affected.select('runtime/schemas/verification-v2.schema.json').tasks],",
+    "  v2Lib: [...affected.select('runtime/scripts/lib/verification-v2.ts').tasks],",
     "  skill: [...affected.select('skills/verification/references/performance-diagnostics.md').tasks]",
     '}))'
   ].join('\n')
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], { cwd: root, encoding: 'utf8' })
   assert.equal(result.status, 0, result.stderr)
-  const selected = JSON.parse(result.stdout) as { suite: string[]; fixture: string[]; skill: string[] }
+  const selected = JSON.parse(result.stdout) as {
+    suite: string[]
+    perfFixture: string[]
+    v2Fixture: string[]
+    v2Schema: string[]
+    v2Lib: string[]
+    skill: string[]
+  }
   assert.ok(selected.suite.includes('verification-v2-performance'))
-  assert.ok(selected.fixture.includes('verification-v2-performance'))
+  assert.ok(selected.perfFixture.includes('verification-v2-performance'))
+  assert.ok(selected.perfFixture.includes('verification-v2'))
+  assert.ok(selected.v2Fixture.includes('verification-v2'))
+  assert.ok(!selected.v2Fixture.includes('verification-v2-performance'))
+  assert.ok(selected.v2Schema.includes('verification-v2'))
+  assert.ok(selected.v2Schema.includes('generate-skills'))
+  assert.ok(selected.v2Lib.includes('verification-v2'))
+  assert.ok(selected.v2Lib.includes('generate-skills'))
   assert.ok(selected.skill.includes('verification-v2-performance'))
+  assert.ok(selected.skill.includes('verification-v2'))
+
+  const tempRoot = await mkdtemp(join(tmpdir(), 'bstack-affected-order-'))
+  try {
+    await mkdir(join(tempRoot, 'tests'), { recursive: true })
+    await symlink(join(root, 'runtime'), join(tempRoot, 'runtime'), 'dir')
+    await symlink(join(root, 'tests', 'scripts'), join(tempRoot, 'tests', 'scripts'), 'dir')
+    await symlink(join(root, 'tests', 'package-check'), join(tempRoot, 'tests', 'package-check'), 'dir')
+    await symlink(join(root, 'tests', 'tasks.json'), join(tempRoot, 'tests', 'tasks.json'), 'file')
+
+    const map = JSON.parse(await readFile(join(root, 'tests', 'affected.json'), 'utf8')) as {
+      paths: { pattern: string; tasks: string[] }[]
+    }
+    const perfIdx = map.paths.findIndex((entry) => entry.pattern === '^tests/fixtures/verification-v2/performance/')
+    const v2Idx = map.paths.findIndex((entry) => entry.pattern === '^tests/fixtures/verification-v2/')
+    assert.ok(perfIdx >= 0 && v2Idx >= 0 && perfIdx < v2Idx, 'specific performance fixture rule must precede broad v2 rule')
+    const wrongOrderPaths = [...map.paths]
+    ;[wrongOrderPaths[perfIdx], wrongOrderPaths[v2Idx]] = [wrongOrderPaths[v2Idx], wrongOrderPaths[perfIdx]]
+    await writeFile(join(tempRoot, 'tests', 'affected.json'), JSON.stringify({ ...map, paths: wrongOrderPaths }, null, 2))
+
+    const wrongOrderScript = [
+      "import { loadAffected } from './scripts/lib/affected.ts'",
+      `const affected = await loadAffected(${JSON.stringify(tempRoot)})`,
+      "console.log(JSON.stringify([...affected.select('tests/fixtures/verification-v2/performance/manifest.json').tasks]))"
+    ].join('\n')
+    const wrongOrder = spawnSync(process.execPath, ['--input-type=module', '-e', wrongOrderScript], { cwd: root, encoding: 'utf8' })
+    assert.equal(wrongOrder.status, 0, wrongOrder.stderr)
+    const wrongTasks = JSON.parse(wrongOrder.stdout) as string[]
+    assert.ok(wrongTasks.includes('verification-v2'))
+    assert.ok(!wrongTasks.includes('verification-v2-performance'), 'broad v2 rule first must miss verification-v2-performance')
+  } finally {
+    await rm(tempRoot, { recursive: true, force: true })
+  }
 })
