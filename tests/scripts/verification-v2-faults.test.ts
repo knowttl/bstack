@@ -80,12 +80,18 @@ async function runCliAsync(projectDir: string, workspace: string, args: string[]
 
 function assertRejectedWithCode(
   verdict: { ok: boolean; diagnostics?: { code: string; path: string; message: string; fix: string }[] },
-  expectedCode: string
+  expectedCode: string,
+  expectedPath?: string
 ) {
   assert.equal(verdict.ok, false, `expected rejection with ${expectedCode}`)
   assert.ok(verdict.diagnostics && verdict.diagnostics.length > 0)
-  const match = verdict.diagnostics.find(entry => entry.code === expectedCode)
-  assert.ok(match, `expected diagnostic code ${expectedCode}, got ${JSON.stringify(verdict.diagnostics)}`)
+  const match = verdict.diagnostics.find(
+    entry => entry.code === expectedCode && (expectedPath === undefined || entry.path === expectedPath)
+  )
+  assert.ok(
+    match,
+    `expected diagnostic code ${expectedCode}${expectedPath ? ` at ${expectedPath}` : ''}, got ${JSON.stringify(verdict.diagnostics)}`
+  )
   assert.match(match.path, /\S/)
   assert.match(match.message, /\S/)
   assert.match(match.fix, /\S/)
@@ -409,28 +415,25 @@ test('validateReceipt rejects malformed coverage arrays instead of silently coer
   const { workspace, projectDir, cacheDir, baseSha } = createProject(t, 'malformed-coverage')
   const validReceipt = runCliSync(projectDir, workspace, ['verify', '--base', baseSha, '--head', baseSha, '--cache', cacheDir]).payload
   assert.equal(validReceipt.result, 'passed')
+  assert.equal(oracle.validateReceipt(validReceipt).ok, true)
 
-  const malformedFailed = structuredClone(validReceipt)
-  malformedFailed.coverage.failed = [{ check: 'alpha' }]
-  assertRejectedWithCode(oracle.validateReceipt(malformedFailed), 'malformed-evidence')
+  const cases: { field: 'selected' | 'executed' | 'reused' | 'skipped' | 'failed'; value: unknown }[] = [
+    { field: 'selected', value: 'lint' },
+    { field: 'selected', value: [123] },
+    { field: 'executed', value: 'lint' },
+    { field: 'executed', value: [123] },
+    { field: 'reused', value: { lint: true } },
+    { field: 'reused', value: [123] },
+    { field: 'skipped', value: 'alpha' },
+    { field: 'skipped', value: ['alpha'] },
+    { field: 'skipped', value: [{ name: 'alpha' }] },
+    { field: 'failed', value: 'alpha' },
+    { field: 'failed', value: [{ check: 'alpha' }] }
+  ]
 
-  const malformedSkippedString = structuredClone(validReceipt)
-  malformedSkippedString.coverage.skipped = 'alpha'
-  assertRejectedWithCode(oracle.validateReceipt(malformedSkippedString), 'malformed-evidence')
-
-  const malformedSkippedEntry = structuredClone(validReceipt)
-  malformedSkippedEntry.coverage.skipped = [{ name: 'alpha' }]
-  assertRejectedWithCode(oracle.validateReceipt(malformedSkippedEntry), 'malformed-evidence')
-
-  const malformedSelected = structuredClone(validReceipt)
-  malformedSelected.coverage.selected = 'lint'
-  assertRejectedWithCode(oracle.validateReceipt(malformedSelected), 'malformed-evidence')
-
-  const malformedExecuted = structuredClone(validReceipt)
-  malformedExecuted.coverage.executed = [123]
-  assertRejectedWithCode(oracle.validateReceipt(malformedExecuted), 'malformed-evidence')
-
-  const malformedReused = structuredClone(validReceipt)
-  malformedReused.coverage.reused = { lint: true }
-  assertRejectedWithCode(oracle.validateReceipt(malformedReused), 'malformed-evidence')
+  for (const { field, value } of cases) {
+    const mutated = structuredClone(validReceipt)
+    mutated.coverage[field] = value
+    assertRejectedWithCode(oracle.validateReceipt(mutated), 'malformed-evidence', `$/coverage/${field}`)
+  }
 })
