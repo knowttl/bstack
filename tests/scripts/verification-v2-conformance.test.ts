@@ -17,22 +17,12 @@ const contractScript = join(root, 'tests', 'inputs', 'contract.ts')
 const POLICY_FINGERPRINT = createHash('sha256').update('bstack-verification-v2-conformance-policy').digest('hex')
 
 type ManifestScenario = {
-  id: string
-  file: string
-  kind: string
-  level: number | null
-  operation: string
-  expect: 'accept' | 'reject'
-  error_category: string | null
-  description: string
+  id: string; file: string; kind: string; level: number | null; operation: string
+  expect: 'accept' | 'reject'; error_category: string | null; description: string
 }
-
 type Manifest = {
-  schema_version: number
-  contract: string
-  runner: string
-  levels: Record<string, string>
-  scenarios: ManifestScenario[]
+  schema_version: number; contract: string; runner: string
+  levels: Record<string, string>; scenarios: ManifestScenario[]
 }
 
 function git(repo: string, ...args: string[]) {
@@ -45,13 +35,7 @@ function git(repo: string, ...args: string[]) {
 async function validateContract(workspace: string, payload: unknown, expected?: unknown) {
   const inputPath = join(workspace, `contract-${Date.now()}-${Math.random().toString(16).slice(2)}.json`)
   await writeFile(inputPath, JSON.stringify({ payload, expected }))
-  const result = spawnSync(process.execPath, [
-    contractScript,
-    '--mode', 'verification-v2',
-    '--workspace', workspace,
-    '--input', inputPath,
-    '--json'
-  ], { encoding: 'utf8', env: { ...process.env, NODE_TEST_CONTEXT: undefined } })
+  const result = spawnSync(process.execPath, [contractScript, '--mode', 'verification-v2', '--workspace', workspace, '--input', inputPath, '--json'], { encoding: 'utf8', env: { ...process.env, NODE_TEST_CONTEXT: undefined } })
   assert.ifError(result.error)
   assert.equal(result.stderr, '')
   return { exit: result.status, ...JSON.parse(result.stdout) }
@@ -60,12 +44,7 @@ async function validateContract(workspace: string, payload: unknown, expected?: 
 async function invokeRunner(workspace: string, repo: string, request: unknown, flags: string[] = []) {
   const requestPath = join(workspace, `request-${Date.now()}-${Math.random().toString(16).slice(2)}.json`)
   await writeFile(requestPath, JSON.stringify(request))
-  const result = spawnSync(process.execPath, [
-    runnerPath,
-    '--repo', repo,
-    '--request', requestPath,
-    ...flags
-  ], { encoding: 'utf8', env: { ...process.env, NODE_TEST_CONTEXT: undefined } })
+  const result = spawnSync(process.execPath, [runnerPath, '--repo', repo, '--request', requestPath, ...flags], { encoding: 'utf8', env: { ...process.env, NODE_TEST_CONTEXT: undefined } })
   assert.ifError(result.error)
   assert.equal(result.stderr, '', result.stderr)
   return { exit: result.status, response: JSON.parse(result.stdout) }
@@ -501,39 +480,21 @@ function applyMutations(projectDir: string, mutations: Mutation[], message: stri
   }
   gitMatrix(projectDir, 'add', '.')
   const status = gitMatrix(projectDir, 'status', '--porcelain')
-  if (status.length > 0) {
-    gitMatrix(projectDir, 'commit', '-qm', message)
-  } else {
-    gitMatrix(projectDir, 'commit', '--allow-empty', '-qm', message)
-  }
+  gitMatrix(projectDir, ...(status.length > 0 ? ['commit', '-qm', message] : ['commit', '--allow-empty', '-qm', message]))
   return gitMatrix(projectDir, 'rev-parse', 'HEAD')
 }
 
 function readExecLog(logPath: string) {
   if (!existsSync(logPath)) return [] as string[]
-  return readFileSync(logPath, 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map(line => (JSON.parse(line) as { check: string }).check)
+  return readFileSync(logPath, 'utf8').split('\n').filter(Boolean).map(line => (JSON.parse(line) as { check: string }).check)
 }
 
-function runCli(
-  projectDir: string,
-  workspace: string,
-  args: string[],
-  envOverrides: Record<string, string> = {}
-) {
+function runCli(projectDir: string, workspace: string, args: string[], envOverrides: Record<string, string> = {}) {
   const execLog = join(workspace, `exec-${Date.now()}-${Math.random().toString(16).slice(2)}.jsonl`)
-  const res = spawnSync(process.execPath, [join(projectDir, 'verify-cli.mjs'), ...args], {
-    cwd: projectDir,
-    encoding: 'utf8',
-    env: { ...process.env, VERIFY_EXEC_LOG: execLog, ...envOverrides }
-  })
+  const res = spawnSync(process.execPath, [join(projectDir, 'verify-cli.mjs'), ...args], { cwd: projectDir, encoding: 'utf8', env: { ...process.env, VERIFY_EXEC_LOG: execLog, ...envOverrides } })
   assert.ifError(res.error)
   assert.equal(res.stderr, '', `unexpected stderr: ${res.stderr}`)
-  const payload = JSON.parse(res.stdout)
-  const observedExecutions = readExecLog(execLog)
-  return { exit: res.status ?? 1, payload, observedExecutions }
+  return { exit: res.status ?? 1, payload: JSON.parse(res.stdout), observedExecutions: readExecLog(execLog) }
 }
 
 function scenarioById(id: string): Scenario {
@@ -593,6 +554,7 @@ for (const id of ['isolated_feature', 'shared_dependency', 'changed_fixture', 'u
     const planVerdict = oracle.validatePlan(planRes.payload, {
       observedExecutions: planRes.observedExecutions,
       requiredChecks: scenario.positive.required_checks,
+      excludedChecks: scenario.positive.excluded_checks,
       requireFullFallback: Boolean(scenario.positive.require_full_fallback)
     })
     assert.equal(planVerdict.ok, true, JSON.stringify(planVerdict.diagnostics))
@@ -1033,7 +995,7 @@ function assertChangeMatrixEvidence(scenarios: Scenario[], runs: Map<string, Mat
     const trustedMandatory = scenario.positive.trusted_mandatory ?? scenarioManifest.disposable_project.mandatory_checks
     for (const [label, planRun, expectReuse] of [['plan', run.plan, false], ['warmPlan', run.warmPlan, run.expectWarmPlanReuse], ...(run.extraPlan ? [['extraPlan', run.extraPlan, false]] : [])] as Array<[string, CliRun, boolean]>) {
       assert.equal(planRun.exit, 0, `${scenario.id} ${label} exited ${planRun.exit}`)
-      const planVerdict = oracle.validatePlan(planRun.payload, { observedExecutions: planRun.observedExecutions, requiredChecks, requireFullFallback })
+      const planVerdict = oracle.validatePlan(planRun.payload, { observedExecutions: planRun.observedExecutions, requiredChecks, excludedChecks, requireFullFallback })
       assert.equal(planVerdict.ok, true, `${scenario.id} ${label}: ${JSON.stringify(planVerdict.diagnostics)}`)
       assert.deepEqual(planRun.payload.prediction.reusable_candidates, expectReuse ? planRun.payload.prediction.selected : [], `${scenario.id} ${label} reusable_candidates drift`)
     }
@@ -1084,7 +1046,33 @@ test('AC-2 change matrix fails on missing scenario, expected-check drift, and re
   assert.throws(() => assertChangeMatrixEvidence(driftedRequired, runs), /missing-dependent/)
   const driftedExcluded = structuredClone(subset)
   driftedExcluded[0].positive.excluded_checks = [...(driftedExcluded[0].positive.excluded_checks ?? []), 'alpha']
-  assert.throws(() => assertChangeMatrixEvidence(driftedExcluded, runs), /excluded check/i)
+  assert.throws(() => assertChangeMatrixEvidence(driftedExcluded, runs), /excluded-check-selected[\s\S]*alpha/)
+  assert.throws(() => assertChangeMatrixEvidence(subset, cloneRun('isolated_feature', c => { c.plan.payload.prediction.selected.push('beta') })), /excluded-check-selected[\s\S]*beta/)
+  assert.throws(() => assertChangeMatrixEvidence(subset, cloneRun('isolated_feature', c => { c.receipts[0].run.payload.coverage.selected.push('beta'); c.receipts[0].run.payload.coverage.executed.push('beta'); c.receipts[0].run.observedExecutions.push('beta') })), /selected excluded check beta/)
+  const basePlan = runs.get('isolated_feature')!.plan.payload
+  const req = subset[0].positive.required_checks
+  assert.equal(oracle.validatePlan(basePlan, { requiredChecks: req }).ok, true)
+  assert.equal(oracle.validatePlan(basePlan, { requiredChecks: req, excludedChecks: [] }).ok, true)
+  const badPlan = structuredClone(basePlan)
+  badPlan.prediction.selected.push('beta')
+  const badPlanVerdict = oracle.validatePlan(badPlan, { requiredChecks: req, excludedChecks: subset[0].positive.excluded_checks })
+  assert.equal(badPlanVerdict.ok, false)
+  assert.ok(badPlanVerdict.diagnostics.some(d => d.code === 'excluded-check-selected' && d.path === '$/prediction/selected' && d.message.includes('beta') && d.fix.trim().length > 0))
+  const passReceipt = runs.get('isolated_feature')!.receipts[0].run.payload
+  const failReceipt = structuredClone(passReceipt)
+  failReceipt.result = 'failed'
+  failReceipt.coverage.failed = ['alpha']
+  assert.equal(oracle.validateReceipt(passReceipt).ok, true)
+  assert.equal(oracle.validateReceipt(passReceipt, { freshFullResult: 'passed' }).ok, true)
+  assert.equal(oracle.validateReceipt(failReceipt).ok, true)
+  assert.equal(oracle.validateReceipt(failReceipt, { freshFullResult: 'failed' }).ok, true)
+  const passVsFail = oracle.validateReceipt(passReceipt, { freshFullResult: 'failed' })
+  assert.equal(passVsFail.ok, false)
+  assert.ok(passVsFail.diagnostics.some(d => d.code === 'fresh-full-mismatch' && d.path === '$/result' && d.fix.trim().length > 0))
+  const failVsPass = oracle.validateReceipt(failReceipt, { freshFullResult: 'passed' })
+  assert.equal(failVsPass.ok, false)
+  assert.ok(failVsPass.diagnostics.some(d => d.code === 'fresh-full-mismatch' && d.path === '$/result' && d.message.includes('failed') && d.message.includes('passed') && d.fix.trim().length > 0))
+  assert.throws(() => assertChangeMatrixEvidence(subset, cloneRun('isolated_feature', c => { c.receipts[0].expectedResult = 'failed'; c.receipts[0].run.exit = 1; c.receipts[0].run.payload.result = 'failed'; c.receipts[0].run.payload.coverage.failed = ['alpha']; c.receipts[0].freshFullResult = 'passed' })), /fresh-full-mismatch/)
   const forbidReuse = structuredClone(subset)
   forbidReuse[1].positive.allow_reuse_on_repeat = false
   assert.throws(() => assertChangeMatrixEvidence(forbidReuse, runs), /unexpected reuse/i)
