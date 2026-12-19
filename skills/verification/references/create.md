@@ -86,6 +86,7 @@ Keep full and selective commands distinct, adding selective validation only when
 Independent review checks that changes do not weaken tests, and optional `mise.toml` task aliases delegate once to existing native commands without recursion.
 When moving an existing declaration from a native manifest into the kit, keep one authoritative copy.
 When a task orchestrator, a system that assigns tasks to agents and runs validation before review and merge, manages delivery, it runs the registered command in the intended checkout and trusts its exit status for suite success (no new reporting protocol is required; [validation evidence](../schemas/validation-evidence.schema.json) is optional for local structured capture only).
+Projects that opt into structured capability, plan and receipt messages alongside unchanged version 1 may follow the [verification version 2 schema](../schemas/verification-v2.schema.json): onboarding keeps module, dependency and runtime selection project owned, preserves simple full commands and rollback to version 1 or full-only, enforces trusted broader verification on policy changes, requires fresh same-revision comparisons and seeded faults before optimisations, leaves evidence and coordination with the coordinator, keeps independent review after required verification, and requires no live activation.
 The optional `selection` block below serves local `kit select`.
 Omit it for full-only validation or when a native selector already owns the mapping.
 Never copy the native map into the kit.

@@ -1,0 +1,80 @@
+{
+  "schema_version": 2,
+  "message_type": "response",
+  "operation": "verify",
+  "fresh": false,
+  "level": 3,
+  "workload": "default",
+  "revision": {
+    "base_sha": "1111111111111111111111111111111111111111",
+    "head_sha": "2222222222222222222222222222222222222222",
+    "integrated_tree_sha": "3333333333333333333333333333333333333333"
+  },
+  "policy": {
+    "policy_source": "trusted_base",
+    "policy_fingerprint": "b222222222222222222222222222222222222222222222222222222222222222",
+    "policy_changed": false,
+    "requires_broader_verification": false,
+    "mandatory_checks": ["static"],
+    "protected_paths": ["package.json"]
+  },
+  "environment": {
+    "os": "linux",
+    "arch": "x64",
+    "environment_fingerprint": "c333333333333333333333333333333333333333333333333333333333333333"
+  },
+  "toolchain": {
+    "runtime": "node-v24.14.0",
+    "runner": "bstack-verification-v2-reference-runner@2.0.0",
+    "toolchain_fingerprint": "d444444444444444444444444444444444444444444444444444444444444444"
+  },
+  "fingerprints": {
+    "inputs_fingerprint": "a111111111111111111111111111111111111111111111111111111111111111",
+    "policy_fingerprint": "b222222222222222222222222222222222222222222222222222222222222222",
+    "environment_fingerprint": "c333333333333333333333333333333333333333333333333333333333333333",
+    "toolchain_fingerprint": "d444444444444444444444444444444444444444444444444444444444444444",
+    "receipt_fingerprint": "e555555555555555555555555555555555555555555555555555555555555555"
+  },
+  "trust": {
+    "status": "trusted",
+    "authority": "reused_receipt",
+    "policy_verified": true
+  },
+  "coverage": {
+    "mode": "incremental",
+    "full_fallback": false,
+    "selected": ["static", "unit"],
+    "executed": [
+      { "check": "unit", "result": "passed", "duration_ms": 20, "tests_executed": 2 }
+    ],
+    "reused": [
+      {
+        "check": "static",
+        "reason": "matching_input_and_policy_fingerprints",
+        "provenance": {
+          "receipt_fingerprint": "e666666666666666666666666666666666666666666666666666666666666666",
+          "base_sha": "1111111111111111111111111111111111111111",
+          "head_sha": "2222222222222222222222222222222222222222",
+          "integrated_tree_sha": "3333333333333333333333333333333333333333",
+          "inputs_fingerprint": "a111111111111111111111111111111111111111111111111111111111111111",
+          "policy_fingerprint": "f999999999999999999999999999999999999999999999999999999999999999",
+          "environment_fingerprint": "c333333333333333333333333333333333333333333333333333333333333333",
+          "toolchain_fingerprint": "d444444444444444444444444444444444444444444444444444444444444444",
+          "recorded_at": "2026-01-01T00:00:00.000Z"
+        }
+      }
+    ],
+    "omitted": [
+      { "check": "integration", "reason": "unaffected" }
+    ],
+    "failed": []
+  },
+  "duration_ms": 22,
+  "result": "passed",
+  "reasons": [
+    {
+      "code": "incremental_reuse",
+      "message": "Reused 1 check(s) with matching fingerprints."
+    }
+  ]
+}
