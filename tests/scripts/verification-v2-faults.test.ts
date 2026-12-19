@@ -358,3 +358,76 @@ test('AC-2 unsafe optimization patterns are rejected with reproducible diagnosti
   level2Reuse.provenance.reused_from = 'some-prior'
   assertRejectedWithCode(oracle.validateReceipt(level2Reuse), 'unsafe-reuse')
 })
+
+test('verification-v2 suites and fixtures are registered for affected selection', async () => {
+  const { loadAffected } = await import('../../scripts/lib/affected.ts')
+  const affected = await loadAffected(repoRoot)
+  assert.deepEqual(
+    [...(affected.registry['verification-v2'] ?? [])].sort(),
+    [
+      'tests/scripts/verification-v2-conformance.test.ts',
+      'tests/scripts/verification-v2-faults.test.ts'
+    ]
+  )
+  assert.equal(affected.select('tests/scripts/verification-v2-conformance.test.ts').tasks.has('verification-v2'), true)
+  assert.equal(affected.select('tests/scripts/verification-v2-faults.test.ts').tasks.has('verification-v2'), true)
+  assert.equal(affected.select('tests/fixtures/verification-v2/oracle.mjs').tasks.has('verification-v2'), true)
+})
+
+test('validateReceipt rejects reuse of checks not covered by the referenced prior receipt', t => {
+  const { workspace, projectDir, cacheDir, baseSha } = createProject(t, 'reuse-uncovered')
+  const prior = runCliSync(projectDir, workspace, ['verify', '--base', baseSha, '--head', baseSha, '--cache', cacheDir]).payload
+  assert.equal(prior.result, 'passed')
+  assert.equal(prior.coverage.executed.includes('alpha'), false)
+
+  const reusedUncovered = structuredClone(prior)
+  reusedUncovered.coverage.selected = [...prior.coverage.selected, 'alpha']
+  reusedUncovered.coverage.executed = []
+  reusedUncovered.coverage.reused = [...prior.coverage.selected, 'alpha']
+  reusedUncovered.provenance.reused_from = prior.provenance.receipt_id
+  assertRejectedWithCode(
+    oracle.validateReceipt(reusedUncovered, { priorReceipts: new Map([[prior.provenance.receipt_id, prior]]) }),
+    'unsafe-reuse'
+  )
+
+  const priorWithFailed = structuredClone(prior)
+  priorWithFailed.coverage.failed = ['core']
+  const reuseFromPriorWithFailed = structuredClone(prior)
+  reuseFromPriorWithFailed.coverage.executed = []
+  reuseFromPriorWithFailed.coverage.reused = [...prior.coverage.selected]
+  reuseFromPriorWithFailed.provenance.reused_from = priorWithFailed.provenance.receipt_id
+  assertRejectedWithCode(
+    oracle.validateReceipt(reuseFromPriorWithFailed, { priorReceipts: new Map([[priorWithFailed.provenance.receipt_id, priorWithFailed]]) }),
+    'failed-evidence'
+  )
+})
+
+test('validateReceipt rejects malformed coverage arrays instead of silently coercing them', t => {
+  const { workspace, projectDir, cacheDir, baseSha } = createProject(t, 'malformed-coverage')
+  const validReceipt = runCliSync(projectDir, workspace, ['verify', '--base', baseSha, '--head', baseSha, '--cache', cacheDir]).payload
+  assert.equal(validReceipt.result, 'passed')
+
+  const malformedFailed = structuredClone(validReceipt)
+  malformedFailed.coverage.failed = [{ check: 'alpha' }]
+  assertRejectedWithCode(oracle.validateReceipt(malformedFailed), 'malformed-evidence')
+
+  const malformedSkippedString = structuredClone(validReceipt)
+  malformedSkippedString.coverage.skipped = 'alpha'
+  assertRejectedWithCode(oracle.validateReceipt(malformedSkippedString), 'malformed-evidence')
+
+  const malformedSkippedEntry = structuredClone(validReceipt)
+  malformedSkippedEntry.coverage.skipped = [{ name: 'alpha' }]
+  assertRejectedWithCode(oracle.validateReceipt(malformedSkippedEntry), 'malformed-evidence')
+
+  const malformedSelected = structuredClone(validReceipt)
+  malformedSelected.coverage.selected = 'lint'
+  assertRejectedWithCode(oracle.validateReceipt(malformedSelected), 'malformed-evidence')
+
+  const malformedExecuted = structuredClone(validReceipt)
+  malformedExecuted.coverage.executed = [123]
+  assertRejectedWithCode(oracle.validateReceipt(malformedExecuted), 'malformed-evidence')
+
+  const malformedReused = structuredClone(validReceipt)
+  malformedReused.coverage.reused = { lint: true }
+  assertRejectedWithCode(oracle.validateReceipt(malformedReused), 'malformed-evidence')
+})
