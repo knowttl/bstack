@@ -24,7 +24,11 @@ Most code changes do not need an internal documentation change. Agents can read 
 - `docs/` internal docs are for architectural decisions and their reasons, constraints that span components, and implementation traps that are hard to discover from the source. Before adding a paragraph, ask what a maintainer would get wrong without it. If reading the relevant code answers the question, leave it out.
 - Do not document every feature, enumerate fields, methods, constants, timeouts, or migration numbers, narrate control flow, maintain hand-written file catalogs, or append PR summaries. Anything that can drift will drift. Link to the relevant source instead of copying it.
 - When a documented decision or constraint changes, rewrite or remove the affected text. Do not append another account of the new behaviour.
-- Do not commit implementation plans, research notes, one-off analyses, or PR-only screenshots/assets to `docs/`. Track active work in GitHub issues.
+
+## Plans and work artifacts
+
+- Do not commit implementation plans, research notes, or agent scratch files (keep temporary material outside the worktree).
+- Track active work in GitHub issues or project items. A merged PR is the implementation record.
 
 | Area / task | Read first |
 |---|---|
