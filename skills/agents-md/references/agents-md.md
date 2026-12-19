@@ -4,6 +4,7 @@
 
 - [Instruction file classes](#instruction-file-classes)
 - [Size measure](#size-measure)
+- [Three-tier standard and docs layout](#three-tier-standard-and-docs-layout)
 - [What the root file points to](#what-the-root-file-points-to)
 - [Pointer audit](#pointer-audit)
 - [Line-value audit](#line-value-audit)
@@ -43,6 +44,25 @@ Nothing is excluded unless the project lists it, and the format is in `schemas/p
 
 `CLAUDE.local.md` is per machine and is not measured.
 An import of a file outside the repo, or a symlink, is not followed, so the total can undercount what a host loads.
+Target a soft budget of ~600 to 1,200 approximate tokens for root `AGENTS.md`, and treat anything above ~1,500 approximate tokens as a review trigger to trim or graduate rules into code.
+
+## Three-tier standard and docs layout
+
+Root `AGENTS.md` follows the three-tier contract in the pointer guide:
+
+- **Tier 1 (inline in root):** identity, up to ~5 irreversible turn-1 guardrails not yet blocked in code, exact affected/full/check commands and runner gotchas, a compact `Area / task -> Read first` routing table (including trigger paths for formal suites), and the concise Pull requests and Documentation rules.
+- **Tier 2 (behind repo-local pointers):** deep architecture, domain contracts, taste and judgment rules, onboarding, verification kits, and subsystem guides.
+- **Tier 3 (mechanical):** types, lints, import boundaries, comment bans, file-size caps, and CI checks. Delete prose once a proven check enforces the rule with a clear error message.
+
+Keep root `AGENTS.md` free of product marketing, culture essays, generic agent defaults, and unguarded "append every new rule without asking" clauses.
+New inline rules must be earned from repeated session failures (backed by transcripts or evals when available), and greenfield repos start bare.
+
+### Documentation and Pull requests defaults
+
+Include a concise **Documentation** block and **Pull requests** block in root `AGENTS.md` so every agent follows the same placement and delivery discipline:
+
+- **Documentation:** most code changes do not need a doc update because agents can read the code. Never document every feature, enumerate fields/methods/constants/timeouts, narrate control flow, maintain hand-written file catalogs, or append PR summaries. Rewrite or remove stale text in place instead of appending. Do not commit implementation plans, research notes, one-off analyses, or PR-only screenshots/assets to `docs/` (track work in GitHub issues and upload PR evidence to the PR). Route durable docs to `docs/internals/` (or the repo's mapped architecture folder), `docs/operations/`, `docs/user/` (when user-facing), and `docs/verification.md` / `docs/review-blocking.md`.
+- **Pull requests:** never open a PR unless asked, keep one request to one PR, use a plain-language conventional title, write a short problem/fix/verification body naming the model and harness, upload UI before/after screenshots or short video to the PR rather than committing them, and watch without polling when babysitting.
 
 ## What the root file points to
 

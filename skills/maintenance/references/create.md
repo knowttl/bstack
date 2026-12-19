@@ -26,6 +26,8 @@ Register only documents the project already keeps, each with a stable `id` and i
 | Anything else, such as the README | a descriptive `id` | its own facts, owned by no skill |
 
 The sweep reads these IDs to name the mode that fixes a document, so keep `design`, `vision` and `plan` exact.
+For new or reorganised documentation, follow the standard `docs/` layout from the pointer guide: durable architecture decisions in `docs/internals/` (or the repo's existing mapped architecture folder), maintainer runbooks in `docs/operations/`, end-user guides in `docs/user/`, and verification/review policies in `docs/verification.md` and `docs/review-blocking.md`.
+Never register or commit PR-only screenshots/videos, scratch research notes, or one-off analyses under `docs/`.
 Map code to documents with `scopes`: each scope lists the code paths a document describes, in `paths`, and the `documentIds` and `ruleIds` that govern them.
 A rule names a literal sentence in an authoritative document as its `pointer`, and the checks that prove it.
 Use the project's own check command as a leaf check and never invoke the checker from a leaf.
