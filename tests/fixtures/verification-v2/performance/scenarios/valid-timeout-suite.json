@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "record_type": "verification-performance-diagnostic",
+  "authority": "diagnostic_only",
+  "sample_id": "sample-timeout-suite-001",
+  "attempt": 1,
+  "retry_of": null,
+  "retry_reason": null,
+  "project": "fixture-shop",
+  "revision": {
+    "base_sha": "1111111111111111111111111111111111111111",
+    "head_sha": "6666666666666666666666666666666666666666",
+    "integrated_tree_sha": null
+  },
+  "host": {
+    "host_id": "linux-medium-02",
+    "os": "linux",
+    "arch": "x64",
+    "effective_cpu_cores": 4,
+    "effective_memory_mib": 8192,
+    "resource_class": "medium",
+    "start_load_1m": 1.4
+  },
+  "workload": "default-validation",
+  "mode": "full",
+  "fresh": true,
+  "full_fallback": false,
+  "peak_memory_mib": 1024,
+  "timing": {
+    "unit": "ms",
+    "queue_ms": 0,
+    "execution_ms": 300000,
+    "duration_ms": 300000
+  },
+  "stages": [
+    {
+      "stage_id": "stage-full-suite",
+      "name": "full-suite",
+      "kind": "execution",
+      "unit": "ms",
+      "start_ms": 0,
+      "end_ms": 300000,
+      "duration_ms": 300000,
+      "concurrency_group": null
+    }
+  ],
+  "outcome": "timed_out",
+  "timeout_type": "suite_ceiling",
+  "coverage": {
+    "selected_count": 4,
+    "executed_count": 2,
+    "reused_count": 0,
+    "skipped_count": 2,
+    "failed_count": 1,
+    "executed": [
+      { "check": "lint", "result": "passed", "duration_ms": 1000 },
+      { "check": "core", "result": "timed_out", "duration_ms": 299000 }
+    ],
+    "reused": [],
+    "skipped": [
+      { "check": "alpha", "reason": "aborted_by_suite_ceiling_timeout" },
+      { "check": "beta", "reason": "aborted_by_suite_ceiling_timeout" }
+    ]
+  },
+  "reasons": [
+    { "code": "suite_ceiling_timeout", "message": "Whole-suite ceiling of 300000 ms terminated the run." }
+  ],
+  "provenance": {
+    "source_contract": "native-command",
+    "receipt_fingerprint": null,
+    "recorded_at": "2026-12-18T16:18:00Z",
+    "command_label": "npm run validate"
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "record_type": "verification-performance-diagnostic",
+  "authority": "diagnostic_only",
+  "sample_id": "sample-failure-001",
+  "attempt": 1,
+  "retry_of": null,
+  "retry_reason": null,
+  "project": "fixture-shop",
+  "revision": {
+    "base_sha": "1111111111111111111111111111111111111111",
+    "head_sha": "4444444444444444444444444444444444444444",
+    "integrated_tree_sha": "5555555555555555555555555555555555555555"
+  },
+  "host": {
+    "host_id": "linux-dedicated-01",
+    "os": "linux",
+    "arch": "x64",
+    "effective_cpu_cores": 8,
+    "effective_memory_mib": 16384,
+    "resource_class": "dedicated",
+    "start_load_1m": 0.5
+  },
+  "workload": "default-validation",
+  "mode": "selective",
+  "fresh": true,
+  "full_fallback": false,
+  "peak_memory_mib": 410,
+  "timing": {
+    "unit": "ms",
+    "queue_ms": 0,
+    "execution_ms": 1450,
+    "duration_ms": 1450
+  },
+  "stages": [
+    {
+      "stage_id": "stage-lint",
+      "name": "lint",
+      "kind": "execution",
+      "unit": "ms",
+      "start_ms": 0,
+      "end_ms": 500,
+      "duration_ms": 500,
+      "concurrency_group": null
+    },
+    {
+      "stage_id": "stage-alpha",
+      "name": "alpha",
+      "kind": "execution",
+      "unit": "ms",
+      "start_ms": 500,
+      "end_ms": 1450,
+      "duration_ms": 950,
+      "concurrency_group": null
+    }
+  ],
+  "outcome": "failed",
+  "timeout_type": "none",
+  "coverage": {
+    "selected_count": 2,
+    "executed_count": 2,
+    "reused_count": 0,
+    "skipped_count": 0,
+    "failed_count": 1,
+    "executed": [
+      { "check": "lint", "result": "passed", "duration_ms": 500 },
+      { "check": "alpha", "result": "failed", "duration_ms": 950 }
+    ],
+    "reused": [],
+    "skipped": []
+  },
+  "reasons": [
+    { "code": "check_failed", "message": "alpha exited nonzero on seeded pricing assertion.", "scope": "alpha" }
+  ],
+  "provenance": {
+    "source_contract": "v2",
+    "receipt_fingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "recorded_at": "2026-12-18T16:10:00Z",
+    "command_label": "npm test -- --task alpha"
+  }
+}

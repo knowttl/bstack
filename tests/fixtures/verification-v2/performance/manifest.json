@@ -1,0 +1,146 @@
+{
+  "manifest_version": 1,
+  "owner": "verification-performance-diagnostics",
+  "authority": "diagnostic_only",
+  "paths": {
+    "skill_reference": "skills/verification/references/performance-diagnostics.md",
+    "schema": "tests/fixtures/verification-v2/performance/performance-diagnostics.schema.json",
+    "validator_cli": "tests/fixtures/verification-v2/performance/validate-performance.mjs",
+    "readme": "tests/fixtures/verification-v2/performance/README.md",
+    "contract_tests": "tests/scripts/verification-v2-performance.test.ts"
+  },
+  "read_only_inputs": {
+    "v1_schema": "skills/verification/schemas/validation-evidence.schema.json",
+    "pr_217_reference_cli_commit": "0f0e0e957eb7adeffbe6756ba073459c17234292",
+    "pr_218_strict_schema_commit": "83de6b7a2847c9f7cd14fc2c943a1b281a666c75",
+    "goal_id": "92840b03",
+    "prior_context_ref": "eee19b96"
+  },
+  "scenarios": {
+    "valid": [
+      {
+        "id": "queue",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/valid-queue.json",
+        "command": "validate"
+      },
+      {
+        "id": "success",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/valid-success.json",
+        "command": "validate"
+      },
+      {
+        "id": "failure",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/valid-failure.json",
+        "command": "validate"
+      },
+      {
+        "id": "timeout-per-test",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/valid-timeout-test.json",
+        "command": "validate"
+      },
+      {
+        "id": "timeout-suite-ceiling",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/valid-timeout-suite.json",
+        "command": "validate"
+      },
+      {
+        "id": "retry",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/valid-retry.json",
+        "command": "validate"
+      },
+      {
+        "id": "reuse",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/valid-reuse.json",
+        "command": "validate"
+      },
+      {
+        "id": "partial-unknown-vs-zero",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/valid-partial.json",
+        "command": "validate"
+      },
+      {
+        "id": "before-after-clean",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/valid-before-after-clean.json",
+        "command": "compare"
+      }
+    ],
+    "invalid": [
+      {
+        "id": "concurrent-stage-sum-as-wall-time",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/invalid-concurrent-stage-sum.json",
+        "command": "validate",
+        "expected_codes": ["concurrent-stage-sum-as-wall-time"]
+      },
+      {
+        "id": "reuse-counted-as-execution",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/invalid-reuse-as-execution.json",
+        "command": "validate",
+        "expected_codes": ["reuse-counted-as-execution"]
+      },
+      {
+        "id": "duplicate-sample-id",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/invalid-duplicate-sample-id.json",
+        "command": "batch",
+        "expected_codes": ["duplicate-sample-id"]
+      },
+      {
+        "id": "duplicate-stage-id",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/invalid-duplicate-stage-id.json",
+        "command": "validate",
+        "expected_codes": ["duplicate-stage-id"]
+      },
+      {
+        "id": "retry-same-sample-id",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/invalid-retry-same-sample-id.json",
+        "command": "validate",
+        "expected_codes": ["invalid-retry-identity"]
+      },
+      {
+        "id": "unknown-encoded-as-zero",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/invalid-unknown-as-zero.json",
+        "command": "validate",
+        "expected_codes": ["unknown-encoded-as-zero", "timeout-outcome-mismatch"]
+      },
+      {
+        "id": "unsanitized-data",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/invalid-sensitive-data.json",
+        "command": "validate",
+        "expected_codes": ["unsanitized-data"]
+      },
+      {
+        "id": "pass-authority-override",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/invalid-pass-authority-override.json",
+        "command": "validate",
+        "expected_codes": ["diagnostic-authority-violation"]
+      },
+      {
+        "id": "comparison-changed-workload",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/invalid-comparison-changed-workload.json",
+        "command": "compare",
+        "expected_codes": ["comparison-workload-changed"]
+      },
+      {
+        "id": "comparison-reuse-as-execution",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/invalid-comparison-reuse-as-execution.json",
+        "command": "compare",
+        "expected_codes": ["comparison-reuse-as-execution"]
+      },
+      {
+        "id": "invalid-stage-boundaries",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/invalid-stage-boundaries.json",
+        "command": "validate",
+        "expected_codes": ["invalid-unit", "invalid-stage-boundaries"]
+      }
+    ],
+    "compatibility": [
+      {
+        "id": "strict-v1-evidence",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/compat-v1-evidence.json"
+      },
+      {
+        "id": "strict-v2-receipt",
+        "path": "tests/fixtures/verification-v2/performance/scenarios/compat-v2-receipt.json"
+      }
+    ]
+  }
+}

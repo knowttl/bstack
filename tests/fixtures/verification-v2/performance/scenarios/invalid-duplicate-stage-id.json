@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "record_type": "verification-performance-diagnostic",
+  "authority": "diagnostic_only",
+  "sample_id": "sample-invalid-dup-stage-001",
+  "attempt": 1,
+  "retry_of": null,
+  "retry_reason": null,
+  "project": "fixture-shop",
+  "revision": {
+    "base_sha": "1111111111111111111111111111111111111111",
+    "head_sha": "2222222222222222222222222222222222222222",
+    "integrated_tree_sha": null
+  },
+  "host": {
+    "host_id": "linux-dedicated-01",
+    "os": "linux",
+    "arch": "x64",
+    "effective_cpu_cores": 8,
+    "effective_memory_mib": 16384,
+    "resource_class": "dedicated",
+    "start_load_1m": 0.4
+  },
+  "workload": "default-validation",
+  "mode": "full",
+  "fresh": true,
+  "full_fallback": false,
+  "peak_memory_mib": 400,
+  "timing": {
+    "unit": "ms",
+    "queue_ms": 0,
+    "execution_ms": 1000,
+    "duration_ms": 1000
+  },
+  "stages": [
+    {
+      "stage_id": "stage-lint",
+      "name": "lint",
+      "kind": "execution",
+      "unit": "ms",
+      "start_ms": 0,
+      "end_ms": 500,
+      "duration_ms": 500,
+      "concurrency_group": null
+    },
+    {
+      "stage_id": "stage-lint",
+      "name": "tests",
+      "kind": "execution",
+      "unit": "ms",
+      "start_ms": 500,
+      "end_ms": 1000,
+      "duration_ms": 500,
+      "concurrency_group": null
+    }
+  ],
+  "outcome": "passed",
+  "timeout_type": "none",
+  "coverage": {
+    "selected_count": 2,
+    "executed_count": 2,
+    "reused_count": 0,
+    "skipped_count": 0,
+    "failed_count": 0
+  },
+  "reasons": [],
+  "provenance": {
+    "source_contract": "native-command",
+    "receipt_fingerprint": null,
+    "recorded_at": "2026-12-18T16:39:00Z"
+  }
+}
