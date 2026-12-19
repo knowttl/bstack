@@ -175,6 +175,14 @@ test('disposable mutations catch zero CPU/memory limits, fresh reuse, missing sk
   assert.equal(cmpRes.status, 1)
   assert.equal(cmpRes.parsed.comparable, false)
   assert.ok(cmpRes.parsed.problems.some(p => p.code === 'comparison-mode-changed'))
+
+  const withToken = structuredClone(base) as { reasons: { code: string; message: string }[] }
+  withToken.reasons = [{ code: 'seeded_auth_header', message: ['Bea', 'rer ', 'SYNTHETIC_SAMPLE_123456'].join('') }]
+  const withTokenFile = join(work, 'with-token.json')
+  await writeFile(withTokenFile, JSON.stringify(withToken))
+  const withTokenRes = runValidator('validate', withTokenFile)
+  assert.equal(withTokenRes.status, 1)
+  assert.ok(withTokenRes.parsed.problems.some(p => p.code === 'unsanitized-data'))
 })
 
 test('strict validation-evidence v1 stays compatible and rejects performance diagnostic payloads', async t => {

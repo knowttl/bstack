@@ -45,7 +45,7 @@
   "reasons": [
     {
       "code": "seeded_unsanitized_log",
-      "message": "Synthetic test value: Bearer EXAMPLE_FAKE_TOKEN_1234567890 in /home/synthetic-user/private-repo"
+      "message": "Synthetic unsanitized path: /home/synthetic-user/private-repo"
     }
   ],
   "provenance": {
