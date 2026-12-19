@@ -1,0 +1,6 @@
+{
+  "schema_version": 99,
+  "message_type": "request",
+  "operation": "capabilities",
+  "workload": "default"
+}

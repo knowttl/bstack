@@ -1,0 +1,33 @@
+{
+  "manifest_version": 1,
+  "protocol": "bstack-verification-v2",
+  "schema_version": 2,
+  "schema_reconciliation_target": "skills/verification/schemas/verification-v2.schema.json",
+  "v1_compatibility_schema": "skills/verification/schemas/validation-evidence.schema.json",
+  "levels": {
+    "1": "basic",
+    "2": "selective",
+    "3": "incremental"
+  },
+  "operations": ["capabilities", "plan", "verify", "full"],
+  "fresh_override_operations": ["verify", "full"],
+  "disposable_project": {
+    "directory": "project",
+    "reference_cli": "project/verify-cli.mjs",
+    "legacy_full_command": "project/legacy-full.mjs",
+    "policy_file": "project/verification.policy.json",
+    "all_checks": ["lint", "core", "alpha", "beta", "integration"],
+    "mandatory_checks": ["lint", "core"]
+  },
+  "oracle": "oracle.mjs",
+  "scenario_files": [
+    "scenarios/ac1-change-matrix.json",
+    "scenarios/ac2-fault-controls.json"
+  ],
+  "measurement_baseline": {
+    "prior_report_id": "1af52c10",
+    "prior_validations": 1177,
+    "prior_apparent_repeats": 50,
+    "extrapolate_savings": false
+  }
+}

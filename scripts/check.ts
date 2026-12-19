@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { availableParallelism, cpus } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { loadAffected } from './lib/affected.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const commentTargets = [
@@ -51,20 +52,29 @@ function runCheck(args: string[]) {
   })
 }
 
-const results = new Array<CheckResult>(checks.length)
-let cursor = 0
-const workers = Math.min(checks.length, Math.max(1, Math.min(availableParallelism(), Math.floor(cpus().length / 3))))
-await Promise.all(Array.from({ length: workers }, async () => {
-  while (cursor < checks.length) {
-    const index = cursor++
-    results[index] = await runCheck(checks[index].args)
-  }
-}))
-
-let exitCode = 0
-for (const result of results) {
-  if (result.stdout) process.stdout.write(result.stdout)
-  if (result.stderr) process.stderr.write(result.stderr)
-  if (result.status !== 0 && exitCode === 0) exitCode = result.status
+try {
+  await loadAffected(root)
+} catch (error) {
+  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
+  process.exitCode = 1
 }
-process.exitCode = exitCode
+
+if (!process.exitCode) {
+  const results = new Array<CheckResult>(checks.length)
+  let cursor = 0
+  const workers = Math.min(checks.length, Math.max(1, Math.min(availableParallelism(), Math.floor(cpus().length / 3))))
+  await Promise.all(Array.from({ length: workers }, async () => {
+    while (cursor < checks.length) {
+      const index = cursor++
+      results[index] = await runCheck(checks[index].args)
+    }
+  }))
+
+  let exitCode = 0
+  for (const result of results) {
+    if (result.stdout) process.stdout.write(result.stdout)
+    if (result.stderr) process.stderr.write(result.stderr)
+    if (result.status !== 0 && exitCode === 0) exitCode = result.status
+  }
+  process.exitCode = exitCode
+}

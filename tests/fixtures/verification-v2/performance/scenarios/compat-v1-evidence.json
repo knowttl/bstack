@@ -1,0 +1,79 @@
+{
+  "description": "Demonstrates strict validation-evidence v1 compatibility alongside a separate optional performance diagnostic record.",
+  "validation_evidence_v1": {
+    "schema_version": 1,
+    "mode": "full",
+    "base_sha": "1111111111111111111111111111111111111111",
+    "head_sha": "2222222222222222222222222222222222222222",
+    "selected": ["lint", "core", "integration"],
+    "executed": ["lint", "core", "integration"],
+    "skipped": [],
+    "full_fallback": false,
+    "result": "passed"
+  },
+  "performance_diagnostic": {
+    "schema_version": 1,
+    "record_type": "verification-performance-diagnostic",
+    "authority": "diagnostic_only",
+    "sample_id": "sample-compat-v1-001",
+    "attempt": 1,
+    "retry_of": null,
+    "retry_reason": null,
+    "project": "fixture-shop",
+    "revision": {
+      "base_sha": "1111111111111111111111111111111111111111",
+      "head_sha": "2222222222222222222222222222222222222222",
+      "integrated_tree_sha": null
+    },
+    "host": {
+      "host_id": "linux-dedicated-01",
+      "os": "linux",
+      "arch": "x64",
+      "effective_cpu_cores": 8,
+      "effective_memory_mib": 16384,
+      "resource_class": "dedicated",
+      "start_load_1m": 0.4
+    },
+    "workload": "default-validation",
+    "mode": "full",
+    "fresh": true,
+    "full_fallback": false,
+    "peak_memory_mib": 460,
+    "timing": {
+      "unit": "ms",
+      "queue_ms": 0,
+      "execution_ms": 2200,
+      "duration_ms": 2200
+    },
+    "stages": [
+      {
+        "stage_id": "stage-full",
+        "name": "validation-v1",
+        "kind": "execution",
+        "unit": "ms",
+        "start_ms": 0,
+        "end_ms": 2200,
+        "duration_ms": 2200,
+        "concurrency_group": null
+      }
+    ],
+    "outcome": "passed",
+    "timeout_type": "none",
+    "coverage": {
+      "selected_count": 3,
+      "executed_count": 3,
+      "reused_count": 0,
+      "skipped_count": 0,
+      "failed_count": 0
+    },
+    "reasons": [
+      { "code": "paired_with_v1_evidence", "message": "Optional diagnostic kept separate from strict validation-evidence v1." }
+    ],
+    "provenance": {
+      "source_contract": "v1",
+      "receipt_fingerprint": null,
+      "recorded_at": "2026-12-18T16:50:00Z",
+      "command_label": "npm run validate"
+    }
+  }
+}

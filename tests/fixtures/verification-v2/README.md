@@ -4,7 +4,8 @@ Portable executable conformance scenarios, deterministic disposable project, and
 
 ## Contents
 
-- `manifest.json`: Portable conformance manifest naming the disposable project, scenario files, oracle, levels (`1` basic, `2` selective, `3` incremental), operations (`capabilities`, `plan`, `verify`, `full`), fresh override (`verify`, `full`), and reconciliation pointers.
+- `manifest.json` and `runner.mjs`: Canonical contract fixture manifest and reference runner validating `scenarios/*.json` payloads against `skills/verification/schemas/verification-v2.schema.json`.
+- `scenarios-manifest.json`: Portable behavioural conformance manifest naming the disposable project, AC-1/AC-2 scenario files, oracle, levels (`1` basic, `2` selective, `3` incremental), operations (`capabilities`, `plan`, `verify`, `full`), fresh override (`verify`, `full`), and reconciliation pointers.
 - `project/`: Self-contained, zero-dependency deterministic Node.js project with:
   - `src/shared.mjs`, `src/feature_alpha.mjs`, `src/feature_beta.mjs`, `fixtures/pricing.json`
   - `verification.policy.json`
@@ -20,7 +21,7 @@ Portable executable conformance scenarios, deterministic disposable project, and
 Consumers can point their own verification v2 runner at a fresh disposable copy of `project/` initialized as a Git repository:
 
 1. Copy `tests/fixtures/verification-v2/project/` into a disposable temporary directory and initialize Git (`git init`, commit base files).
-2. Read `manifest.json` and load `scenarios/ac1-change-matrix.json` and `scenarios/ac2-fault-controls.json`.
+2. Read `scenarios-manifest.json` and load `scenarios/ac1-change-matrix.json` and `scenarios/ac2-fault-controls.json`.
 3. For each scenario:
    - Apply the scenario's file/Git mutations in the disposable copy and commit them.
    - Set `VERIFY_EXEC_LOG` to an external file path outside the disposable repository so each test script records actual executions independently of the receipt.
@@ -44,7 +45,7 @@ node legacy-full.mjs
 ## Schema Reconciliation and v1 Compatibility
 
 - This directory intentionally defines portable JSON scenarios and an independent behavioural oracle rather than a second wire schema.
-- When `skills/verification/schemas/verification-v2.schema.json` lands on `main`, reconcile exact receipt and plan field names against that canonical schema via `manifest.json`'s `schema_reconciliation_target`.
+- Reconcile exact receipt and plan field names against the landed canonical schema (`skills/verification/schemas/verification-v2.schema.json`) referenced by `scenarios-manifest.json`'s `schema_reconciliation_target` and `manifest.json`'s `contract`.
 - Strict `validation-evidence` v1 (`skills/verification/schemas/validation-evidence.schema.json`) remains unchanged; v2 conformance rejects `schema_version: 1` payloads as `version-mismatch` and v1 continues to reject `schema_version: 2`.
 
 ## Measurement Policy

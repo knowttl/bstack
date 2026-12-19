@@ -1,0 +1,105 @@
+{
+  "description": "Seeded misleading before/after comparison claiming a reuse-only run as an execution speedup over an executed run.",
+  "before": {
+    "schema_version": 1,
+    "record_type": "verification-performance-diagnostic",
+    "authority": "diagnostic_only",
+    "sample_id": "sample-cmp-reuse-before",
+    "attempt": 1,
+    "retry_of": null,
+    "retry_reason": null,
+    "project": "fixture-shop",
+    "revision": {
+      "base_sha": "1111111111111111111111111111111111111111",
+      "head_sha": "2222222222222222222222222222222222222222",
+      "integrated_tree_sha": null
+    },
+    "host": {
+      "host_id": "linux-dedicated-01",
+      "os": "linux",
+      "arch": "x64",
+      "effective_cpu_cores": 8,
+      "effective_memory_mib": 16384,
+      "resource_class": "dedicated",
+      "start_load_1m": 0.4
+    },
+    "workload": "default-validation",
+    "mode": "incremental",
+    "fresh": false,
+    "full_fallback": false,
+    "peak_memory_mib": 480,
+    "timing": {
+      "unit": "ms",
+      "queue_ms": 0,
+      "execution_ms": 2400,
+      "duration_ms": 2400
+    },
+    "stages": [],
+    "outcome": "passed",
+    "timeout_type": "none",
+    "coverage": {
+      "selected_count": 3,
+      "executed_count": 3,
+      "reused_count": 0,
+      "skipped_count": 0,
+      "failed_count": 0
+    },
+    "reasons": [],
+    "provenance": {
+      "source_contract": "v2",
+      "receipt_fingerprint": null,
+      "recorded_at": "2026-12-18T16:46:00Z"
+    }
+  },
+  "after": {
+    "schema_version": 1,
+    "record_type": "verification-performance-diagnostic",
+    "authority": "diagnostic_only",
+    "sample_id": "sample-cmp-reuse-after",
+    "attempt": 1,
+    "retry_of": null,
+    "retry_reason": null,
+    "project": "fixture-shop",
+    "revision": {
+      "base_sha": "1111111111111111111111111111111111111111",
+      "head_sha": "2222222222222222222222222222222222222222",
+      "integrated_tree_sha": null
+    },
+    "host": {
+      "host_id": "linux-dedicated-01",
+      "os": "linux",
+      "arch": "x64",
+      "effective_cpu_cores": 8,
+      "effective_memory_mib": 16384,
+      "resource_class": "dedicated",
+      "start_load_1m": 0.4
+    },
+    "workload": "default-validation",
+    "mode": "incremental",
+    "fresh": false,
+    "full_fallback": false,
+    "peak_memory_mib": 80,
+    "timing": {
+      "unit": "ms",
+      "queue_ms": 0,
+      "execution_ms": 50,
+      "duration_ms": 50
+    },
+    "stages": [],
+    "outcome": "passed",
+    "timeout_type": "none",
+    "coverage": {
+      "selected_count": 3,
+      "executed_count": 0,
+      "reused_count": 3,
+      "skipped_count": 0,
+      "failed_count": 0
+    },
+    "reasons": [],
+    "provenance": {
+      "source_contract": "v2",
+      "receipt_fingerprint": null,
+      "recorded_at": "2026-12-18T16:47:00Z"
+    }
+  }
+}

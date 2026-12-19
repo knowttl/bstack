@@ -10,7 +10,7 @@ import { promisify } from 'node:util'
 const execFileAsync = promisify(execFile)
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const fixtureRoot = join(repoRoot, 'tests', 'fixtures', 'verification-v2')
-const manifest = JSON.parse(readFileSync(join(fixtureRoot, 'manifest.json'), 'utf8'))
+const manifest = JSON.parse(readFileSync(join(fixtureRoot, 'scenarios-manifest.json'), 'utf8'))
 const ac2 = JSON.parse(readFileSync(join(fixtureRoot, 'scenarios', 'ac2-fault-controls.json'), 'utf8'))
 const oracle = await import(pathToFileURL(join(fixtureRoot, manifest.oracle)).href) as {
   parseEvidenceText: (raw: string) => { ok: boolean; value?: unknown; diagnostics?: { code: string; path: string; message: string; fix: string }[] }
@@ -366,12 +366,15 @@ test('verification-v2 suites and fixtures are registered for affected selection'
     [...(affected.registry['verification-v2'] ?? [])].sort(),
     [
       'tests/scripts/verification-v2-conformance.test.ts',
-      'tests/scripts/verification-v2-faults.test.ts'
+      'tests/scripts/verification-v2-faults.test.ts',
+      'tests/scripts/verification-v2-schema.test.ts'
     ]
   )
   assert.equal(affected.select('tests/scripts/verification-v2-conformance.test.ts').tasks.has('verification-v2'), true)
   assert.equal(affected.select('tests/scripts/verification-v2-faults.test.ts').tasks.has('verification-v2'), true)
+  assert.equal(affected.select('tests/scripts/verification-v2-schema.test.ts').tasks.has('verification-v2'), true)
   assert.equal(affected.select('tests/fixtures/verification-v2/oracle.mjs').tasks.has('verification-v2'), true)
+  assert.equal(affected.select('tests/fixtures/verification-v2/scenarios-manifest.json').tasks.has('verification-v2'), true)
 })
 
 test('validateReceipt rejects reuse of checks not covered by the referenced prior receipt', t => {

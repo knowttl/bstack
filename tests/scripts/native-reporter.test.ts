@@ -333,11 +333,11 @@ export default async function* evidence(events: AsyncIterable<TestEvent>) {
 
 test('overlapping concurrent suites and concurrent describes keep wall duration distinct from summed stage durations', async t => {
   const directory = await reporterSandbox(t, {
-    'slow-a.test.ts': "import test from 'node:test'\ntest('a', () => new Promise(resolve => setTimeout(resolve, 220)))\n",
+    'slow-a.test.ts': "import test from 'node:test'\ntest('a', () => new Promise(resolve => setTimeout(resolve, 900)))\n",
     'slow-b.test.ts': `import test, { describe } from 'node:test'
 describe('concurrent group', { concurrency: true }, () => {
-  test('b1', () => new Promise(resolve => setTimeout(resolve, 160)))
-  test('b2', () => new Promise(resolve => setTimeout(resolve, 160)))
+  test('b1', () => new Promise(resolve => setTimeout(resolve, 850)))
+  test('b2', () => new Promise(resolve => setTimeout(resolve, 850)))
 })
 `
   })
@@ -346,9 +346,13 @@ describe('concurrent group', { concurrency: true }, () => {
   const events = await readEvents(directory)
   const slowA = events.find(event => event.type === 'test:summary' && event.file === 'tests/scripts/slow-a.test.ts')
   const slowB = events.find(event => event.type === 'test:summary' && event.file === 'tests/scripts/slow-b.test.ts')
+  const b1 = events.find(event => event.type === 'test:pass' && event.file === 'tests/scripts/slow-b.test.ts' && event.name === 'b1')
+  const b2 = events.find(event => event.type === 'test:pass' && event.file === 'tests/scripts/slow-b.test.ts' && event.name === 'b2')
   const overall = events.findLast(event => event.type === 'test:summary' && event.file === null)
-  assert.ok(slowA?.duration_ms && slowA.duration_ms >= 180)
-  assert.ok(slowB?.duration_ms && slowB.duration_ms >= 130 && slowB.duration_ms < 280)
+  assert.ok(slowA?.duration_ms && slowA.duration_ms >= 850)
+  assert.ok(b1?.duration_ms && b1.duration_ms >= 800)
+  assert.ok(b2?.duration_ms && b2.duration_ms >= 800)
+  assert.ok(slowB?.duration_ms && slowB.duration_ms >= 800 && b1.duration_ms + b2.duration_ms > slowB.duration_ms)
   assert.deepEqual(slowB?.counts, { tests: 2, failed: 0, passed: 2, cancelled: 0, skipped: 0, todo: 0, topLevel: 1, suites: 1 })
   assert.ok(overall?.duration_ms && slowA.duration_ms + slowB.duration_ms > overall.duration_ms)
 })

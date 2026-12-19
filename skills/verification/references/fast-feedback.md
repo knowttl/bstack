@@ -122,6 +122,9 @@ The selector runs locally and needs no hosted CI.
 Print the resolved base, changed paths, selected modules and commands, and the reason for any full fallback.
 When a project also records structured local capture, it may follow the optional [validation evidence schema](../schemas/validation-evidence.schema.json) for version 1 records; this schema is optional and is not a mandatory reporting protocol.
 When capturing such a record, bind `base_sha` and `head_sha` to the exact requested revisions, record the actual `mode` (`full_fallback` only when a selective request runs full), report `result` as `passed` only when every selected and mandatory check ran successfully with no missing required suite, and use `failed` for a check failure or `blocked` when required validation cannot run.
+Projects that opt into structured capability discovery, planning and receipt exchange may instead adopt the version 2 contract in the [verification version 2 schema](../schemas/verification-v2.schema.json) alongside unchanged version 1 behaviour.
+Under version 2, module, dependency and runtime selection remain project owned, full commands stay simple, rollback to version 1 or full-only stays available, policy changes trigger trusted broader verification, and fresh same-revision comparisons with seeded faults prove selection and reuse before optimisations are trusted.
+The coordinator still owns evidence validation and coordination, independent review still follows required verification, and opting in requires no live activation.
 The full fallback is an explicit exception to the targeted-command preference; it must run the complete baseline rather than report a false success.
 
 For a large cohesive module, research the stack's native related-test tooling before recommending within-module selection.

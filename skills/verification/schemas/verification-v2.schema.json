@@ -1,0 +1,531 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "bstack project verification contract version 2",
+  "description": "Strict opt-in version 2 request and response contract for project-owned verification (capabilities, plan, verify, full) alongside unchanged validation-evidence version 1.",
+  "oneOf": [
+    { "$ref": "#/$defs/capabilities_request" },
+    { "$ref": "#/$defs/capabilities_response" },
+    { "$ref": "#/$defs/plan_request" },
+    { "$ref": "#/$defs/plan_response" },
+    { "$ref": "#/$defs/verify_request" },
+    { "$ref": "#/$defs/verify_response" },
+    { "$ref": "#/$defs/full_request" },
+    { "$ref": "#/$defs/full_response" }
+  ],
+  "$defs": {
+    "non_empty_string": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "git_sha": {
+      "type": "string",
+      "pattern": "^(?!0{40}$)[0-9a-f]{40}$"
+    },
+    "tree_sha": {
+      "type": "string",
+      "pattern": "^(?!0{40}$)(?!0{64}$)(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "sha256_hex": {
+      "type": "string",
+      "pattern": "^(?!0{64}$)[0-9a-f]{64}$"
+    },
+    "non_negative_int": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "level": {
+      "type": "integer",
+      "enum": [1, 2, 3]
+    },
+    "level_name": {
+      "type": "string",
+      "enum": ["basic", "selective", "incremental"]
+    },
+    "operation_name": {
+      "type": "string",
+      "enum": ["capabilities", "plan", "verify", "full"]
+    },
+    "coverage_mode": {
+      "type": "string",
+      "enum": ["full", "selective", "incremental"]
+    },
+    "reason_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "$ref": "#/$defs/non_empty_string" },
+        "message": { "$ref": "#/$defs/non_empty_string" },
+        "scope": { "$ref": "#/$defs/non_empty_string" }
+      }
+    },
+    "revision_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_sha", "head_sha", "integrated_tree_sha"],
+      "properties": {
+        "base_sha": { "$ref": "#/$defs/git_sha" },
+        "head_sha": { "$ref": "#/$defs/git_sha" },
+        "integrated_tree_sha": { "$ref": "#/$defs/tree_sha" }
+      }
+    },
+    "policy_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["policy_source", "policy_fingerprint", "mandatory_checks"],
+      "properties": {
+        "policy_source": { "enum": ["trusted_base", "candidate_override"] },
+        "policy_fingerprint": { "$ref": "#/$defs/sha256_hex" },
+        "mandatory_checks": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/non_empty_string" }
+        },
+        "protected_paths": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/non_empty_string" }
+        }
+      }
+    },
+    "policy_receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["policy_source", "policy_fingerprint", "policy_changed", "requires_broader_verification", "mandatory_checks"],
+      "properties": {
+        "policy_source": { "enum": ["trusted_base", "candidate_override"] },
+        "policy_fingerprint": { "$ref": "#/$defs/sha256_hex" },
+        "policy_changed": { "type": "boolean" },
+        "requires_broader_verification": { "type": "boolean" },
+        "mandatory_checks": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/non_empty_string" }
+        },
+        "protected_paths": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/non_empty_string" }
+        }
+      }
+    },
+    "environment_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["os", "arch", "environment_fingerprint"],
+      "properties": {
+        "os": { "$ref": "#/$defs/non_empty_string" },
+        "arch": { "$ref": "#/$defs/non_empty_string" },
+        "environment_fingerprint": { "$ref": "#/$defs/sha256_hex" }
+      }
+    },
+    "toolchain_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runtime", "runner", "toolchain_fingerprint"],
+      "properties": {
+        "runtime": { "$ref": "#/$defs/non_empty_string" },
+        "runner": { "$ref": "#/$defs/non_empty_string" },
+        "toolchain_fingerprint": { "$ref": "#/$defs/sha256_hex" }
+      }
+    },
+    "fingerprints_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["inputs_fingerprint", "policy_fingerprint", "environment_fingerprint", "toolchain_fingerprint", "receipt_fingerprint"],
+      "properties": {
+        "inputs_fingerprint": { "$ref": "#/$defs/sha256_hex" },
+        "policy_fingerprint": { "$ref": "#/$defs/sha256_hex" },
+        "environment_fingerprint": { "$ref": "#/$defs/sha256_hex" },
+        "toolchain_fingerprint": { "$ref": "#/$defs/sha256_hex" },
+        "receipt_fingerprint": { "$ref": "#/$defs/sha256_hex" }
+      }
+    },
+    "trust_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "authority", "policy_verified"],
+      "properties": {
+        "status": { "enum": ["trusted", "untrusted", "uncertain"] },
+        "authority": { "enum": ["coordinator", "project_runner", "reused_receipt"] },
+        "policy_verified": { "type": "boolean" },
+        "reasons": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/reason_entry" }
+        }
+      }
+    },
+    "omitted_check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["check", "reason"],
+      "properties": {
+        "check": { "$ref": "#/$defs/non_empty_string" },
+        "reason": { "$ref": "#/$defs/non_empty_string" }
+      }
+    },
+    "executed_check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["check", "result", "duration_ms"],
+      "properties": {
+        "check": { "$ref": "#/$defs/non_empty_string" },
+        "result": { "enum": ["passed", "failed", "blocked"] },
+        "duration_ms": { "$ref": "#/$defs/non_negative_int" },
+        "tests_executed": { "$ref": "#/$defs/non_negative_int" },
+        "reason": { "$ref": "#/$defs/non_empty_string" }
+      }
+    },
+    "reuse_provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "receipt_fingerprint",
+        "base_sha",
+        "head_sha",
+        "integrated_tree_sha",
+        "inputs_fingerprint",
+        "policy_fingerprint",
+        "environment_fingerprint",
+        "toolchain_fingerprint",
+        "recorded_at"
+      ],
+      "properties": {
+        "receipt_fingerprint": { "$ref": "#/$defs/sha256_hex" },
+        "base_sha": { "$ref": "#/$defs/git_sha" },
+        "head_sha": { "$ref": "#/$defs/git_sha" },
+        "integrated_tree_sha": { "$ref": "#/$defs/tree_sha" },
+        "inputs_fingerprint": { "$ref": "#/$defs/sha256_hex" },
+        "policy_fingerprint": { "$ref": "#/$defs/sha256_hex" },
+        "environment_fingerprint": { "$ref": "#/$defs/sha256_hex" },
+        "toolchain_fingerprint": { "$ref": "#/$defs/sha256_hex" },
+        "recorded_at": { "$ref": "#/$defs/non_empty_string" }
+      }
+    },
+    "reused_check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["check", "reason", "provenance"],
+      "properties": {
+        "check": { "$ref": "#/$defs/non_empty_string" },
+        "reason": { "$ref": "#/$defs/non_empty_string" },
+        "provenance": { "$ref": "#/$defs/reuse_provenance" }
+      }
+    },
+    "report_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "path"],
+      "properties": {
+        "format": { "enum": ["ctrf", "junit", "native"] },
+        "path": { "$ref": "#/$defs/non_empty_string" }
+      }
+    },
+    "coverage_receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "full_fallback", "selected", "executed", "reused", "omitted", "failed"],
+      "properties": {
+        "mode": { "$ref": "#/$defs/coverage_mode" },
+        "full_fallback": { "type": "boolean" },
+        "selected": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/non_empty_string" }
+        },
+        "executed": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/executed_check" }
+        },
+        "reused": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/reused_check" }
+        },
+        "omitted": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/omitted_check" }
+        },
+        "failed": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/non_empty_string" }
+        }
+      }
+    },
+    "capabilities_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "message_type", "operation"],
+      "properties": {
+        "schema_version": { "const": 2 },
+        "message_type": { "const": "request" },
+        "operation": { "const": "capabilities" },
+        "workload": { "$ref": "#/$defs/non_empty_string" }
+      }
+    },
+    "capabilities_response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "message_type",
+        "operation",
+        "result",
+        "level",
+        "level_name",
+        "supported_operations",
+        "supports_fresh",
+        "supports_reuse",
+        "workloads",
+        "policy_fingerprint",
+        "environment",
+        "toolchain",
+        "duration_ms",
+        "reasons"
+      ],
+      "properties": {
+        "schema_version": { "const": 2 },
+        "message_type": { "const": "response" },
+        "operation": { "const": "capabilities" },
+        "result": { "enum": ["ok", "blocked", "unsupported"] },
+        "level": { "$ref": "#/$defs/level" },
+        "level_name": { "$ref": "#/$defs/level_name" },
+        "supported_operations": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/operation_name" }
+        },
+        "supports_fresh": { "type": "boolean" },
+        "supports_reuse": { "type": "boolean" },
+        "workloads": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/non_empty_string" }
+        },
+        "policy_fingerprint": { "$ref": "#/$defs/sha256_hex" },
+        "environment": { "$ref": "#/$defs/environment_binding" },
+        "toolchain": { "$ref": "#/$defs/toolchain_binding" },
+        "duration_ms": { "$ref": "#/$defs/non_negative_int" },
+        "reasons": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/reason_entry" }
+        },
+        "limitations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/non_empty_string" }
+        }
+      }
+    },
+    "plan_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "message_type", "operation", "workload", "revision", "policy"],
+      "properties": {
+        "schema_version": { "const": 2 },
+        "message_type": { "const": "request" },
+        "operation": { "const": "plan" },
+        "workload": { "$ref": "#/$defs/non_empty_string" },
+        "revision": { "$ref": "#/$defs/revision_ref" },
+        "policy": { "$ref": "#/$defs/policy_request" },
+        "changed_paths": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/non_empty_string" }
+        }
+      }
+    },
+    "plan_response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "message_type",
+        "operation",
+        "result",
+        "level",
+        "workload",
+        "revision",
+        "policy",
+        "environment",
+        "toolchain",
+        "selection",
+        "duration_ms",
+        "reasons"
+      ],
+      "properties": {
+        "schema_version": { "const": 2 },
+        "message_type": { "const": "response" },
+        "operation": { "const": "plan" },
+        "result": { "enum": ["planned", "blocked", "unsupported"] },
+        "level": { "$ref": "#/$defs/level" },
+        "workload": { "$ref": "#/$defs/non_empty_string" },
+        "revision": { "$ref": "#/$defs/revision_ref" },
+        "policy": { "$ref": "#/$defs/policy_receipt" },
+        "environment": { "$ref": "#/$defs/environment_binding" },
+        "toolchain": { "$ref": "#/$defs/toolchain_binding" },
+        "selection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "full_fallback", "selected", "predicted_reuse", "omitted"],
+          "properties": {
+            "mode": { "$ref": "#/$defs/coverage_mode" },
+            "full_fallback": { "type": "boolean" },
+            "selected": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/non_empty_string" }
+            },
+            "predicted_reuse": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/non_empty_string" }
+            },
+            "omitted": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/omitted_check" }
+            }
+          }
+        },
+        "duration_ms": { "$ref": "#/$defs/non_negative_int" },
+        "reasons": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/reason_entry" }
+        }
+      }
+    },
+    "verify_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "message_type", "operation", "workload", "revision", "policy"],
+      "properties": {
+        "schema_version": { "const": 2 },
+        "message_type": { "const": "request" },
+        "operation": { "const": "verify" },
+        "fresh": { "type": "boolean" },
+        "workload": { "$ref": "#/$defs/non_empty_string" },
+        "revision": { "$ref": "#/$defs/revision_ref" },
+        "policy": { "$ref": "#/$defs/policy_request" },
+        "changed_paths": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/non_empty_string" }
+        }
+      }
+    },
+    "verify_response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "message_type",
+        "operation",
+        "fresh",
+        "level",
+        "workload",
+        "revision",
+        "policy",
+        "environment",
+        "toolchain",
+        "fingerprints",
+        "trust",
+        "coverage",
+        "duration_ms",
+        "result",
+        "reasons"
+      ],
+      "properties": {
+        "schema_version": { "const": 2 },
+        "message_type": { "const": "response" },
+        "operation": { "const": "verify" },
+        "fresh": { "type": "boolean" },
+        "level": { "$ref": "#/$defs/level" },
+        "workload": { "$ref": "#/$defs/non_empty_string" },
+        "revision": { "$ref": "#/$defs/revision_ref" },
+        "policy": { "$ref": "#/$defs/policy_receipt" },
+        "environment": { "$ref": "#/$defs/environment_binding" },
+        "toolchain": { "$ref": "#/$defs/toolchain_binding" },
+        "fingerprints": { "$ref": "#/$defs/fingerprints_binding" },
+        "trust": { "$ref": "#/$defs/trust_binding" },
+        "coverage": { "$ref": "#/$defs/coverage_receipt" },
+        "duration_ms": { "$ref": "#/$defs/non_negative_int" },
+        "result": { "enum": ["passed", "failed", "blocked", "unsupported"] },
+        "reasons": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/reason_entry" }
+        },
+        "reports": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/report_ref" }
+        }
+      }
+    },
+    "full_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "message_type", "operation", "workload", "revision", "policy"],
+      "properties": {
+        "schema_version": { "const": 2 },
+        "message_type": { "const": "request" },
+        "operation": { "const": "full" },
+        "fresh": { "type": "boolean" },
+        "workload": { "$ref": "#/$defs/non_empty_string" },
+        "revision": { "$ref": "#/$defs/revision_ref" },
+        "policy": { "$ref": "#/$defs/policy_request" }
+      }
+    },
+    "full_response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "message_type",
+        "operation",
+        "fresh",
+        "level",
+        "workload",
+        "revision",
+        "policy",
+        "environment",
+        "toolchain",
+        "fingerprints",
+        "trust",
+        "coverage",
+        "duration_ms",
+        "result",
+        "reasons"
+      ],
+      "properties": {
+        "schema_version": { "const": 2 },
+        "message_type": { "const": "response" },
+        "operation": { "const": "full" },
+        "fresh": { "type": "boolean" },
+        "level": { "$ref": "#/$defs/level" },
+        "workload": { "$ref": "#/$defs/non_empty_string" },
+        "revision": { "$ref": "#/$defs/revision_ref" },
+        "policy": { "$ref": "#/$defs/policy_receipt" },
+        "environment": { "$ref": "#/$defs/environment_binding" },
+        "toolchain": { "$ref": "#/$defs/toolchain_binding" },
+        "fingerprints": { "$ref": "#/$defs/fingerprints_binding" },
+        "trust": { "$ref": "#/$defs/trust_binding" },
+        "coverage": { "$ref": "#/$defs/coverage_receipt" },
+        "duration_ms": { "$ref": "#/$defs/non_negative_int" },
+        "result": { "enum": ["passed", "failed", "blocked", "unsupported"] },
+        "reasons": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/reason_entry" }
+        },
+        "reports": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/report_ref" }
+        }
+      }
+    }
+  }
+}
