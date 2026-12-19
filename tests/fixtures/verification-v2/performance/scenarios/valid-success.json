@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "record_type": "verification-performance-diagnostic",
+  "authority": "diagnostic_only",
+  "sample_id": "sample-success-001",
+  "attempt": 1,
+  "retry_of": null,
+  "retry_reason": null,
+  "project": "fixture-shop",
+  "revision": {
+    "base_sha": "1111111111111111111111111111111111111111",
+    "head_sha": "2222222222222222222222222222222222222222",
+    "integrated_tree_sha": "3333333333333333333333333333333333333333"
+  },
+  "host": {
+    "host_id": "linux-dedicated-01",
+    "os": "linux",
+    "arch": "x64",
+    "effective_cpu_cores": 8,
+    "effective_memory_mib": 16384,
+    "resource_class": "dedicated",
+    "start_load_1m": 0.4
+  },
+  "workload": "default-validation",
+  "mode": "full",
+  "fresh": true,
+  "full_fallback": false,
+  "peak_memory_mib": 480,
+  "timing": {
+    "unit": "ms",
+    "queue_ms": 0,
+    "execution_ms": 2400,
+    "duration_ms": 2400
+  },
+  "stages": [
+    {
+      "stage_id": "stage-lint",
+      "name": "lint",
+      "kind": "execution",
+      "unit": "ms",
+      "start_ms": 0,
+      "end_ms": 600,
+      "duration_ms": 600,
+      "concurrency_group": null
+    },
+    {
+      "stage_id": "stage-tests",
+      "name": "tests",
+      "kind": "execution",
+      "unit": "ms",
+      "start_ms": 600,
+      "end_ms": 2400,
+      "duration_ms": 1800,
+      "concurrency_group": null
+    }
+  ],
+  "outcome": "passed",
+  "timeout_type": "none",
+  "coverage": {
+    "selected_count": 3,
+    "executed_count": 3,
+    "reused_count": 0,
+    "skipped_count": 0,
+    "failed_count": 0,
+    "executed": [
+      { "check": "lint", "result": "passed", "duration_ms": 600 },
+      { "check": "core", "result": "passed", "duration_ms": 900 },
+      { "check": "integration", "result": "passed", "duration_ms": 900 }
+    ],
+    "reused": [],
+    "skipped": []
+  },
+  "reasons": [
+    { "code": "explicit_full", "message": "Full validation ran all 3 required checks cleanly." }
+  ],
+  "provenance": {
+    "source_contract": "v2",
+    "receipt_fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "recorded_at": "2026-12-18T16:05:00Z",
+    "command_label": "npm run validate"
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "record_type": "verification-performance-diagnostic",
+  "authority": "diagnostic_only",
+  "sample_id": "sample-timeout-test-001",
+  "attempt": 1,
+  "retry_of": null,
+  "retry_reason": null,
+  "project": "fixture-shop",
+  "revision": {
+    "base_sha": "1111111111111111111111111111111111111111",
+    "head_sha": "6666666666666666666666666666666666666666",
+    "integrated_tree_sha": null
+  },
+  "host": {
+    "host_id": "linux-medium-02",
+    "os": "linux",
+    "arch": "x64",
+    "effective_cpu_cores": 4,
+    "effective_memory_mib": 8192,
+    "resource_class": "medium",
+    "start_load_1m": 1.1
+  },
+  "workload": "default-validation",
+  "mode": "full",
+  "fresh": true,
+  "full_fallback": false,
+  "peak_memory_mib": 512,
+  "timing": {
+    "unit": "ms",
+    "queue_ms": 100,
+    "execution_ms": 30000,
+    "duration_ms": 30100
+  },
+  "stages": [
+    {
+      "stage_id": "stage-queue",
+      "name": "queue",
+      "kind": "queue",
+      "unit": "ms",
+      "start_ms": 0,
+      "end_ms": 100,
+      "duration_ms": 100,
+      "concurrency_group": null
+    },
+    {
+      "stage_id": "stage-integration",
+      "name": "integration",
+      "kind": "execution",
+      "unit": "ms",
+      "start_ms": 100,
+      "end_ms": 30100,
+      "duration_ms": 30000,
+      "concurrency_group": null
+    }
+  ],
+  "outcome": "timed_out",
+  "timeout_type": "per_test",
+  "coverage": {
+    "selected_count": 3,
+    "executed_count": 2,
+    "reused_count": 0,
+    "skipped_count": 1,
+    "failed_count": 1,
+    "executed": [
+      { "check": "lint", "result": "passed", "duration_ms": 500 },
+      { "check": "integration", "result": "timed_out", "duration_ms": 29500 }
+    ],
+    "reused": [],
+    "skipped": [
+      { "check": "beta", "reason": "not_started_after_per_test_timeout" }
+    ]
+  },
+  "reasons": [
+    { "code": "per_test_timeout", "message": "integration exceeded its 30000 ms per-test timeout.", "scope": "integration" }
+  ],
+  "provenance": {
+    "source_contract": "native-command",
+    "receipt_fingerprint": null,
+    "recorded_at": "2026-12-18T16:15:00Z",
+    "command_label": "npm test"
+  }
+}

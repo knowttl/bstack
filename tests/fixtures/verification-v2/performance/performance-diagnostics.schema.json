@@ -1,0 +1,254 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "bstack optional verification performance diagnostic version 1",
+  "description": "Optional, diagnostic-only performance record for verification runs. Separate from strict validation-evidence v1 and verification v2 pass authority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_type",
+    "authority",
+    "sample_id",
+    "attempt",
+    "retry_of",
+    "retry_reason",
+    "project",
+    "revision",
+    "host",
+    "workload",
+    "mode",
+    "fresh",
+    "full_fallback",
+    "peak_memory_mib",
+    "timing",
+    "stages",
+    "outcome",
+    "timeout_type",
+    "coverage",
+    "reasons",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "record_type": { "const": "verification-performance-diagnostic" },
+    "authority": { "const": "diagnostic_only" },
+    "sample_id": { "$ref": "#/$defs/non_empty_string" },
+    "attempt": { "type": "integer", "minimum": 1 },
+    "retry_of": { "type": ["string", "null"] },
+    "retry_reason": { "type": ["string", "null"] },
+    "project": { "$ref": "#/$defs/non_empty_string" },
+    "revision": { "$ref": "#/$defs/revision_ref" },
+    "host": { "$ref": "#/$defs/host_profile" },
+    "workload": { "$ref": "#/$defs/non_empty_string" },
+    "mode": { "enum": ["full", "selective", "incremental"] },
+    "fresh": { "type": "boolean" },
+    "full_fallback": { "type": "boolean" },
+    "peak_memory_mib": { "type": ["number", "null"], "minimum": 0 },
+    "timing": { "$ref": "#/$defs/timing_summary" },
+    "stages": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/stage_entry" }
+    },
+    "outcome": {
+      "enum": ["passed", "failed", "timed_out", "blocked", "partial", "interrupted"]
+    },
+    "timeout_type": {
+      "enum": ["none", "per_test", "suite_ceiling", "stage", "infrastructure", "unknown"]
+    },
+    "coverage": { "$ref": "#/$defs/coverage_counts" },
+    "reasons": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/reason_entry" }
+    },
+    "provenance": { "$ref": "#/$defs/diagnostic_provenance" },
+    "unmeasured_fields": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/non_empty_string" }
+    },
+    "limitations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/non_empty_string" }
+    }
+  },
+  "$defs": {
+    "non_empty_string": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "git_sha": {
+      "type": "string",
+      "pattern": "^(?!0{40}$)[0-9a-f]{40}$"
+    },
+    "tree_sha_or_null": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "string",
+          "pattern": "^(?!0{40}$)(?!0{64}$)(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+        }
+      ]
+    },
+    "sha256_or_null": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "string",
+          "pattern": "^(?!0{64}$)[0-9a-f]{64}$"
+        }
+      ]
+    },
+    "non_negative_int_or_null": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "revision_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_sha", "head_sha"],
+      "properties": {
+        "base_sha": { "$ref": "#/$defs/git_sha" },
+        "head_sha": { "$ref": "#/$defs/git_sha" },
+        "integrated_tree_sha": { "$ref": "#/$defs/tree_sha_or_null" }
+      }
+    },
+    "host_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "host_id",
+        "os",
+        "arch",
+        "effective_cpu_cores",
+        "effective_memory_mib",
+        "resource_class"
+      ],
+      "properties": {
+        "host_id": { "$ref": "#/$defs/non_empty_string" },
+        "os": { "$ref": "#/$defs/non_empty_string" },
+        "arch": { "$ref": "#/$defs/non_empty_string" },
+        "effective_cpu_cores": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "effective_memory_mib": { "type": ["integer", "null"], "minimum": 1 },
+        "resource_class": {
+          "enum": ["small", "medium", "large", "shared-host", "dedicated", "unknown"]
+        },
+        "start_load_1m": { "type": ["number", "null"], "minimum": 0 }
+      }
+    },
+    "timing_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unit", "queue_ms", "execution_ms", "duration_ms"],
+      "properties": {
+        "unit": { "const": "ms" },
+        "queue_ms": { "$ref": "#/$defs/non_negative_int_or_null" },
+        "execution_ms": { "$ref": "#/$defs/non_negative_int_or_null" },
+        "duration_ms": { "$ref": "#/$defs/non_negative_int_or_null" }
+      }
+    },
+    "stage_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stage_id", "name", "kind", "unit", "start_ms", "end_ms", "duration_ms", "concurrency_group"],
+      "properties": {
+        "stage_id": { "$ref": "#/$defs/non_empty_string" },
+        "name": { "$ref": "#/$defs/non_empty_string" },
+        "kind": { "enum": ["queue", "setup", "execution", "teardown"] },
+        "unit": { "const": "ms" },
+        "start_ms": { "$ref": "#/$defs/non_negative_int_or_null" },
+        "end_ms": { "$ref": "#/$defs/non_negative_int_or_null" },
+        "duration_ms": { "$ref": "#/$defs/non_negative_int_or_null" },
+        "concurrency_group": { "type": ["string", "null"] }
+      }
+    },
+    "executed_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["check", "result", "duration_ms"],
+      "properties": {
+        "check": { "$ref": "#/$defs/non_empty_string" },
+        "result": { "enum": ["passed", "failed", "timed_out", "blocked", "interrupted"] },
+        "duration_ms": { "$ref": "#/$defs/non_negative_int_or_null" }
+      }
+    },
+    "reused_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["check", "reason", "provenance"],
+      "properties": {
+        "check": { "$ref": "#/$defs/non_empty_string" },
+        "reason": { "$ref": "#/$defs/non_empty_string" },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["receipt_fingerprint", "recorded_at"],
+          "properties": {
+            "receipt_fingerprint": { "$ref": "#/$defs/sha256_or_null" },
+            "recorded_at": { "$ref": "#/$defs/non_empty_string" }
+          }
+        }
+      }
+    },
+    "skipped_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["check", "reason"],
+      "properties": {
+        "check": { "$ref": "#/$defs/non_empty_string" },
+        "reason": { "$ref": "#/$defs/non_empty_string" }
+      }
+    },
+    "coverage_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "selected_count",
+        "executed_count",
+        "reused_count",
+        "skipped_count",
+        "failed_count"
+      ],
+      "properties": {
+        "selected_count": { "$ref": "#/$defs/non_negative_int_or_null" },
+        "executed_count": { "$ref": "#/$defs/non_negative_int_or_null" },
+        "reused_count": { "$ref": "#/$defs/non_negative_int_or_null" },
+        "skipped_count": { "$ref": "#/$defs/non_negative_int_or_null" },
+        "failed_count": { "$ref": "#/$defs/non_negative_int_or_null" },
+        "executed": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/executed_item" }
+        },
+        "reused": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/reused_item" }
+        },
+        "skipped": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/skipped_item" }
+        }
+      }
+    },
+    "reason_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "$ref": "#/$defs/non_empty_string" },
+        "message": { "$ref": "#/$defs/non_empty_string" },
+        "scope": { "$ref": "#/$defs/non_empty_string" }
+      }
+    },
+    "diagnostic_provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_contract", "receipt_fingerprint", "recorded_at"],
+      "properties": {
+        "source_contract": { "enum": ["v1", "v2", "native-command"] },
+        "receipt_fingerprint": { "$ref": "#/$defs/sha256_or_null" },
+        "recorded_at": { "$ref": "#/$defs/non_empty_string" },
+        "command_label": { "$ref": "#/$defs/non_empty_string" }
+      }
+    }
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "record_type": "verification-performance-diagnostic",
+  "authority": "diagnostic_only",
+  "sample_id": "sample-queue-001",
+  "attempt": 1,
+  "retry_of": null,
+  "retry_reason": null,
+  "project": "fixture-shop",
+  "revision": {
+    "base_sha": "1111111111111111111111111111111111111111",
+    "head_sha": "2222222222222222222222222222222222222222",
+    "integrated_tree_sha": "3333333333333333333333333333333333333333"
+  },
+  "host": {
+    "host_id": "linux-shared-worker-01",
+    "os": "linux",
+    "arch": "x64",
+    "effective_cpu_cores": 4,
+    "effective_memory_mib": 8192,
+    "resource_class": "shared-host",
+    "start_load_1m": 3.2
+  },
+  "workload": "default-validation",
+  "mode": "full",
+  "fresh": true,
+  "full_fallback": false,
+  "peak_memory_mib": 612.5,
+  "timing": {
+    "unit": "ms",
+    "queue_ms": 4200,
+    "execution_ms": 3800,
+    "duration_ms": 8000
+  },
+  "stages": [
+    {
+      "stage_id": "stage-queue",
+      "name": "host-queue-wait",
+      "kind": "queue",
+      "unit": "ms",
+      "start_ms": 0,
+      "end_ms": 4200,
+      "duration_ms": 4200,
+      "concurrency_group": null
+    },
+    {
+      "stage_id": "stage-setup",
+      "name": "workspace-prepare",
+      "kind": "setup",
+      "unit": "ms",
+      "start_ms": 4200,
+      "end_ms": 4700,
+      "duration_ms": 500,
+      "concurrency_group": null
+    },
+    {
+      "stage_id": "stage-lint",
+      "name": "lint",
+      "kind": "execution",
+      "unit": "ms",
+      "start_ms": 4700,
+      "end_ms": 6200,
+      "duration_ms": 1500,
+      "concurrency_group": "parallel-checks"
+    },
+    {
+      "stage_id": "stage-tests",
+      "name": "unit-tests",
+      "kind": "execution",
+      "unit": "ms",
+      "start_ms": 4700,
+      "end_ms": 8000,
+      "duration_ms": 3300,
+      "concurrency_group": "parallel-checks"
+    }
+  ],
+  "outcome": "passed",
+  "timeout_type": "none",
+  "coverage": {
+    "selected_count": 2,
+    "executed_count": 2,
+    "reused_count": 0,
+    "skipped_count": 0,
+    "failed_count": 0,
+    "executed": [
+      { "check": "lint", "result": "passed", "duration_ms": 1500 },
+      { "check": "unit-tests", "result": "passed", "duration_ms": 3300 }
+    ],
+    "reused": [],
+    "skipped": []
+  },
+  "reasons": [
+    { "code": "queue_wait_observed", "message": "Run waited 4200 ms for a shared-host worker slot before setup." },
+    { "code": "explicit_full", "message": "Full validation requested with fresh execution." }
+  ],
+  "provenance": {
+    "source_contract": "v2",
+    "receipt_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "recorded_at": "2026-12-18T16:00:00Z",
+    "command_label": "npm run validate"
+  }
+}

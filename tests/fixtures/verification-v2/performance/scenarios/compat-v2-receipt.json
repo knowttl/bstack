@@ -1,0 +1,141 @@
+{
+  "description": "Demonstrates pairing a strict verification v2 verify response (read-only shape from PR #218 83de6b7a) with a separate optional performance diagnostic record reusing duration_ms, revision, coverage, reasons and provenance.",
+  "verification_v2_receipt": {
+    "schema_version": 2,
+    "message_type": "response",
+    "operation": "verify",
+    "fresh": false,
+    "level": 3,
+    "workload": "default-validation",
+    "revision": {
+      "base_sha": "1111111111111111111111111111111111111111",
+      "head_sha": "7777777777777777777777777777777777777777",
+      "integrated_tree_sha": "8888888888888888888888888888888888888888"
+    },
+    "fingerprints": {
+      "receipt_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    },
+    "coverage": {
+      "mode": "incremental",
+      "full_fallback": false,
+      "selected": ["lint", "core", "alpha"],
+      "executed": [
+        { "check": "alpha", "result": "passed", "duration_ms": 750 }
+      ],
+      "reused": [
+        {
+          "check": "lint",
+          "reason": "unchanged_inputs_and_policy_fingerprint",
+          "provenance": {
+            "receipt_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "recorded_at": "2026-12-18T16:12:00Z"
+          }
+        },
+        {
+          "check": "core",
+          "reason": "unchanged_inputs_and_policy_fingerprint",
+          "provenance": {
+            "receipt_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "recorded_at": "2026-12-18T16:12:00Z"
+          }
+        }
+      ],
+      "omitted": [],
+      "failed": []
+    },
+    "duration_ms": 750,
+    "result": "passed",
+    "reasons": [
+      { "code": "affected_by_change", "message": "alpha ran because src/feature_alpha.mjs changed.", "scope": "alpha" },
+      { "code": "reused_verified_check", "message": "lint and core reused trusted v2 provenance." }
+    ]
+  },
+  "performance_diagnostic": {
+    "schema_version": 1,
+    "record_type": "verification-performance-diagnostic",
+    "authority": "diagnostic_only",
+    "sample_id": "sample-compat-v2-001",
+    "attempt": 1,
+    "retry_of": null,
+    "retry_reason": null,
+    "project": "fixture-shop",
+    "revision": {
+      "base_sha": "1111111111111111111111111111111111111111",
+      "head_sha": "7777777777777777777777777777777777777777",
+      "integrated_tree_sha": "8888888888888888888888888888888888888888"
+    },
+    "host": {
+      "host_id": "linux-dedicated-01",
+      "os": "linux",
+      "arch": "x64",
+      "effective_cpu_cores": 8,
+      "effective_memory_mib": 16384,
+      "resource_class": "dedicated",
+      "start_load_1m": 0.3
+    },
+    "workload": "default-validation",
+    "mode": "incremental",
+    "fresh": false,
+    "full_fallback": false,
+    "peak_memory_mib": 240,
+    "timing": {
+      "unit": "ms",
+      "queue_ms": 0,
+      "execution_ms": 750,
+      "duration_ms": 750
+    },
+    "stages": [
+      {
+        "stage_id": "stage-alpha",
+        "name": "alpha",
+        "kind": "execution",
+        "unit": "ms",
+        "start_ms": 0,
+        "end_ms": 750,
+        "duration_ms": 750,
+        "concurrency_group": null
+      }
+    ],
+    "outcome": "passed",
+    "timeout_type": "none",
+    "coverage": {
+      "selected_count": 3,
+      "executed_count": 1,
+      "reused_count": 2,
+      "skipped_count": 0,
+      "failed_count": 0,
+      "executed": [
+        { "check": "alpha", "result": "passed", "duration_ms": 750 }
+      ],
+      "reused": [
+        {
+          "check": "lint",
+          "reason": "unchanged_inputs_and_policy_fingerprint",
+          "provenance": {
+            "receipt_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "recorded_at": "2026-12-18T16:12:00Z"
+          }
+        },
+        {
+          "check": "core",
+          "reason": "unchanged_inputs_and_policy_fingerprint",
+          "provenance": {
+            "receipt_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "recorded_at": "2026-12-18T16:12:00Z"
+          }
+        }
+      ],
+      "skipped": []
+    },
+    "reasons": [
+      { "code": "affected_by_change", "message": "alpha ran because src/feature_alpha.mjs changed.", "scope": "alpha" },
+      { "code": "reused_verified_check", "message": "lint and core reused trusted v2 provenance." }
+    ],
+    "provenance": {
+      "source_contract": "v2",
+      "receipt_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "recorded_at": "2026-12-18T16:52:00Z",
+      "command_label": "verify-cli verify"
+    }
+  }
+}
