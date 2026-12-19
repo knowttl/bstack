@@ -74,7 +74,7 @@ Done when: Each candidate has a decision to merge, keep or leave, the host check
 ### Step 4: Draft AGENTS.md
 
 Draft the complete root file in scratch following the three-tier shape in the [pointer guide](references/agents-pointer.md), keeping the lines other skills added and the author's order.
-Keep root compact (soft budget ~600 to 1,200 approximate tokens, review trigger above ~1,500) and omit sections that do not apply.
+Keep root compact (budget up to ~2,000 approximate tokens, review trigger above ~2,000) and omit sections that do not apply.
 Add pointers only for repo-local sources that exist, and word each so an agent knows when to open it.
 Use the [AGENTS.md guide](references/agents-md.md#affected-and-full-commands) to propose command and validation policy pointers for standalone work and work delivered through a task orchestrator.
 Fold in repo-owned `CLAUDE.md` content that the author chose to merge, as pointers where a source already holds it and as kept text where none does.
