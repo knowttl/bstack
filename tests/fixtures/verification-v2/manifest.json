@@ -1,0 +1,242 @@
+{
+  "schema_version": 2,
+  "contract": "skills/verification/schemas/verification-v2.schema.json",
+  "runner": "runner.mjs",
+  "levels": {
+    "1": "basic",
+    "2": "selective",
+    "3": "incremental"
+  },
+  "scenarios": [
+    {
+      "id": "capabilities-request",
+      "file": "scenarios/capabilities-request.json",
+      "kind": "request",
+      "level": null,
+      "operation": "capabilities",
+      "expect": "accept",
+      "error_category": null,
+      "description": "Valid capabilities discovery request."
+    },
+    {
+      "id": "capabilities-l1-response",
+      "file": "scenarios/capabilities-l1-response.json",
+      "kind": "response",
+      "level": 1,
+      "operation": "capabilities",
+      "expect": "accept",
+      "error_category": null,
+      "description": "Valid level 1 basic capabilities response."
+    },
+    {
+      "id": "capabilities-l2-response",
+      "file": "scenarios/capabilities-l2-response.json",
+      "kind": "response",
+      "level": 2,
+      "operation": "capabilities",
+      "expect": "accept",
+      "error_category": null,
+      "description": "Valid level 2 selective capabilities response."
+    },
+    {
+      "id": "capabilities-l3-response",
+      "file": "scenarios/capabilities-l3-response.json",
+      "kind": "response",
+      "level": 3,
+      "operation": "capabilities",
+      "expect": "accept",
+      "error_category": null,
+      "description": "Valid level 3 incremental capabilities response."
+    },
+    {
+      "id": "plan-l2-request",
+      "file": "scenarios/plan-l2-request.json",
+      "kind": "request",
+      "level": 2,
+      "operation": "plan",
+      "expect": "accept",
+      "error_category": null,
+      "description": "Valid level 2 selective plan request."
+    },
+    {
+      "id": "plan-l2-response",
+      "file": "scenarios/plan-l2-response.json",
+      "kind": "response",
+      "level": 2,
+      "operation": "plan",
+      "expect": "accept",
+      "error_category": null,
+      "description": "Valid level 2 selective plan response that predicts without executing."
+    },
+    {
+      "id": "verify-l1-response",
+      "file": "scenarios/verify-l1-response.json",
+      "kind": "response",
+      "level": 1,
+      "operation": "verify",
+      "expect": "accept",
+      "error_category": null,
+      "description": "Valid level 1 verify response running all checks."
+    },
+    {
+      "id": "verify-l2-selective-response",
+      "file": "scenarios/verify-l2-selective-response.json",
+      "kind": "response",
+      "level": 2,
+      "operation": "verify",
+      "expect": "accept",
+      "error_category": null,
+      "description": "Valid level 2 selective verify response omitting unaffected integration check."
+    },
+    {
+      "id": "verify-l2-policy-fallback-response",
+      "file": "scenarios/verify-l2-policy-fallback-response.json",
+      "kind": "response",
+      "level": 2,
+      "operation": "verify",
+      "expect": "accept",
+      "error_category": null,
+      "description": "Valid level 2 verify response falling back to full after policy change."
+    },
+    {
+      "id": "verify-l3-incremental-reuse-response",
+      "file": "scenarios/verify-l3-incremental-reuse-response.json",
+      "kind": "response",
+      "level": 3,
+      "operation": "verify",
+      "expect": "accept",
+      "error_category": null,
+      "description": "Valid level 3 incremental verify response reusing cached checks with full provenance."
+    },
+    {
+      "id": "verify-l3-fresh-response",
+      "file": "scenarios/verify-l3-fresh-response.json",
+      "kind": "response",
+      "level": 3,
+      "operation": "verify",
+      "expect": "accept",
+      "error_category": null,
+      "description": "Valid level 3 verify response with fresh override bypassing reuse."
+    },
+    {
+      "id": "full-l1-request",
+      "file": "scenarios/full-l1-request.json",
+      "kind": "request",
+      "level": 1,
+      "operation": "full",
+      "expect": "accept",
+      "error_category": null,
+      "description": "Valid full verification request with fresh override."
+    },
+    {
+      "id": "full-l1-response",
+      "file": "scenarios/full-l1-response.json",
+      "kind": "response",
+      "level": 1,
+      "operation": "full",
+      "expect": "accept",
+      "error_category": null,
+      "description": "Valid full verification response with zero omissions and zero reuse."
+    },
+    {
+      "id": "verify-seeded-failure-response",
+      "file": "scenarios/verify-seeded-failure-response.json",
+      "kind": "response",
+      "level": 2,
+      "operation": "verify",
+      "expect": "accept",
+      "error_category": null,
+      "description": "Valid verify response propagating a real unit test failure."
+    },
+    {
+      "id": "invalid-untrusted-pass",
+      "file": "scenarios/invalid-untrusted-pass.json",
+      "kind": "invalid",
+      "level": 2,
+      "operation": "verify",
+      "expect": "reject",
+      "error_category": "trust",
+      "description": "Seeded invalid pass claiming passed with untrusted trust status."
+    },
+    {
+      "id": "invalid-fresh-with-reuse",
+      "file": "scenarios/invalid-fresh-with-reuse.json",
+      "kind": "invalid",
+      "level": 3,
+      "operation": "verify",
+      "expect": "reject",
+      "error_category": "freshness",
+      "description": "Seeded invalid pass claiming fresh true while reusing cached checks."
+    },
+    {
+      "id": "invalid-stale-provenance",
+      "file": "scenarios/invalid-stale-provenance.json",
+      "kind": "invalid",
+      "level": 3,
+      "operation": "verify",
+      "expect": "reject",
+      "error_category": "provenance",
+      "description": "Seeded invalid pass reusing a check with mismatched policy fingerprint in provenance."
+    },
+    {
+      "id": "invalid-omitted-mandatory",
+      "file": "scenarios/invalid-omitted-mandatory.json",
+      "kind": "invalid",
+      "level": 2,
+      "operation": "verify",
+      "expect": "reject",
+      "error_category": "coverage",
+      "description": "Seeded invalid pass omitting a mandatory check."
+    },
+    {
+      "id": "invalid-full-with-omission",
+      "file": "scenarios/invalid-full-with-omission.json",
+      "kind": "invalid",
+      "level": 1,
+      "operation": "full",
+      "expect": "reject",
+      "error_category": "coverage",
+      "description": "Seeded invalid full pass containing an omitted check."
+    },
+    {
+      "id": "invalid-plan-claims-pass",
+      "file": "scenarios/invalid-plan-claims-pass.json",
+      "kind": "invalid",
+      "level": 2,
+      "operation": "plan",
+      "expect": "reject",
+      "error_category": "schema",
+      "description": "Seeded invalid plan response claiming passed instead of planned."
+    },
+    {
+      "id": "malformed-unknown-field",
+      "file": "scenarios/malformed-unknown-field.json",
+      "kind": "malformed",
+      "level": null,
+      "operation": "capabilities",
+      "expect": "reject",
+      "error_category": "schema",
+      "description": "Malformed capabilities request containing an unknown field."
+    },
+    {
+      "id": "unsupported-schema-version",
+      "file": "scenarios/unsupported-schema-version.json",
+      "kind": "malformed",
+      "level": null,
+      "operation": "capabilities",
+      "expect": "reject",
+      "error_category": "unsupported",
+      "description": "Unsupported schema_version value rejected by contract validation."
+    },
+    {
+      "id": "malformed-zero-sha",
+      "file": "scenarios/malformed-zero-sha.json",
+      "kind": "malformed",
+      "level": 1,
+      "operation": "full",
+      "expect": "reject",
+      "error_category": "schema",
+      "description": "Malformed full request with an all-zero base_sha."
+    }
+  ]
+}
