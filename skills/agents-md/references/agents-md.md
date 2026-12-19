@@ -44,7 +44,7 @@ Nothing is excluded unless the project lists it, and the format is in `schemas/p
 
 `CLAUDE.local.md` is per machine and is not measured.
 An import of a file outside the repo, or a symlink, is not followed, so the total can undercount what a host loads.
-Target a soft budget of ~600 to 1,200 approximate tokens for root `AGENTS.md`, and treat anything above ~1,500 approximate tokens as a review trigger to trim or graduate rules into code.
+Target a budget of up to ~2,000 approximate tokens for root `AGENTS.md`, and treat anything above ~2,000 approximate tokens as a review trigger to trim or graduate rules into code.
 
 ## Three-tier standard and docs layout
 
@@ -61,8 +61,8 @@ New inline rules must be earned from repeated session failures (backed by transc
 
 Include a concise **Documentation** block and **Pull requests** block in root `AGENTS.md` so every agent follows the same placement and delivery discipline:
 
-- **Documentation:** most code changes do not need a doc update because agents can read the code. Never document every feature, enumerate fields/methods/constants/timeouts, narrate control flow, maintain hand-written file catalogs, or append PR summaries. Rewrite or remove stale text in place instead of appending. Do not commit implementation plans, research notes, one-off analyses, or PR-only screenshots/assets to `docs/` (track work in GitHub issues and upload PR evidence to the PR). Route durable docs to `docs/internals/` (or the repo's mapped architecture folder), `docs/operations/`, `docs/user/` (when user-facing), and `docs/verification.md` / `docs/review-blocking.md`.
-- **Pull requests:** never open a PR unless asked, keep one request to one PR, use a plain-language conventional title, write a short problem/fix/verification body naming the model and harness, upload UI before/after screenshots or short video to the PR rather than committing them, and watch without polling when babysitting.
+- **Documentation:** most code changes do not need a doc update because agents can read the code. Before adding a paragraph, ask what a maintainer would get wrong without it, and leave it out if reading the code answers the question. Never document every feature, enumerate fields/methods/constants/timeouts, narrate control flow, maintain hand-written file catalogs, or append PR summaries. Link to relevant source instead of copying it, keep the glossary for shared vocabulary rather than a feature index, and rewrite or remove stale text in place instead of appending. Do not commit implementation plans, research notes, one-off analyses, or PR-only screenshots/assets to `docs/` (track work in GitHub issues and upload PR evidence to the PR). Route durable docs to `docs/internals/` (or the repo's mapped architecture folder), `docs/operations/` (maintainer runbooks), `docs/user/` (when user-facing, focusing on what a feature does, how to start, and anything unintuitive rather than UI layouts), and `docs/verification.md` / `docs/review-blocking.md`.
+- **Pull requests:** never make a PR unless the developer explicitly asks you to do so, one request is one PR (split only when asked), use a plain-language conventional title (`fix(area): what changed`), write a short problem/fix/verification body (`Tests kept: none` is normal when a fix does not clear the keep bar) ending with the model and harness, upload UI before/after screenshots or short video to the PR rather than committing them, and when babysitting call `watch_pull_request` and end your turn (no polling or sleeping, verify bot findings against source, fix real ones, dismiss false positives with a written reason, stay quiet when nothing is new, stop when green).
 
 ## What the root file points to
 

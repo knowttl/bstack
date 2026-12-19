@@ -1,7 +1,7 @@
 # AGENTS.md standard
 
 The root `AGENTS.md` is a lean, three-tier operating briefing for coding agents, not a full copy of project docs and not a bare list of uncontexted links.
-Keep the root file compact (soft budget ~600 to 1,200 tokens, review trigger above ~1,500 tokens).
+Keep the root file compact (budget up to ~2,000 approximate tokens, review trigger above ~2,000).
 `/agents-md` owns the file, its structure, the `CLAUDE.md` merge and the pointer audit, and every other skill adds only the pointer line for what it wrote.
 
 ## Three-tier boundary
@@ -17,8 +17,8 @@ Organise the root `AGENTS.md` into up to six short sections (omit any section th
 1. **Identity** (1 to 2 lines): what the project is, with links to `VISION.md` and `GLOSSARY.md` when present.
 2. **Ways to hurt yourself** (max ~5 bullets): irreversible operational, security, live-session, or host-destructive traps not yet blocked in code.
 3. **Commands and verification**: exact build, affected-test, full-suite/gate commands ("run once before the gate"), non-obvious runner gotchas, and links to `verify-<app>` and `docs/verification.md`.
-4. **Documentation and area routing**: a compact `Area / task -> Read first` table (including trigger paths for formal suites) plus the anti-bloat and standard `docs/` folder rules.
-5. **Pull requests**: never open a PR unless asked, one request is one PR, conventional title, short problem/fix/verification body with model and harness, upload UI screenshots/video to the PR (never commit PR-only assets), and watch without polling when babysitting, plus a link to `docs/review-blocking.md`.
+4. **Documentation and area routing**: a compact `Area / task -> Read first` table (including trigger paths for formal suites) plus the Documentation rules: most code changes do not need a doc update because agents can read the code, ask what a maintainer would get wrong without a paragraph before adding one, never document every feature or enumerate fields/methods/constants/timeouts or maintain file catalogs or append PR summaries, link to source instead of copying it, rewrite or remove stale text in place, keep the glossary for shared vocabulary rather than a feature index, and follow the standard `docs/` layout below.
+5. **Pull requests**: never make a PR unless the developer explicitly asks you to do so, one request is one PR (split only when asked), plain-language conventional title (`fix(area): what changed`), short problem/fix/verification body (`Tests kept: none` is normal when a fix does not clear the keep bar) ending with the model and harness, upload UI before/after images or short video to GitHub (never commit PR-only screenshots or assets), and when babysitting call `watch_pull_request` and end your turn (no polling or sleeping, verify bot findings against source, fix real ones, dismiss false positives with a reason, stay quiet when nothing is new, stop when green), plus a link to `docs/review-blocking.md`.
 6. **Parallel work** *(optional, multi-agent repos only)*: file-claim rules, shared lockfile/Makefile ownership, and stuck-loop stop conditions.
 
 Keep each sentence on its own line so diffs stay clean and one pointer can be added or removed without touching its neighbours.

@@ -20,9 +20,11 @@ Read [docs/design.md](docs/design.md) for requirements (only the sections your t
 
 ## Documentation and area routing
 
-Most code changes do not need a doc update because agents can read the code.
-Never add feature catalogs, field/method enumerations, control-flow narration, or PR summaries. Rewrite or remove stale text in place.
-Do not commit implementation plans, scratch research notes, or PR-only screenshots/assets to `docs/`.
+Most code changes do not need an internal documentation change. Agents can read the code.
+- `docs/` internal docs are for architectural decisions and their reasons, constraints that span components, and implementation traps that are hard to discover from the source. Before adding a paragraph, ask what a maintainer would get wrong without it. If reading the relevant code answers the question, leave it out.
+- Do not document every feature, enumerate fields, methods, constants, timeouts, or migration numbers, narrate control flow, maintain hand-written file catalogs, or append PR summaries. Anything that can drift will drift. Link to the relevant source instead of copying it.
+- When a documented decision or constraint changes, rewrite or remove the affected text. Do not append another account of the new behaviour.
+- Do not commit implementation plans, research notes, one-off analyses, or PR-only screenshots/assets to `docs/`. Track active work in GitHub issues.
 
 | Area / task | Read first |
 |---|---|
@@ -34,8 +36,10 @@ Do not commit implementation plans, scratch research notes, or PR-only screensho
 
 ## Pull requests
 
-- Never open a PR unless asked. One request is one PR.
-- Use a plain-language conventional title (`fix(area): what changed`) and a short problem, fix, and verification body naming the model and harness used.
-- Upload UI or visual evidence to the PR on GitHub, never commit PR-only screenshots or assets.
-- When babysitting a PR, use `watch_pull_request` and end your turn (never poll or sleep).
+- Never make a PR unless the developer explicitly asks you to do so.
+- Conventional commit titles in plain language (for example, `fix(agents-md): tighten root token budget check`).
+- Body: the problem in a sentence or two, then how you fixed it. In Verification, list your proof (including ephemeral repro output or captures). `Tests kept: none` is normal when a fix does not clear the keep bar. End with the model and harness that did the work.
+- UI or visual changes need before/after images (motion or timing needs a short video). Upload PR evidence to GitHub, never commit PR-only screenshots or assets.
+- One request is one PR. Split only when asked.
+- When babysitting: call `watch_pull_request` and end your turn. Do not poll or sleep. Verify each bot finding against the source, fix real ones, dismiss false positives with a written reason. Stay quiet when nothing is new, and stop when bots are green on the latest commit.
 - Review every change against [docs/review-blocking.md](docs/review-blocking.md).
