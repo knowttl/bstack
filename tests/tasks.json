@@ -17,6 +17,7 @@
   "mise-check": ["tests/scripts/mise-check.test.ts"],
   "mise-scaffold": ["tests/scripts/mise-scaffold.test.ts", "tests/scripts/project.test.ts"],
   "mutation-pruning": ["tests/scripts/mutation-pruning.test.ts"],
+  "native-reporter": ["tests/scripts/native-reporter.test.ts"],
   "one-line-skills": ["tests/scripts/one-line-skills.test.ts"],
   "optimize-skills": ["tests/scripts/optimize-skills.test.ts"],
   "repo-owned-validation": ["tests/scripts/repo-owned-validation.test.ts"],
