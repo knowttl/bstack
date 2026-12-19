@@ -25,7 +25,7 @@
   "verification-constraints": ["tests/scripts/verification-constraints.test.ts"],
   "validation": ["tests/scripts/validation-command.test.ts", "tests/scripts/validation-kit.test.ts", "tests/scripts/validation-evidence.test.ts"],
   "verification-select": ["tests/scripts/verification-select.test.ts"],
-  "verification-v2": ["tests/scripts/verification-v2-schema.test.ts", "tests/scripts/verification-v2-conformance.test.ts"],
+  "verification-v2": ["tests/scripts/verification-v2-schema.test.ts", "tests/scripts/verification-v2-conformance.test.ts", "tests/scripts/verification-v2-faults.test.ts"],
   "verification-v2-performance": ["tests/scripts/verification-v2-performance.test.ts"],
   "T0.1": ["tests/scripts/bootstrap.test.ts"],
   "T0.2": ["tests/scripts/skill-skeleton.test.ts"],

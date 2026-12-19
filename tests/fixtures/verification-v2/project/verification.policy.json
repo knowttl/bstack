@@ -1,0 +1,13 @@
+{
+  "schema_version": 2,
+  "level": 3,
+  "mandatory": ["lint", "core"],
+  "protected_paths": [
+    "verification.policy.json",
+    "verify-cli.mjs",
+    "legacy-full.mjs",
+    "tests/**"
+  ],
+  "all_checks": ["lint", "core", "alpha", "beta", "integration"],
+  "environment_keys": ["VERIFY_ENV_PROFILE"]
+}

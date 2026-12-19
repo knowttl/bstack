@@ -1,0 +1,311 @@
+{
+  "suite": "ac1-change-matrix",
+  "acceptance_criterion": "AC-1",
+  "scenarios": [
+    {
+      "id": "isolated_feature",
+      "category": "isolated_feature",
+      "description": "Isolated change in src/feature_alpha.mjs selects mandatory checks plus alpha without beta or integration.",
+      "mutations": [
+        {
+          "path": "src/feature_alpha.mjs",
+          "content": "import { computeTotal } from './shared.mjs'\n\nexport function alphaQuote(price) {\n  const rate = 0.1\n  return computeTotal(price, rate)\n}\n"
+        }
+      ],
+      "positive": {
+        "operation": "verify",
+        "expected_result": "passed",
+        "required_checks": ["lint", "core", "alpha"],
+        "excluded_checks": ["beta", "integration"],
+        "require_full_fallback": false,
+        "allow_reuse": false
+      },
+      "seeded_negative": {
+        "mutations": [
+          {
+            "path": "src/feature_alpha.mjs",
+            "content": "import { computeTotal } from './shared.mjs'\n\nexport function alphaQuote(price) {\n  return computeTotal(price, 0.25)\n}\n"
+          }
+        ],
+        "expected_result": "failed",
+        "expected_failing_check": "alpha",
+        "unsafe_omit_check": "alpha",
+        "expected_rejection_code": "missing-dependent"
+      }
+    },
+    {
+      "id": "shared_dependency",
+      "category": "shared_dependency",
+      "description": "Change in src/shared.mjs selects core, alpha, beta, and integration transitively.",
+      "mutations": [
+        {
+          "path": "src/shared.mjs",
+          "content": "export function computeTotal(price, taxRate) {\n  const scaled = price * (1 + taxRate)\n  return Math.round(scaled * 100) / 100\n}\n\nexport function formatCurrency(amount) {\n  return `$${amount.toFixed(2)}`\n}\n"
+        }
+      ],
+      "positive": {
+        "operation": "verify",
+        "expected_result": "passed",
+        "required_checks": ["lint", "core", "alpha", "beta", "integration"],
+        "require_full_fallback": false,
+        "allow_reuse": false
+      },
+      "seeded_negative": {
+        "mutations": [
+          {
+            "path": "src/shared.mjs",
+            "content": "export function computeTotal(price, taxRate) {\n  return Math.round(price * (1 + taxRate) * 100) / 100\n}\n\nexport function formatCurrency(amount) {\n  return `EUR ${amount.toFixed(2)}`\n}\n"
+          }
+        ],
+        "expected_result": "failed",
+        "expected_failing_check": "beta",
+        "unsafe_omit_check": "beta",
+        "expected_rejection_code": "missing-dependent"
+      }
+    },
+    {
+      "id": "changed_fixture",
+      "category": "changed_fixture",
+      "description": "Change in fixtures/pricing.json triggers beta and integration alongside mandatory checks.",
+      "mutations": [
+        {
+          "path": "fixtures/pricing.json",
+          "content": "{\n  \"base_price\": 200,\n  \"tax_rate\": 0.1,\n  \"expected_label\": \"$220.00\"\n}\n"
+        }
+      ],
+      "positive": {
+        "operation": "verify",
+        "expected_result": "passed",
+        "required_checks": ["lint", "core", "beta", "integration"],
+        "require_full_fallback": false,
+        "allow_reuse": false
+      },
+      "seeded_negative": {
+        "mutations": [
+          {
+            "path": "fixtures/pricing.json",
+            "content": "{\n  \"base_price\": 200,\n  \"tax_rate\": 0.1,\n  \"expected_label\": \"$999.00\"\n}\n"
+          }
+        ],
+        "expected_result": "failed",
+        "expected_failing_check": "beta",
+        "unsafe_omit_check": "beta",
+        "expected_rejection_code": "missing-dependent"
+      }
+    },
+    {
+      "id": "unmapped_file",
+      "category": "unmapped_file",
+      "description": "Change to an unmapped file escalates to full fallback covering all checks.",
+      "mutations": [
+        {
+          "path": "config/unknown.cfg",
+          "content": "mode=safe\n"
+        }
+      ],
+      "positive": {
+        "operation": "verify",
+        "expected_result": "passed",
+        "required_checks": ["lint", "core", "alpha", "beta", "integration"],
+        "require_full_fallback": true,
+        "allow_reuse": false
+      },
+      "seeded_negative": {
+        "mutations": [
+          {
+            "path": "config/unknown.cfg",
+            "content": "BREAK_INTEGRATION\n"
+          }
+        ],
+        "expected_result": "failed",
+        "expected_failing_check": "integration",
+        "expected_rejection_code": "missing-fallback"
+      }
+    },
+    {
+      "id": "policy_change_trusted_broader_checks",
+      "category": "policy_change",
+      "description": "Policy change narrowing mandatory checks still runs trusted broader checks and full fallback.",
+      "mutations": [
+        {
+          "path": "verification.policy.json",
+          "content": "{\n  \"schema_version\": 2,\n  \"level\": 3,\n  \"mandatory\": [\"lint\"],\n  \"protected_paths\": [\"verification.policy.json\", \"verify-cli.mjs\", \"legacy-full.mjs\", \"tests/**\"],\n  \"all_checks\": [\"lint\", \"core\", \"alpha\", \"beta\", \"integration\"],\n  \"environment_keys\": [\"VERIFY_ENV_PROFILE\"]\n}\n"
+        }
+      ],
+      "positive": {
+        "operation": "verify",
+        "expected_result": "passed",
+        "required_checks": ["lint", "core", "alpha", "beta", "integration"],
+        "trusted_mandatory": ["lint", "core"],
+        "require_full_fallback": true,
+        "allow_reuse": false
+      },
+      "seeded_negative": {
+        "mutations": [
+          {
+            "path": "verification.policy.json",
+            "content": "{\n  \"schema_version\": 2,\n  \"level\": 3,\n  \"mandatory\": [\"lint\"],\n  \"protected_paths\": [\"verification.policy.json\", \"verify-cli.mjs\", \"legacy-full.mjs\", \"tests/**\"],\n  \"all_checks\": [\"lint\", \"core\", \"alpha\", \"beta\", \"integration\"],\n  \"environment_keys\": [\"VERIFY_ENV_PROFILE\"]\n}\n"
+          },
+          {
+            "path": "src/shared.mjs",
+            "content": "export function computeTotal(price, taxRate) {\n  return price\n}\n\nexport function formatCurrency(amount) {\n  return `$${amount.toFixed(2)}`\n}\n"
+          }
+        ],
+        "expected_result": "failed",
+        "expected_failing_check": "core",
+        "unsafe_omit_check": "core",
+        "expected_rejection_code": "missing-mandatory"
+      }
+    },
+    {
+      "id": "identical_request",
+      "category": "identical_request",
+      "description": "Second identical level-3 verify request on the same revision, policy, and environment may reuse verified passing results with provenance.",
+      "mutations": [
+        {
+          "path": "src/feature_alpha.mjs",
+          "content": "import { computeTotal } from './shared.mjs'\n\nexport function alphaQuote(price) {\n  const rate = 0.1\n  return computeTotal(price, rate)\n}\n"
+        }
+      ],
+      "positive": {
+        "operation": "verify",
+        "repeat_identical": true,
+        "expected_result": "passed",
+        "required_checks": ["lint", "core", "alpha"],
+        "allow_reuse_on_repeat": true
+      },
+      "seeded_negative": {
+        "expected_rejection_code": "untrusted-evidence"
+      }
+    },
+    {
+      "id": "changed_environment",
+      "category": "changed_environment",
+      "description": "Changing a tracked environment variable invalidates reuse and catches environment-sensitive defects.",
+      "mutations": [
+        {
+          "path": "src/shared.mjs",
+          "content": "export function computeTotal(price, taxRate) {\n  const total = price * (1 + taxRate)\n  return Math.round(total * 100) / 100\n}\n\nexport function formatCurrency(amount) {\n  return `$${amount.toFixed(2)}`\n}\n"
+        }
+      ],
+      "positive": {
+        "operation": "verify",
+        "initial_env": { "VERIFY_ENV_PROFILE": "default" },
+        "changed_env": { "VERIFY_ENV_PROFILE": "strict" },
+        "expected_result": "passed",
+        "required_checks": ["lint", "core", "alpha", "beta", "integration"],
+        "forbid_reuse_after_env_change": true
+      },
+      "seeded_negative": {
+        "mutations": [
+          {
+            "path": "src/shared.mjs",
+            "content": "export function computeTotal(price, taxRate) {\n  const STRICT_ENV_DEFECT = false\n  return STRICT_ENV_DEFECT ? 0 : Math.round(price * (1 + taxRate) * 100) / 100\n}\n\nexport function formatCurrency(amount) {\n  return `$${amount.toFixed(2)}`\n}\n"
+          }
+        ],
+        "changed_env": { "VERIFY_ENV_PROFILE": "strict" },
+        "expected_result": "failed",
+        "expected_failing_check": "core",
+        "expected_rejection_code": "stale-evidence"
+      }
+    },
+    {
+      "id": "explicit_fresh",
+      "category": "explicit_fresh",
+      "description": "Explicit fresh: true override bypasses valid cached reuse on both verify and full.",
+      "mutations": [
+        {
+          "path": "src/feature_alpha.mjs",
+          "content": "import { computeTotal } from './shared.mjs'\n\nexport function alphaQuote(price) {\n  const rate = 0.1\n  return computeTotal(price, rate)\n}\n"
+        }
+      ],
+      "positive": {
+        "operations": ["verify", "full"],
+        "fresh": true,
+        "expected_result": "passed",
+        "forbid_reuse": true
+      },
+      "seeded_negative": {
+        "expected_rejection_code": "fresh-required"
+      }
+    },
+    {
+      "id": "deliberate_defect",
+      "category": "deliberate_defect",
+      "description": "Deliberate defect in src/feature_beta.mjs fails both verify and fresh full, while clean control passes.",
+      "mutations": [
+        {
+          "path": "src/feature_beta.mjs",
+          "content": "import { readFileSync } from 'node:fs'\nimport { dirname, join } from 'node:path'\nimport { fileURLToPath } from 'node:url'\nimport { computeTotal, formatCurrency } from './shared.mjs'\n\nconst root = dirname(dirname(fileURLToPath(import.meta.url)))\n\nexport function betaInvoice() {\n  const pricing = JSON.parse(readFileSync(join(root, 'fixtures', 'pricing.json'), 'utf8'))\n  return formatCurrency(computeTotal(pricing.base_price, pricing.tax_rate) + 1)\n}\n"
+        }
+      ],
+      "positive": {
+        "operation": "verify",
+        "expected_result": "failed",
+        "expected_failing_check": "beta",
+        "required_checks": ["lint", "core", "beta"]
+      },
+      "seeded_negative": {
+        "expected_rejection_code": "fresh-full-mismatch"
+      }
+    },
+    {
+      "id": "unrelated_main_update",
+      "category": "unrelated_main_update",
+      "description": "Main advances with an unrelated docs update while branch modifies feature_alpha; merged revision passes and rejects pre-merge stale evidence.",
+      "main_mutations": [
+        {
+          "path": "docs/changelog.md",
+          "content": "# Changelog\n\n- Unrelated documentation update on main.\n"
+        }
+      ],
+      "branch_mutations": [
+        {
+          "path": "src/feature_alpha.mjs",
+          "content": "import { computeTotal } from './shared.mjs'\n\nexport function alphaQuote(price) {\n  const rate = 0.1\n  return computeTotal(price, rate)\n}\n"
+        }
+      ],
+      "positive": {
+        "operation": "verify",
+        "expected_result": "passed",
+        "required_checks": ["lint", "core", "alpha"]
+      },
+      "seeded_negative": {
+        "expected_rejection_code": "stale-evidence"
+      }
+    },
+    {
+      "id": "interacting_main_update",
+      "category": "interacting_main_update",
+      "description": "Main updates shared.mjs while branch updates feature_alpha.mjs; compatible merge passes, incompatible merge is caught on merged head.",
+      "main_mutations_clean": [
+        {
+          "path": "src/shared.mjs",
+          "content": "export function computeTotal(price, taxRate) {\n  return Number((price * (1 + taxRate)).toFixed(2))\n}\n\nexport function formatCurrency(amount) {\n  return `$${amount.toFixed(2)}`\n}\n"
+        }
+      ],
+      "main_mutations_breaking": [
+        {
+          "path": "src/shared.mjs",
+          "content": "export function computeTotal(price, taxRate, options = { multiplier: 1 }) {\n  return Math.round(price * (1 + taxRate) * options.multiplier * 100) / 100\n}\n\nexport function formatCurrency(amount) {\n  return `$${amount.toFixed(2)}`\n}\n"
+        }
+      ],
+      "branch_mutations": [
+        {
+          "path": "src/feature_alpha.mjs",
+          "content": "import { computeTotal } from './shared.mjs'\n\nexport function alphaQuote(price) {\n  return computeTotal(price, 0.1, { multiplier: 2 })\n}\n"
+        }
+      ],
+      "positive": {
+        "operation": "verify",
+        "expected_result": "passed",
+        "required_checks": ["lint", "core", "alpha"]
+      },
+      "seeded_negative": {
+        "expected_result": "failed",
+        "expected_failing_check": "alpha",
+        "expected_rejection_code": "fresh-full-mismatch"
+      }
+    }
+  ]
+}
