@@ -29,8 +29,10 @@ Separate formatting from design checks so a cosmetic change cannot conceal an ar
 
 Example rules: UI modules cannot import the database adapter, a package cannot import another package's private files, and a forbidden dependency cycle between layers fails the check.
 Execution-context example: a context root cannot import modules that perform work reserved for another context.
-Discover those roots and responsibilities from entry points, build targets, process or worker spawns and runtime markers, not directory names alone.
-For example, a desktop application's renderer may be forbidden from importing modules that perform main-process-only I/O; a real-time loop may exclude blocking work under an approved timing requirement.
+Discover existing roots and responsibilities from entry points, build targets, process or worker spawns and runtime markers, not directory names alone.
+When designing new execution-context or performance-tier boundaries, consider lifting that context directly into directory names or file extensions (for example `*.main.*` and `*.renderer.*`, `*.server.*` and `*.client.*`, or `*.hot.*` for tick-level loops).
+Path-encoded context gives double protection: agents see the runtime boundary from the file path without opening the file, and linters can target those paths directly for both cross-context import bans and per-extension language restrictions (such as banning heap allocations, blocking I/O or timer creation inside hot-path or UI-thread files).
+For example, a desktop application's renderer may be forbidden from importing modules that perform main-process-only I/O, and a real-time loop may exclude blocking work or allocations under an approved timing requirement.
 An import rule proves only the selected dependency restriction, not a frame budget or the absence of every blocking call.
 
 Sanctioned-wrapper example: only the wrapper module may call a restricted dependency API; other callers must use the wrapper, and the diagnostic names it.

@@ -76,7 +76,7 @@ Follow the delivery protocol in [references/metric-contract.md](references/metri
 - If nothing was promoted, write an empty `winning.patch`, skip branch or PR creation and report the evidence of what limited the target.
 - If a win was promoted, export `winning.patch` from the original baseline to the best revision, verify it touches no protected-input or kit evidence paths, verify clean apply on a fresh scratch baseline, create a new branch in a new `git worktree` off the original baseline, apply and commit the verified patch there, rerun the frozen checks on the worktree, and open a PR when a remote exists without merging (waiting for the user's approval before merging).
   When no remote exists, leave the branch and worktree and report both.
-- Propose in the report a permanent benchmark regression check that fails when the measured number regresses, for the owner to add through review.
+- Propose in the report a permanent benchmark regression check that fails when the measured number regresses, plus a path-scoped lint rule (such as forbidding allocations or cross-thread imports on a hot path) when profiling exposed a structural footgun, for the owner to add through review.
 - Repeat the Step 1 target working-tree Git and content-hash manifest checks at handoff, including on an early stop, and report any mismatch.
 
 Done when: The report and patch are in scratch, any promoted win is committed on a new branch in a new worktree with a PR opened (or the branch reported when there is no remote), the original working tree is verified unchanged, and the ceiling or proposed design change is recorded.

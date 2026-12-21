@@ -28,7 +28,7 @@ State these honest limits in every report: passes cover only the model/bound; TL
 
 ### Step 1: Interview the repo and choose the target
 
-Follow [create.md](references/create.md) to pick the strongest high-stakes target (or the user's named spot/bug). Record `sha256`-bound file citations in scratch (`schemas/research-report.json`), verify with `node scripts/formal-verification.mjs cite-check --repo <target> --report <file> --json`, and cite the design section the property guards.
+Follow [create.md](references/create.md) to pick the strongest high-stakes target (or the user's named spot/bug). Confirm the target's core intent and semantics have stabilized rather than pouring concrete on exploratory code that is still shifting. Record `sha256`-bound file citations in scratch (`schemas/research-report.json`), verify with `node scripts/formal-verification.mjs cite-check --repo <target> --report <file> --json`, and cite the design section the property guards.
 
 Done when: One target is chosen with citations that `cite-check` resolves, each unanswerable question is asked or named as a blocker, and the design section the property guards is cited.
 
