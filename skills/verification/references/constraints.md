@@ -40,6 +40,7 @@ A narrower boundary or type can remove the invalid state and the need for more c
   The one sanctioned limit is the 1000-code-line file maximum from the foundation checks reference, kept because a file that large exceeds what a reader or agent can hold in mind, and the ceiling is high enough to flag only extreme files without judging design.
 
 Separate formatting from design checks so a cosmetic change cannot conceal an architectural failure.
+Prefer strict binary lint rules over nuanced judgement exceptions, because coding agents use ambiguous escape hatches to rationalize shortcuts.
 Do not disguise a human design judgement as a deterministic violation; give the reviewer the relevant authority, example and evidence instead.
 A native duplication linter supplies review candidates, not proof that similar code is the same knowledge.
 
