@@ -4,7 +4,7 @@ import { canonicalJSON, hashBytes } from './fingerprint.ts'
 import { makeRules, splitShell, walkCommand } from './validation-command.ts'
 import type { CommandSources } from './validation-command.ts'
 import { completeVersion, satisfies } from './version-range.ts'
-import { bootstrapFile, isBootstrap, lockChecksums, minimumMise, setupFile, usageFiles, usedTools } from './mise-setup.ts'
+import { bootstrapFile, isBootstrap, lockChecksums, minimumMise, setupFile, usageFiles, usedTools, wrapperFile } from './mise-setup.ts'
 import { CommandError } from './result.ts'
 import type { Problem } from './result.ts'
 import type { ToolSetup } from './mise-setup.ts'
@@ -109,31 +109,71 @@ const shells = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'ash'])
 const leaders = new Set(['{', '!', 'if', 'then', 'else', 'elif', 'do', 'while', 'until'])
 const programName = (word: string) => word.replace(/^.*\//, '').replace(/\.exe$/i, '')
 
-function callsMise(words: readonly string[]): boolean {
+type Search = { finds: (word: string, cwd: string) => boolean; scripts: boolean }
+
+const assignment = /^[A-Za-z_][A-Za-z0-9_]*=/
+const isMise = (word: string) => /\/mise\/(?:shims|installs)\/|\.local\/share\/mise\b/.test(word) || programName(word) === 'mise'
+const miseProgram: Search = { finds: isMise, scripts: false }
+const miseAnywhere: Search = { finds: isMise, scripts: true }
+const setupScript: Search = { finds: (word, cwd) => isProjectFile(word, cwd, setupFile), scripts: true }
+
+function isProjectFile(word: string, cwd: string, file: string) {
+  const path = posix.isAbsolute(word) || word.startsWith('$') || word.startsWith('`') ? posix.normalize(word) : posix.join(cwd, word)
+  return path === file || (/^(?:\/|\.\.\/|[$`])/.test(path) && path.endsWith(`/${file}`))
+}
+
+function shellReaches(words: readonly string[], search: Search, cwd: string): boolean {
+  for (let index = 0; index < words.length; index++) {
+    const item = words[index]
+    if (/^-[A-Za-z]*c[A-Za-z]*$/.test(item)) return words[index + 1] !== undefined && reaches(words[index + 1], search, cwd)
+    if (/^(?:[-+][A-Za-z]*[oO]|--rcfile|--init-file)$/.test(item)) index++
+    else if (/^\d*<$/.test(item) || (/^[-+]./.test(item) && item !== '--')) continue
+    else {
+      const script = item === '--' || item === '-' ? words[index + 1] : item.replace(/^\d*<(?=[^<(])/, '')
+      return script !== undefined && search.finds(script, cwd)
+    }
+  }
+  return false
+}
+
+function invokes(words: readonly string[], search: Search, cwd = '.'): boolean {
   let index = 0
-  while (index < words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index]) || leaders.has(words[index]))) index++
+  while (index < words.length && (assignment.test(words[index]) || leaders.has(words[index]))) index++
   const word = words[index]
   if (!word) return false
-  if (/\/mise\/(?:shims|installs)\/|\.local\/share\/mise\b/.test(word)) return true
+  if (search.finds(word, cwd)) return true
   const program = programName(word)
-  if (program === 'mise') return true
   if (shells.has(program)) {
+    if (search.scripts) return shellReaches(words.slice(index + 1), search, cwd)
     const flag = words.findIndex((item, at) => at > index && /^-[A-Za-z]*c[A-Za-z]*$/.test(item))
-    return flag !== -1 && words[flag + 1] !== undefined && reachesMise(words[flag + 1])
+    return flag !== -1 && words[flag + 1] !== undefined && reaches(words[flag + 1], search, cwd)
   }
-  if (program === 'eval') return reachesMise(words.slice(index + 1).join(' '))
-  const wrapper = Object.hasOwn(wrappers, program) ? wrappers[program] : undefined
+  if (program === 'eval') return reaches(words.slice(index + 1).join(' '), search, cwd)
+  if (search.scripts && (word === '.' || word === 'source')) return words[index + 1] !== undefined && search.finds(words[index + 1], cwd)
+  const wrapper = Object.hasOwn(wrappers, program) ? wrappers[program] : search.scripts && isProjectFile(word, cwd, wrapperFile) ? { valued: [] } : undefined
   if (!wrapper) return false
   let next = index + 1
   let positional = wrapper.positional ?? 0
+  let directory = cwd
   while (next < words.length) {
     const item = words[next]
     if (item === '--') { next++; break }
+    if (search.scripts && program === 'env') {
+      const split = /^(?:-S|--split-string=)(.+)$/s.exec(item)?.[1]
+      if (split !== undefined) return reaches([split, ...words.slice(next + 1)].join(' '), search, directory)
+      if (item === '-S' || item === '--split-string') return reaches(words.slice(next + 1).join(' '), search, directory)
+      const changed = item === '-C' || item === '--chdir' ? words[next + 1] : /^(?:-C|--chdir=)(.+)$/.exec(item)?.[1]
+      if (changed !== undefined) directory = changeDirectory(directory, changed)
+    }
     if (item.startsWith('-')) next += wrapper.valued.includes(item) ? 2 : 1
-    else if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(item)) next++
+    else if (assignment.test(item)) next++
     else if (positional > 0) { positional--; next++ } else break
   }
-  return callsMise(words.slice(next))
+  return invokes(words.slice(next), search, directory)
+}
+
+function changeDirectory(cwd: string, target: string) {
+  return posix.isAbsolute(target) || /^[$`~]/.test(target) ? target : posix.join(cwd, target)
 }
 
 function tokenizeWords(segment: string): string[] {
@@ -184,10 +224,15 @@ function tokenizeWords(segment: string): string[] {
   return words
 }
 
-function reachesMise(commandText: string): boolean {
+function reaches(commandText: string, search: Search, cwd = '.'): boolean {
   const substitutions: string[] = []
   const segments = splitShell(commandText, [';', '&&', '||', '|', '&', '(', ')', '`', '\n'], body => substitutions.push(body))
-  return substitutions.some(reachesMise) || segments.some(segment => callsMise(tokenizeWords(segment)))
+  let directory = cwd
+  return substitutions.some(body => reaches(body, search, cwd)) || segments.some(segment => {
+    const words = tokenizeWords(segment)
+    if (search.scripts && words[0] === 'cd' && words[1] !== undefined) directory = changeDirectory(directory, words[1])
+    return invokes(words, search, directory)
+  })
 }
 
 export function assessMise(files: MiseFiles, adoption?: Adoption): MiseAssessment {
@@ -510,7 +555,7 @@ export function assessMise(files: MiseFiles, adoption?: Adoption): MiseAssessmen
   const walk = (entry: string) => [...walkCommand(entry, sources, { managers: ['npm', 'pnpm', 'yarn'], allRecipes: true })]
   for (const item of declared) {
     for (const step of walk(item.value)) {
-      if (step.type === 'command' && reachesMise(step.command)) {
+      if (step.type === 'command' && reaches(step.command, declaredProject ? miseAnywhere : miseProgram)) {
         add('native-requires-mise', 'error', item.path, item.pointer, `The declared ${item.mode} validation command reaches mise through "${step.command.trim()}".`, 'Replace it with the native command so validation runs without mise.')
         break
       }
@@ -542,7 +587,7 @@ export function assessMise(files: MiseFiles, adoption?: Adoption): MiseAssessmen
       if (!missing) {
         for (const step of walk(raw.run)) {
           if (step.type === 'unresolved') missing = true
-          else if (step.type === 'command' && reachesMise(step.command)) {
+          else if (step.type === 'command' && reaches(step.command, declaredProject ? miseAnywhere : miseProgram)) {
             add('native-requires-mise', 'error', configFile, `${pointer}/run`, `Task ${name} reaches mise through "${step.command.trim()}".`, 'Wrap an existing native command instead.')
           }
         }
@@ -632,17 +677,16 @@ function* nativeSteps({ executable, args, cwd }: NativeCommand, files: MiseFiles
   for (const step of walkCommand(entry, sources, { managers: ['npm', 'pnpm', 'yarn'], allRecipes: true })) if (step.type === 'command') yield { ...step, entry }
 }
 
-export function nativeCommandReachesMise(command: NativeCommand, files: MiseFiles) {
-  if (callsMise([command.executable, ...command.args])) return true
-  return [...nativeSteps(command, files)].some(step => step.command !== step.entry && reachesMise(step.command))
+function nativeCommandReaches(command: NativeCommand, files: MiseFiles, search: Search) {
+  if (invokes([command.executable, ...command.args], search, command.cwd)) return true
+  return [...nativeSteps(command, files)].some(step => step.command !== step.entry && reaches(step.command, search, command.cwd))
 }
 
-export function nativeCommandRunsSetup(command: NativeCommand, files: MiseFiles) {
-  const setup = (word: string | undefined) => word !== undefined && posix.normalize(word).endsWith(setupFile)
-  return [...nativeSteps(command, files)].some(({ args }) => setup(args[0]) || (shells.has(programName(args[0] ?? '')) && setup(args[1])))
+export function nativeCommandReachesMise(command: NativeCommand, files: MiseFiles) {
+  return nativeCommandReaches(command, files, miseProgram)
 }
 
 export function installerProblem(command: NativeCommand, files: MiseFiles, path: string): Problem | null {
-  const reason = nativeCommandReachesMise(command, files) ? 'calls mise' : nativeCommandRunsSetup(command, files) ? `runs ${setupFile}, which installs tools through mise` : null
+  const reason = nativeCommandReaches(command, files, miseAnywhere) ? 'calls mise' : nativeCommandReaches(command, files, setupScript) ? `runs ${setupFile}, which installs tools through mise` : null
   return reason === null ? null : { code: 'native-requires-mise', path, message: `The command ${reason}.`, fix: 'Declare the native command, such as the locked library install or the project check.' }
 }
