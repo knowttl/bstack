@@ -559,7 +559,7 @@ The check also runs in `npm test` and `npm test -- --task T0.3`.
 Authored commands, shared libraries, schemas, assets and shared references have one source in [runtime/](../runtime/), and [runtime/skills.json](../runtime/skills.json) lists the resources each skill ships, including vendored trees copied unchanged from `upstream/`.
 Markdown parsing uses `marked` at the exact version pinned in `package.json` and `package-lock.json`.
 Skill frontmatter parsing uses the pinned `yaml` package.
-TOML parsing for the optional mise assessment uses the pinned `smol-toml` package, shipped in the foundation and verification bundles with its licence at `assets/smol-toml-LICENSE.txt`.
+TOML parsing for the optional mise assessment uses the pinned `smol-toml` package, shipped in the foundation, repo-audit and verification bundles with its licence at `assets/smol-toml-LICENSE.txt`.
 The parsers are bundled into their consuming scripts, so installed scripts need no separate parser installation.
 An installed skill cannot import outside its own folder, so the generator bundles only a skill's commands into one entry file, `skills/<skill>/scripts/<skill>.mjs`, and copies its listed schemas, assets and shared references beside it.
 Each skill commits its generated files.
@@ -596,13 +596,13 @@ node skills/verification/scripts/verification.mjs kit scaffold --repo <target> -
 node skills/verification/scripts/verification.mjs comment-check generate --repo <target> --language python
 ```
 
-`mise check` is the read-only assessment of the optional mise configuration, documented in the [command contract](command-contract.md#optional-mise-assessment) and the [mise reference](../runtime/references/mise.md).
+`mise check` is the read-only assessment of the mise configuration, documented in the [command contract](command-contract.md#optional-mise-assessment) and the [mise reference](../runtime/references/mise.md).
 
 ```sh
 node skills/verification/scripts/verification.mjs mise check --repo <target> --json
 ```
 
-It reports state `absent` with exit 0 for a repo without a root `mise.toml`, and otherwise returns pin, task and finding records without starting mise, running any hook or writing the repo.
+For a repo that has not adopted the tool setup it reports state `absent` with exit 0 when there is no root `mise.toml`, and otherwise returns pin, task and finding records without starting mise, running any hook or writing the repo.
 `npm test -- --task mise-check` runs its fixtures N1 to N9, which use only disposable repos, a tripwire `mise` that fails the test when called and no installed mise.
 Its neighbours are `--task foundation --task generate-skills --task validation`.
 After changing the shared command traversal in `validation-command.ts`, run the same neighbours, because `kit check` and the assessment both walk it.
@@ -615,7 +615,11 @@ node skills/verification/scripts/verification.mjs mise scaffold --repo <target> 
 
 `npm test -- --task mise-scaffold` runs its fixtures S1 to S7, including `project create` with mise absent and with the tripwire.
 Its neighbours are `--task foundation --task generate-skills --task T2.9`.
-mise itself is never installed, trusted or started by bstack, and every statement about real mise behaviour comes from its documentation.
+bstack commands never install, trust or start mise.
+
+`npm test -- --task tool-setup` runs the declared project fixtures, the default creation and the generated `scripts/setup.sh` and `scripts/with-tools.sh` against fake tools, offline.
+After changing either script under `runtime/assets/mise/`, also prove a real run by hand, because no regular test downloads a tool: create a sample project, clone it, and run setup with an empty home folder and a minimal `PATH`.
+On a host whose `PATH` holds mise shims, put the real tool folders first for such work, because a shim can install a tool when it runs.
 
 `npm test -- --task repo-owned-validation` exercises the repository-owned validation contract using the reusable native-runner fixture `tests/inputs/validation/repo-owned-runner.mjs` across disposable projects with and without optional mise configuration.
 `kit check` validates declared native validation commands without requiring a suite inventory contract or external observations file.

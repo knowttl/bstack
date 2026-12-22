@@ -26,10 +26,10 @@ async function plannedRegistry() {
   return data
 }
 
-test('registry validates all 137 owned cases without scoring procedures', async () => {
+test('registry validates all 140 owned cases without scoring procedures', async () => {
   const result = run('--check-registry')
   assert.equal(result.status, 0, result.stdout + result.stderr)
-  assert.equal(result.data.data.registered, 137)
+  assert.equal(result.data.data.registered, 140)
   assert.equal(result.data.data.passed, 0)
   const registry = JSON.parse(await readFile(join(root, 'tests', 'acceptance', 'cases.json'), 'utf8'))
   assert.equal(registry.cases.filter((item: NonNullable<typeof registry.cases>[number]) => item.evidenceType === 'automated' && item.procedure.status === 'planned').length, 0)
@@ -81,7 +81,7 @@ for (const evidenceType of ['agent', 'manual']) {
       const result = run('--check-registry', '--registry', path)
       assert.equal(result.status, expected, result.stdout)
       if (expected) assert.equal(result.data.problems[0].message, `Scenario ${name} does not check ${caseId}`)
-      else assert.deepEqual(result.data.data, { registered: 137, planned: 136, passed: 0 })
+      else assert.deepEqual(result.data.data, { registered: 140, planned: 139, passed: 0 })
     })
   }
 }
@@ -126,6 +126,6 @@ for (const [state, declaration, expected] of [
     await assert.rejects(readFile(join(repo, 'unselected')), { code: 'ENOENT' })
     assert.equal(result.status, expected, result.stdout + result.stderr)
     if (expected) assert.equal(JSON.parse(result.stdout).problems[0].message, 'Completed procedure must name a successfully executed test: required (two)+')
-    else assert.deepEqual(JSON.parse(result.stdout).data, { registered: 137, planned: 135, passed: 0 })
+    else assert.deepEqual(JSON.parse(result.stdout).data, { registered: 140, planned: 138, passed: 0 })
   })
 }

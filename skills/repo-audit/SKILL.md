@@ -40,6 +40,7 @@ Done when: The target, its flag (`--repo` or `--workspace`) and the chosen path 
 For a Git repo run `node scripts/repo-audit.mjs inspect --repo <target> --json`, then run `node scripts/repo-audit.mjs inventory --repo <target> --json`, with `--workspace` in place of `--repo` for a directory that is not a Git repo.
 Keep both outputs in scratch.
 Inspect covers the Git state, manifests and prerequisite versions, and inventory lists the vision, design, glossary, context map, standards, decision, prior audit, README and instruction files by actual name, with absent kinds reported rather than failed.
+`data.toolSetup` in the inspect output says whether the repo adopted the one-command tool setup, with the next action.
 Preserve uncommitted user work, and record unavailable tools or history as limitations instead of inventing evidence.
 Inspect instruction files only inside the selected target, and do not inspect or report those outside it, including ancestor directories and user profiles.
 
@@ -73,6 +74,9 @@ A reason that cites nothing is not a reason: drop the claim or mark the line `no
 On the existing-repo path, a reason may instead cite Git commits and PR review threads, as the history brief routes it.
 Do not start any listed skill during the audit, and do not write the checklist into the target.
 On the existing-repo path, print the lock-down scorecard above the checklist: one line per principle from the `scorecard` output, in its order, with the principle's title and its rung followed by `proven` or `not proven`, or `none` when the rung is null, then each limitation the output reports.
+Below the scorecard, print one `Tool setup` line with the `status` from `data.toolSetup`, which is `not adopted`, `declared and passing` or `declared and failing`, and its `nextAction`.
+When it is failing, list each problem with its file and fix.
+When it is not adopted, present the action as a suggestion, never as a failure or a `to do` line.
 
 New idea:
 
@@ -104,7 +108,7 @@ Existing repo:
 When the user asks for a visual review of a large scorecard and checklist, you may also write a local HTML summary in scratch outside the target alongside the terminal checklist.
 State the limitations and the decisions the audit could not make, then proceed to the closing Next step.
 
-Done when: The checklist for the chosen path is printed with every line citing a reason, the existing-repo path shows the scorecard's five principle lines, nothing has been written to the target, and no other skill has been started during the audit.
+Done when: The checklist for the chosen path is printed with every line citing a reason, the existing-repo path shows the scorecard's five principle lines and the tool setup line, nothing has been written to the target, and no other skill has been started during the audit.
 
 ## Load when
 

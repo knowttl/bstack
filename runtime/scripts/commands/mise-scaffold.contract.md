@@ -5,7 +5,7 @@ node skills/verification/scripts/verification.mjs mise scaffold --repo <path> --
 node skills/foundation/scripts/foundation.mjs mise scaffold --workspace <scratch-scaffold> --plan <file> --json
 ```
 
-`mise scaffold` renders the portable `mise.toml` that the [mise reference](../../references/mise.md#the-portable-profile) defines, and only when the owner asked for one.
+`mise scaffold` renders the portable `mise.toml` that the [mise reference](../../references/mise.md#the-portable-profile) defines, for a new project's tool setup or when the owner asked for one.
 It never writes the target, starts mise, installs a tool or grants trust.
 The plan follows [the plan schema](../../schemas/mise-plan.json): `tools` names each tool and `tasks` names the existing native command behind `lint`, `test` or `validate`.
 Every field is required except a tool's `version` and a task's `description`, and unknown fields fail.
@@ -30,4 +30,9 @@ Review it with `apply --dry-run`, then apply the unchanged change set.
 A `mise.toml` that appears before the apply blocks it with no overwrite.
 A manifest that changes after the scaffold is not part of the change set, so run `mise check` after the apply to detect the drift.
 With `--workspace`, `outcome` is `rendered` and no change set is written.
+With `--workspace`, a plan may hold `setup` with `prerequisites` (extra command names), `libraries` (folders that hold a library lock) and `quickCheck` (one native command).
+`data.setup.files` then holds the `path`, `content` and `sha256` of `scripts/setup.sh` and `scripts/with-tools.sh`, and `data.setup.readme` a README section.
+Setup installs each library with a command that keeps its lock unchanged.
+A named folder without a lock, or root libraries without one, fail with `library-lock-missing`, a lock outside the named folders fails with `library-not-installed`, and a quick check that calls mise or runs setup fails with `native-requires-mise`.
+`setup` with `--repo` fails with `setup-workspace-only`, because existing projects are not migrated.
 Add `data.content` and `data.sha256` to the create-only change set that [project create](project.contract.md#protected-project-creation) reviews.

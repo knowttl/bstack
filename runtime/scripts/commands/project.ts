@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir, readdir, lstat, realpath } from 'node:fs/promises'
+import { readFile, writeFile, mkdir, readdir, lstat, realpath, chmod } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { resolveTarget } from '../lib/repo.ts'
@@ -9,9 +9,11 @@ import { inspectJSON } from '../lib/json.ts'
 import { validateData, validateIds } from '../lib/schema.ts'
 import { runCommand, selectCommand } from '../lib/run.ts'
 import { applyWrites, fileBytes, inspectJournal, saveRecovery } from '../lib/protected-write.ts'
-import { assessMise, findingProblem, nativeCommandReachesMise } from '../lib/mise.ts'
+import { assessMise, findingProblem, installerProblem, nativeCommandReachesMise } from '../lib/mise.ts'
+import { bootstrapFile, setupFile, setupFiles, setupProblems, wrapperFile } from '../lib/mise-setup.ts'
 import { prepareChangeSet } from './apply.ts'
 import { CommandError } from '../lib/result.ts'
+import type { ToolSetup } from '../lib/mise-setup.ts'
 import type { Target } from '../lib/repo.ts'
 import type { Options } from '../lib/args.ts'
 import type { CommandReturn } from '../lib/result.ts'
@@ -55,6 +57,27 @@ function assessScaffold(contents: Map<string, string>, commands: DeclaredCommand
   return assessment
 }
 
+function assessToolSetup(contents: Map<string, string>, commands: DeclaredCommand[], setup: ToolSetup | undefined) {
+  if (!setup) {
+    const missing = setupFiles.filter(path => !contents.has(path))
+    throw new CommandError('blocked', [{ code: 'tool-setup-missing', path: '$/toolSetup', message: `The creation plan neither describes the tool setup nor declines it${missing.length ? `, and its change set lacks ${missing.join(', ')}` : ''}.`,
+      fix: 'Add toolSetup with prerequisites, libraries and quickCheck and the files mise scaffold returns, or set toolSetup to "declined" when the owner declines it.' }])
+  }
+  const assessment = assessMise(contents, {})
+  const problems = assessment.findings.filter(finding => finding.severity === 'error').map(findingProblem)
+  problems.push(...setupProblems(contents, setup))
+  for (const command of [...commands, { id: 'quickCheck', executable: 'sh', args: ['-c', setup.quickCheck], cwd: '.' }]) {
+    const problem = installerProblem(command, contents, command.id === 'quickCheck' ? '$/toolSetup/quickCheck' : `$/commands/${command.id}`)
+    if (problem) problems.push(problem)
+  }
+  if (problems.length) throw new CommandError('blocked', problems)
+  return assessment
+}
+
+async function makeExecutable(root: string) {
+  for (const path of [bootstrapFile, setupFile, wrapperFile]) await chmod(await resolveFilePath(root, path), 0o755)
+}
+
 export async function run(options: Options<'plan' | 'dry-run'>) {
   if (!options.workspace || !options.plan) throw new CommandError('usage-error', [{ code: 'missing-project-input', message: 'project create requires --workspace and --plan.', fix: 'Select the existing idea workspace and reviewed creation plan.' }])
   const workspace = await resolveTarget(options, { draftOnly: true })
@@ -95,9 +118,11 @@ export async function run(options: Options<'plan' | 'dry-run'>) {
     if (cwd !== destination && !directories.has(command.cwd)) block('invalid-command-directory', 'Command directory must belong to the reviewed scaffold.', command.cwd)
     await selectCommand(command.executable, command.args)
   }
-  const mise = files.has('mise.toml')
-    ? { mise: assessScaffold(new Map(staged.map(edit => [edit.path, edit.proposedContent!])), [...plan.setupCommands, plan.journeyCommand]) }
-    : {}
+  const contents = new Map(staged.map(edit => [edit.path, edit.proposedContent!]))
+  const declared = [...plan.setupCommands, plan.journeyCommand]
+  const toolSetup = plan.toolSetup !== 'declined'
+  if (!toolSetup && files.has(bootstrapFile)) block('tool-setup-conflict', 'A plan that declines the tool setup cannot include its bootstrap.', bootstrapFile)
+  const mise = toolSetup ? { mise: assessToolSetup(contents, declared, plan.toolSetup) } : files.has('mise.toml') ? { mise: assessScaffold(contents, declared) } : {}
   const directory = await scratchDirectory(target, planDigest)
   const recoveryPath = join(directory, 'creation.json')
   const bytes = await fileBytes(recoveryPath)
@@ -134,6 +159,7 @@ export async function run(options: Options<'plan' | 'dry-run'>) {
     await mkdir(dirname(path), { recursive: true })
     await writeFile(path, edit.proposedContent!, { flag: 'wx' })
   }
+  if (toolSetup) await makeExecutable(scratch)
   const diff = staged.map(edit => edit.diff).join('')
   const inputs = { workspace, plan: options.plan }
   if (options['dry-run']) return { inputs, data: { dryRun: true, planDigest, destination, scratch, diff, prerequisiteResults, setupCommands: plan.setupCommands, journeyCommand: plan.journeyCommand, ...mise } } satisfies CommandReturn
@@ -151,6 +177,7 @@ export async function run(options: Options<'plan' | 'dry-run'>) {
     const applied = await applyWrites(target, changeSet, staged, prepared.directory!, journal, findings.requiredOutcomes,
       recovery.commandsStarted ? undefined : temporary => inventory(destination, files, directories, recovery.gitStarted, [...temporaries, temporary]))
     if (applied.status) return { inputs, ...applied, data: { ...applied.data, recovery: recoveryPath } } satisfies CommandReturn
+    if (toolSetup) await makeExecutable(destination)
     if (!recovery.gitComplete) {
       await inventory(destination, files, directories, recovery.gitStarted)
       recovery.gitStarted = true

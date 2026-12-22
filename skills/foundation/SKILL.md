@@ -69,9 +69,8 @@ Keep one declaration and use full validation until selective coverage is proven.
 Include the [maximum code file length](references/checks.md#maximum-code-file-length) check in the plan and maintained command.
 Propose the [layout convention](references/checks.md#layout-convention) and its check beside those two rules, so the project starts with one folder per feature.
 Propose one pointer line as a separate selected edit in the same change set, following the [pointer guide](references/agents-pointer.md): `Follow the setup and validation policy in README.md.` with the file name as the link.
-Once the stack and commands are settled, ask one opt-in question: whether to add an optional `mise.toml` that pins the same tool versions and wraps the same native commands.
-The default is no, so an unanswered or declined question adds no file and needs no further mise step.
-On a yes, follow the [mise opt-in](references/foundation.md#add-the-optional-mise-file).
+Once the stack and commands are settled, add the [one-command tool setup](references/foundation.md#add-the-one-command-tool-setup), so a fresh clone gets the exact tools and libraries from `<project>/scripts/setup.sh`.
+It is the default: tell the owner it is included, and leave it out only when they decline, by setting `toolSetup` to `"declined"` in the creation plan.
 Prepare `schemas/project-create.json` in scratch, binding the creation plan to the change set digest and the approved destination, stack, first journey, setup commands and prerequisites.
 
 Done when: The README quickstart was drafted before the stack was proposed and matches the declared commands, every proposed file and command supports an approved outcome, has a bounded scope and a verification method, and every decision affecting the proposal is resolved or marked blocked.
@@ -138,7 +137,7 @@ Never recursively search bundled reference or schema directories to discover gui
 | Proposing the stack, scaffold, journey and native checks | `references/foundation.md` |
 | Proving a rule, integrating the maintained command or capturing the outcome | `references/checks.md` |
 | Adding the foundation's `AGENTS.md` pointer | `references/agents-pointer.md` |
-| The owner opts in to mise pins or tasks, or asks for a check that a project stays portable | `references/mise.md`, `schemas/mise-plan.json` |
+| Adding the tool setup, or the owner asks for mise pins, tasks or a check that a project stays portable | `references/mise.md`, `schemas/mise-plan.json` |
 | Recording the proposal and writing the scaffold | `schemas/findings.schema.json`, `schemas/change-set.schema.json`, `schemas/project-create.json` |
 | Proving a rule or capturing checks | `schemas/check-plan.json` |
 

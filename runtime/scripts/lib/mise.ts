@@ -4,8 +4,10 @@ import { canonicalJSON, hashBytes } from './fingerprint.ts'
 import { makeRules, splitShell, walkCommand } from './validation-command.ts'
 import type { CommandSources } from './validation-command.ts'
 import { completeVersion, satisfies } from './version-range.ts'
+import { bootstrapFile, isBootstrap, lockChecksums, minimumMise, setupFile, usageFiles, usedTools, wrapperFile } from './mise-setup.ts'
 import { CommandError } from './result.ts'
 import type { Problem } from './result.ts'
+import type { ToolSetup } from './mise-setup.ts'
 import type { RangeSyntax } from './version-range.ts'
 
 export type MiseFiles = ReadonlyMap<string, string | Uint8Array>
@@ -20,6 +22,7 @@ type TaskRecord = { name: string; run: string | null; status: TaskStatus }
 
 export type MiseAssessment = {
   schema_version: 1
+  adoption?: 'declared'
   state: 'absent' | 'assessed'
   profile: 'portable' | 'extended' | null
   config_digest: string
@@ -37,6 +40,7 @@ const lockFile = 'mise.lock'
 const reservedTasks = ['lint', 'test', 'validate']
 const profileKeys = ['tools', 'tasks', 'min_version']
 const taskKeys = ['run', 'description']
+const lockCommand = `MISE_SAFE=1 ${bootstrapFile} lock`
 const manifestFiles = ['.nvmrc', '.node-version', 'package.json', 'go.work', 'go.mod', '.go-version', '.python-version', 'pyproject.toml', '.tool-versions', 'Makefile']
 const nodeFamily = ['node', 'npm', 'pnpm', 'yarn']
 const aliases: Record<string, string> = { nodejs: 'node', golang: 'go' }
@@ -55,11 +59,13 @@ export const miseConfigPaths = [
 
 export const miseInputNames = [...miseConfigPaths, ...manifestFiles]
 
-export function isMiseCandidate(path: string) {
-  return miseInputNames.includes(path) || kitPattern.test(path) || /^\.?mise\.[^/.]+\.toml$/.test(path) || confDirectory.test(path)
+export function isMiseCandidate(path: string, declared = false) {
+  return (declared && (path === bootstrapFile || usageFiles.includes(path))) || miseInputNames.includes(path) || kitPattern.test(path) || /^\.?mise\.[^/.]+\.toml$/.test(path) || confDirectory.test(path)
 }
 
-function isMiseConfig(path: string) {
+export type Adoption = { tracked?: ReadonlySet<string> }
+
+export function isMiseConfig(path: string) {
   return miseConfigPaths.includes(path) || /^\.?mise\.[^/.]+\.toml$/.test(path) || confDirectory.test(path)
 }
 
@@ -103,31 +109,71 @@ const shells = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'ash'])
 const leaders = new Set(['{', '!', 'if', 'then', 'else', 'elif', 'do', 'while', 'until'])
 const programName = (word: string) => word.replace(/^.*\//, '').replace(/\.exe$/i, '')
 
-function callsMise(words: readonly string[]): boolean {
+type Search = { finds: (word: string, cwd: string) => boolean; scripts: boolean }
+
+const assignment = /^[A-Za-z_][A-Za-z0-9_]*=/
+const isMise = (word: string) => /\/mise\/(?:shims|installs)\/|\.local\/share\/mise\b/.test(word) || programName(word) === 'mise'
+const miseProgram: Search = { finds: isMise, scripts: false }
+const miseAnywhere: Search = { finds: isMise, scripts: true }
+const setupScript: Search = { finds: (word, cwd) => isProjectFile(word, cwd, setupFile), scripts: true }
+
+function isProjectFile(word: string, cwd: string, file: string) {
+  const path = posix.isAbsolute(word) || word.startsWith('$') || word.startsWith('`') ? posix.normalize(word) : posix.join(cwd, word)
+  return path === file || (/^(?:\/|\.\.\/|[$`])/.test(path) && path.endsWith(`/${file}`))
+}
+
+function shellReaches(words: readonly string[], search: Search, cwd: string): boolean {
+  for (let index = 0; index < words.length; index++) {
+    const item = words[index]
+    if (/^-[A-Za-z]*c[A-Za-z]*$/.test(item)) return words[index + 1] !== undefined && reaches(words[index + 1], search, cwd)
+    if (/^(?:[-+][A-Za-z]*[oO]|--rcfile|--init-file)$/.test(item)) index++
+    else if (/^\d*<$/.test(item) || (/^[-+]./.test(item) && item !== '--')) continue
+    else {
+      const script = item === '--' || item === '-' ? words[index + 1] : item.replace(/^\d*<(?=[^<(])/, '')
+      return script !== undefined && search.finds(script, cwd)
+    }
+  }
+  return false
+}
+
+function invokes(words: readonly string[], search: Search, cwd = '.'): boolean {
   let index = 0
-  while (index < words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index]) || leaders.has(words[index]))) index++
+  while (index < words.length && (assignment.test(words[index]) || leaders.has(words[index]))) index++
   const word = words[index]
   if (!word) return false
-  if (/\/mise\/(?:shims|installs)\/|\.local\/share\/mise\b/.test(word)) return true
+  if (search.finds(word, cwd)) return true
   const program = programName(word)
-  if (program === 'mise') return true
   if (shells.has(program)) {
+    if (search.scripts) return shellReaches(words.slice(index + 1), search, cwd)
     const flag = words.findIndex((item, at) => at > index && /^-[A-Za-z]*c[A-Za-z]*$/.test(item))
-    return flag !== -1 && words[flag + 1] !== undefined && reachesMise(words[flag + 1])
+    return flag !== -1 && words[flag + 1] !== undefined && reaches(words[flag + 1], search, cwd)
   }
-  if (program === 'eval') return reachesMise(words.slice(index + 1).join(' '))
-  const wrapper = Object.hasOwn(wrappers, program) ? wrappers[program] : undefined
+  if (program === 'eval') return reaches(words.slice(index + 1).join(' '), search, cwd)
+  if (search.scripts && (word === '.' || word === 'source')) return words[index + 1] !== undefined && search.finds(words[index + 1], cwd)
+  const wrapper = Object.hasOwn(wrappers, program) ? wrappers[program] : search.scripts && isProjectFile(word, cwd, wrapperFile) ? { valued: [] } : undefined
   if (!wrapper) return false
   let next = index + 1
   let positional = wrapper.positional ?? 0
+  let directory = cwd
   while (next < words.length) {
     const item = words[next]
     if (item === '--') { next++; break }
+    if (search.scripts && program === 'env') {
+      const split = /^(?:-S|--split-string=)(.+)$/s.exec(item)?.[1]
+      if (split !== undefined) return reaches([split, ...words.slice(next + 1)].join(' '), search, directory)
+      if (item === '-S' || item === '--split-string') return reaches(words.slice(next + 1).join(' '), search, directory)
+      const changed = item === '-C' || item === '--chdir' ? words[next + 1] : /^(?:-C|--chdir=)(.+)$/.exec(item)?.[1]
+      if (changed !== undefined) directory = changeDirectory(directory, changed)
+    }
     if (item.startsWith('-')) next += wrapper.valued.includes(item) ? 2 : 1
-    else if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(item)) next++
+    else if (assignment.test(item)) next++
     else if (positional > 0) { positional--; next++ } else break
   }
-  return callsMise(words.slice(next))
+  return invokes(words.slice(next), search, directory)
+}
+
+function changeDirectory(cwd: string, target: string) {
+  return posix.isAbsolute(target) || /^[$`~]/.test(target) ? target : posix.join(cwd, target)
 }
 
 function tokenizeWords(segment: string): string[] {
@@ -178,13 +224,19 @@ function tokenizeWords(segment: string): string[] {
   return words
 }
 
-function reachesMise(commandText: string): boolean {
+function reaches(commandText: string, search: Search, cwd = '.'): boolean {
   const substitutions: string[] = []
   const segments = splitShell(commandText, [';', '&&', '||', '|', '&', '(', ')', '`', '\n'], body => substitutions.push(body))
-  return substitutions.some(reachesMise) || segments.some(segment => callsMise(tokenizeWords(segment)))
+  let directory = cwd
+  return substitutions.some(body => reaches(body, search, cwd)) || segments.some(segment => {
+    const words = tokenizeWords(segment)
+    if (search.scripts && words[0] === 'cd' && words[1] !== undefined) directory = changeDirectory(directory, words[1])
+    return invokes(words, search, directory)
+  })
 }
 
-export function assessMise(files: MiseFiles): MiseAssessment {
+export function assessMise(files: MiseFiles, adoption?: Adoption): MiseAssessment {
+  const declaredProject = adoption !== undefined
   const findings: Finding[] = []
   const add = (code: string, severity: Severity, path: string | null, pointer: string | null, message: string, fix: string) => {
     if (!findings.some(item => item.code === code && item.path === path && item.pointer === pointer && item.message === message)) {
@@ -202,7 +254,7 @@ export function assessMise(files: MiseFiles): MiseAssessment {
     const order = (left: Finding, right: Finding) => (left.severity === right.severity ? 0 : left.severity === 'error' ? -1 : 1) ||
       compare(left.path ?? '', right.path ?? '') || compare(left.pointer ?? '', right.pointer ?? '') || compare(left.code, right.code)
     return {
-      schema_version: 1, state, profile, config_digest: hashBytes(canonicalJSON(inputs)), inputs,
+      schema_version: 1, ...(declaredProject ? { adoption: 'declared' as const } : {}), state, profile, config_digest: hashBytes(canonicalJSON(inputs)), inputs,
       tools: tools.sort((left, right) => compare(left.name, right.name)), tasks: tasks.sort((left, right) => compare(left.name, right.name)),
       findings: findings.sort(order), limitations: [...limitations]
     }
@@ -210,7 +262,20 @@ export function assessMise(files: MiseFiles): MiseAssessment {
 
   for (const path of configs) {
     if (path === configFile || path === lockFile) continue
-    add('additional-config', 'notice', path, null, `${path} can change the tools or tasks mise selects.`, `Review ${path} by hand. bstack does not assess it.`)
+    if (declaredProject && (adoption.tracked?.has(path) ?? true)) {
+      add('additional-config', 'error', path, null, `${path} is committed and can change the tools or tasks mise selects.`, `Move its exact pins into ${configFile}, then run git rm --cached ${path}.`)
+    } else add('additional-config', 'notice', path, null, `${path} can change the tools or tasks mise selects.`, `Review ${path} by hand. bstack does not assess it.`)
+  }
+  if (declaredProject) {
+    used.add(bootstrapFile)
+    const generate = `Run MISE_SAFE=1 mise generate install-script --version ${minimumMise} --write ${bootstrapFile}, then commit ${bootstrapFile}.`
+    if (!present(bootstrapFile)) add('bootstrap-missing', 'error', bootstrapFile, null, `A declared project has no ${bootstrapFile}, so a fresh clone cannot install its tools.`, generate)
+    else if (!isBootstrap(files.get(bootstrapFile)!)) add('bootstrap-invalid', 'error', bootstrapFile, null, `${bootstrapFile} is not the script that mise generate install-script writes.`, generate)
+    if (!present(lockFile)) add('lock-missing', 'error', lockFile, null, `A declared project has no ${lockFile}, so its downloads are not pinned by checksum.`, `Run ${lockCommand}, then commit ${lockFile}.`)
+    if (!has) {
+      add('config-missing', 'error', configFile, null, `A declared project has no ${configFile}, so its tool versions are not declared.`, `Restore ${configFile} with an exact version for each tool the project uses, then commit it.`)
+      return finish('assessed', null, [], [])
+    }
   }
   if (!has) return finish('absent', null, [], [])
 
@@ -254,7 +319,8 @@ export function assessMise(files: MiseFiles): MiseAssessment {
   let outside = false
   const note = (pointer: string, message: string) => {
     outside = true
-    add('outside-profile', 'notice', configFile, pointer, message, `Keep ${configFile} within the portable profile or review ${pointer} by hand.`)
+    if (declaredProject) add('outside-profile', 'error', configFile, pointer, message, pointer.startsWith('/tools/') ? `Write ${pointer.slice('/tools/'.length)} as one plain "X.Y.Z" string in [tools].` : `Remove ${pointer} from ${configFile} and keep only exact versions and tasks with a plain run string.`)
+    else add('outside-profile', 'notice', configFile, pointer, message, `Keep ${configFile} within the portable profile or review ${pointer} by hand.`)
   }
   for (const key of Object.keys(config)) {
     if (!profileKeys.includes(key)) note(`/${escapePointer(key)}`, `${configFile} uses [${key}], which is outside the portable profile.`)
@@ -425,6 +491,14 @@ export function assessMise(files: MiseFiles): MiseAssessment {
     }
   }
 
+  if (declaredProject) {
+    const named = new Set(Object.keys(isTable(toolsTable) ? toolsTable : {}).map(name => aliases[name] ?? name))
+    for (const [tool, path] of usedTools(files, json('package.json'), toml('pyproject.toml'), name => aliases[name] ?? name)) {
+      need(path)
+      if (!named.has(tool)) add('tool-undeclared', 'error', configFile, `/tools/${escapePointer(tool)}`, `${path} uses ${tool}, but [tools] in ${configFile} does not pin it.`, `Add ${tool} = "X.Y.Z" with the exact version to [tools], then run ${lockCommand}.`)
+    }
+  }
+
   if (present(lockFile)) {
     let lock: Record<string, any> | null = null
     try { lock = parseToml(read(lockFile)) } catch (error) {
@@ -432,17 +506,26 @@ export function assessMise(files: MiseFiles): MiseAssessment {
     }
     if (lock) {
       const entries = isTable(lock.tools) ? lock.tools : {}
-      const versionsOf = (name: string) => (Array.isArray(entries[name]) ? entries[name] : isTable(entries[name]) ? [entries[name]] : []).map((item: any) => item?.version)
+      const entriesOf = (name: string): any[] => Array.isArray(entries[name]) ? entries[name] : isTable(entries[name]) ? [entries[name]] : []
+      const versionsOf = (name: string) => entriesOf(name).map(item => item?.version)
+      const relock = declaredProject ? `Run ${lockCommand}, then commit ${lockFile}.` : 'Regenerate mise.lock with mise lock, outside bstack, after updating the pin.'
+      const locks = (item: any, pin: string) => item?.version === pin || (declaredProject && String(item?.version).startsWith(`${pin}+`) && Array.isArray(item.specifiers) && item.specifiers.includes(pin))
       const pins = new Map(tools.filter(tool => tool.pin && completeVersion.test(tool.pin)).map(tool => [tool.name, tool.pin!]))
       const named = new Set(tools.map(tool => tool.name))
       for (const [name, pin] of pins) {
         const versions = versionsOf(name)
-        if (!versions.length || versions.some(version => version !== pin)) {
-          add('lock-drift', 'error', lockFile, `/tools/${escapePointer(name)}`, `${lockFile} records ${versions.length ? [...new Set(versions)].join(', ') : 'no version'} for ${name} but ${configFile} pins ${pin}.`, 'Regenerate mise.lock with mise lock, outside bstack, after updating the pin.')
+        if (!versions.length || entriesOf(name).some(item => !locks(item, pin))) {
+          add('lock-drift', 'error', lockFile, `/tools/${escapePointer(name)}`, `${lockFile} records ${versions.length ? [...new Set(versions)].join(', ') : 'no version'} for ${name} but ${configFile} pins ${pin}.`, relock)
+        } else if (declaredProject) {
+          for (const { status, missing } of entriesOf(name).map(lockChecksums)) {
+            const where = `/tools/${escapePointer(name)}`
+            if (status === 'missing') add('lock-checksum-missing', 'error', lockFile, where, `${lockFile} has no checksum for ${name} ${pin}${missing.length ? ` on ${missing.join(', ')}` : ''}.`, relock)
+            else if (status === 'unavailable') add('lock-checksum-unavailable', 'notice', lockFile, where, `mise does not record a checksum for ${name} ${pin} from this backend.`, 'No action is needed. Prefer a backend with checksums when mise offers one.')
+          }
         }
       }
       for (const name of Object.keys(entries)) {
-        if (!named.has(name)) add('lock-drift', 'error', lockFile, `/tools/${escapePointer(name)}`, `${lockFile} records ${name}, which ${configFile} does not pin.`, 'Regenerate mise.lock with mise lock, outside bstack, or restore the pin.')
+        if (!named.has(name)) add('lock-drift', 'error', lockFile, `/tools/${escapePointer(name)}`, `${lockFile} records ${name}, which ${configFile} does not pin.`, declaredProject ? relock : 'Regenerate mise.lock with mise lock, outside bstack, or restore the pin.')
       }
     }
   }
@@ -472,7 +555,7 @@ export function assessMise(files: MiseFiles): MiseAssessment {
   const walk = (entry: string) => [...walkCommand(entry, sources, { managers: ['npm', 'pnpm', 'yarn'], allRecipes: true })]
   for (const item of declared) {
     for (const step of walk(item.value)) {
-      if (step.type === 'command' && reachesMise(step.command)) {
+      if (step.type === 'command' && reaches(step.command, declaredProject ? miseAnywhere : miseProgram)) {
         add('native-requires-mise', 'error', item.path, item.pointer, `The declared ${item.mode} validation command reaches mise through "${step.command.trim()}".`, 'Replace it with the native command so validation runs without mise.')
         break
       }
@@ -483,10 +566,13 @@ export function assessMise(files: MiseFiles): MiseAssessment {
   const taskTable = config.tasks
   if (Object.hasOwn(config, 'tasks') && !isTable(taskTable)) note('/tasks', '[tasks] must be a table of task tables.')
   const declaredFull = declared.find(item => item.mode === 'full')?.value
+  const runOf = (name: string) => isTable(taskTable) && isTable(taskTable[name]) ? taskTable[name].run : undefined
+  const operations = /^(.+) capabilities$/.exec(String(runOf('capabilities') ?? ''))?.[1]
+  const verificationV2 = declaredProject && operations !== undefined && runOf('validate') === `${operations} full`
   if (isTable(taskTable)) {
     for (const [name, raw] of Object.entries(taskTable)) {
       const pointer = `/tasks/${escapePointer(name)}`
-      if (!reservedTasks.includes(name)) {
+      if (!declaredProject && !reservedTasks.includes(name)) {
         note(pointer, `Task ${name} is outside the portable profile, which reserves lint, test and validate.`)
         continue
       }
@@ -501,7 +587,7 @@ export function assessMise(files: MiseFiles): MiseAssessment {
       if (!missing) {
         for (const step of walk(raw.run)) {
           if (step.type === 'unresolved') missing = true
-          else if (step.type === 'command' && reachesMise(step.command)) {
+          else if (step.type === 'command' && reaches(step.command, declaredProject ? miseAnywhere : miseProgram)) {
             add('native-requires-mise', 'error', configFile, `${pointer}/run`, `Task ${name} reaches mise through "${step.command.trim()}".`, 'Wrap an existing native command instead.')
           }
         }
@@ -509,7 +595,7 @@ export function assessMise(files: MiseFiles): MiseAssessment {
       if (missing) {
         add('task-native-missing', 'error', configFile, `${pointer}/run`, `Task ${name} has no existing native entry point for "${raw.run}".`, 'Point the task at an existing script, target or command, or remove it.')
         status = 'missing-native'
-      } else if (name === 'validate' && declaredFull !== undefined && raw.run !== declaredFull) {
+      } else if (name === 'validate' && declaredFull !== undefined && raw.run !== declaredFull && !verificationV2) {
         add('task-drift', 'error', configFile, `${pointer}/run`, `Task validate runs "${raw.run}" but the declared full validation command is "${declaredFull}".`, `Set the validate task to exactly "${declaredFull}".`)
         status = 'drift'
       }
@@ -524,6 +610,7 @@ export type MisePlan = {
   schemaVersion: 1
   tools: { name: string; version?: string }[]
   tasks: { name: 'lint' | 'test' | 'validate'; run: string; description?: string }[]
+  setup?: ToolSetup
 }
 
 const scaffoldBlockingNotices = ['outside-profile', 'additional-config', 'constraint-unreadable']
@@ -577,15 +664,29 @@ export function scaffoldMise(files: MiseFiles, plan: MisePlan) {
   return { content, assessment, unchanged: current !== undefined }
 }
 
-export function nativeCommandReachesMise({ executable, args, cwd }: { executable: string; args: readonly string[]; cwd: string }, files: MiseFiles) {
+type NativeCommand = { executable: string; args: readonly string[]; cwd: string }
+
+function* nativeSteps({ executable, args, cwd }: NativeCommand, files: MiseFiles) {
   const words = [executable, ...args]
-  if (callsMise(words)) return true
   const flag = shells.has(programName(executable)) ? args.findIndex(item => /^-[A-Za-z]*c[A-Za-z]*$/.test(item)) : -1
   const entry = flag === -1 ? words.map(word => /^[\w@%+=:,./-]+$/.test(word) ? word : JSON.stringify(word)).join(' ') : args[flag + 1] ?? ''
   let scripts: Record<string, unknown> | undefined
   try { scripts = JSON.parse(text(files.get(posix.join(cwd, 'package.json')) ?? '{}')).scripts } catch { scripts = undefined }
   const makefile = files.get(posix.join(cwd, 'Makefile'))
   const sources: CommandSources = { scripts, rules: makefile === undefined ? undefined : makeRules(text(makefile)) }
-  return [...walkCommand(entry, sources, { managers: ['npm', 'pnpm', 'yarn'], allRecipes: true })]
-    .some(step => step.type === 'command' && step.command !== entry && reachesMise(step.command))
+  for (const step of walkCommand(entry, sources, { managers: ['npm', 'pnpm', 'yarn'], allRecipes: true })) if (step.type === 'command') yield { ...step, entry }
+}
+
+function nativeCommandReaches(command: NativeCommand, files: MiseFiles, search: Search) {
+  if (invokes([command.executable, ...command.args], search, command.cwd)) return true
+  return [...nativeSteps(command, files)].some(step => step.command !== step.entry && reaches(step.command, search, command.cwd))
+}
+
+export function nativeCommandReachesMise(command: NativeCommand, files: MiseFiles) {
+  return nativeCommandReaches(command, files, miseProgram)
+}
+
+export function installerProblem(command: NativeCommand, files: MiseFiles, path: string): Problem | null {
+  const reason = nativeCommandReaches(command, files, miseAnywhere) ? 'calls mise' : nativeCommandReaches(command, files, setupScript) ? `runs ${setupFile}, which installs tools through mise` : null
+  return reason === null ? null : { code: 'native-requires-mise', path, message: `The command ${reason}.`, fix: 'Declare the native command, such as the locked library install or the project check.' }
 }

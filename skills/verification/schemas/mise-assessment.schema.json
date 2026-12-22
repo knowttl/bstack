@@ -4,6 +4,7 @@
   "required": ["schema_version", "state", "profile", "config_digest", "inputs", "tools", "tasks", "findings", "limitations"],
   "properties": {
     "schema_version": { "const": 1 },
+    "adoption": { "const": "declared" },
     "state": { "enum": ["absent", "assessed"] },
     "profile": { "enum": ["portable", "extended", null] },
     "config_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
@@ -64,7 +65,8 @@
             "enum": [
               "manifest-conflict", "pin-drift", "pin-incompatible", "pin-inexact", "lock-drift", "task-drift", "task-native-missing",
               "native-requires-mise", "config-unreadable", "declaration-missing", "unsourced-pin", "constraint-unreadable", "outside-profile",
-              "additional-config"
+              "additional-config", "bootstrap-missing", "bootstrap-invalid", "config-missing", "lock-missing", "lock-checksum-missing",
+              "lock-checksum-unavailable", "tool-undeclared"
             ]
           },
           "severity": { "enum": ["error", "notice"] },

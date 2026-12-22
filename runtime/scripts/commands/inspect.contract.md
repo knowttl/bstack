@@ -14,7 +14,9 @@ Directory and file symlinks are not followed during recursive discovery.
 Unreadable filesystem sources block the command.
 Discovery is bounded by these traversal and name rules, rather than a semantic judgement of every repository file.
 
-`inspect` returns `data.root`, `revision` (a Git object ID, "no commits" for an unborn branch, or null when HEAD cannot be resolved), `changes`, `manifests` and `prerequisites`.
+`inspect` returns `data.root`, `revision` (a Git object ID, "no commits" for an unborn branch, or null when HEAD cannot be resolved), `changes`, `manifests`, `prerequisites` and `toolSetup`.
+`toolSetup` holds `status`, `nextAction` and `problems` for the [one-command tool setup](../../references/mise.md#declared-projects).
+Its status is `not adopted`, `declared and passing` or `declared and failing` under the declared [mise check](mise-check.contract.md#optional-mise-assessment), it never changes the command's own status, and for a repo that has not adopted the setup the action is only a suggestion.
 Each change contains the two-character porcelain status and literal repo-relative path, plus `originalPath` for a rename or copy.
 Manifest entries contain the path and exact-byte SHA-256 `hash`.
 Known manifests include Node package and npm, pnpm, Yarn and Bun locks, Python pyproject, requirements, Pipfile, uv and Poetry locks, Cargo, Go, Gemfile and Composer files.

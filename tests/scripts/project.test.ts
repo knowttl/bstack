@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { snapshot } from './discovery-fixture.ts'
+import { bootstrap, declaredFiles, lock, lockEntry, runSkill } from './tool-setup-fixture.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 type Command = { id: string; executable: string; args: string[]; versionArgs: string[]; cwd: string; timeoutMs: number }
@@ -51,7 +52,7 @@ async function setup(t: import('node:test').TestContext) {
     reviewedScope: Object.keys(contents).map(path => ({ path, resolvedPath: join(destination, path) })),
     edits: Object.entries(contents).map(([path, content], index) => ({ id: `E-${index}`, findingId: 'F-001', path, originalHash: null, proposedHash: hash(content), operation: 'create', payload: { content }, proposedContent: content })), planDigest: '' }
   const command = { id: 'journey', executable: 'node', args: ['journey.mjs'], versionArgs: ['--version'], cwd: '.', timeoutMs: 10000 }
-  const plan = { schemaVersion: 1, workspace, destination: { path: 'pantry ü &', resolvedPath: destination, allowEmpty: false }, stack: 'Node built-in CLI', firstJourney: 'Mark Rice and print the shopping list',
+  const plan = { schemaVersion: 1, workspace, destination: { path: 'pantry ü &', resolvedPath: destination, allowEmpty: false }, toolSetup: 'declined' as unknown, stack: 'Node built-in CLI', firstJourney: 'Mark Rice and print the shopping list',
     visionPath: 'VISION.md', glossaryPath: 'GLOSSARY.md', changeSet: 'changes.json', changeSetDigest: '', prerequisites: [] as Command[], setupCommands: [] as Command[], journeyCommand: command, planDigest: '' }
   const context = { directory, workspace, destination, findings, changeSet, plan, file: join(directory, 'create.json'),
     env: { ...process.env, HOME: directory, USERPROFILE: directory, XDG_CACHE_HOME: join(directory, 'cache'), LOCALAPPDATA: join(directory, 'cache') } as NodeJS.ProcessEnv }
@@ -383,3 +384,102 @@ test('an assessment error in the scaffold mise.toml blocks before any write', as
   assert.deepEqual(result.problems.map((problem: { code: string }) => problem.code), ['pin-drift'])
   assert.deepEqual(await snapshot(context.workspace), before)
 })
+
+const toolSetup = { prerequisites: ['make'], libraries: ['.'], quickCheck: 'node journey.mjs' }
+
+async function withToolSetup(t: import('node:test').TestContext, changes: Record<string, string | null> = {}) {
+  const context = await setup(t)
+  const scaffold = join(context.directory, 'scaffold')
+  await mkdir(scaffold)
+  const native = { '.node-version': declaredFiles['.node-version'], 'package.json': declaredFiles['package.json'], 'package-lock.json': declaredFiles['package-lock.json'] }
+  for (const [path, content] of Object.entries(native)) await writeFile(join(scaffold, path), content)
+  const planFile = join(context.directory, 'mise-plan.json')
+  await writeFile(planFile, JSON.stringify({ schemaVersion: 1, tools: [{ name: 'node' }], tasks: [], setup: toolSetup }))
+  const { data } = runSkill('foundation', ['mise', 'scaffold', '--workspace', scaffold, '--plan', planFile])
+  const readme = context.changeSet.edits.findIndex(edit => edit.path === 'README.md')
+  const files: Record<string, string | null> = { ...native, 'mise.toml': data.content, 'mise.lock': declaredFiles['mise.lock'], 'bin/mise': bootstrap,
+    ...Object.fromEntries(data.setup.files.map((file: { path: string; content: string }) => [file.path, file.content])), 'README.md': `# Pantry\n\n${data.setup.readme}`, ...changes }
+  const text = files['README.md']!
+  Object.assign(context.changeSet.edits[readme], { proposedHash: hash(text), payload: { content: text }, proposedContent: text })
+  for (const [path, content] of Object.entries(files)) if (path !== 'README.md' && content !== null) addFile(context, path, content)
+  context.plan.toolSetup = toolSetup
+  await save(context)
+  return context
+}
+
+test('a new project includes the tool setup by default, executable and passing the declared check', async t => {
+  const context = await withToolSetup(t)
+  await isolatePath(context, true)
+  const preview = execute(context, { dryRun: true })
+  assert.equal(preview.exit, 0, JSON.stringify(preview))
+  assert.equal(preview.data.mise.adoption, 'declared')
+  const created = execute(context)
+  assert.equal(created.exit, 0, JSON.stringify(created))
+  for (const root of [preview.data.scratch, context.destination]) {
+    for (const path of ['bin/mise', 'scripts/setup.sh', 'scripts/with-tools.sh']) assert.equal((await stat(join(root, path))).mode & 0o777, 0o755, path)
+  }
+  assert.equal(spawnSync('git', ['-C', context.destination, 'add', '-A']).status, 0)
+  const checked = runSkill('foundation', ['mise', 'check', '--repo', context.destination])
+  assert.deepEqual([checked.exit, checked.data.adoption, checked.data.findings], [0, 'declared', []])
+  await assert.rejects(stat(join(context.directory, 'mise-called')), { code: 'ENOENT' })
+})
+
+for (const [name, changes, code, path] of [
+  ['mise.toml', { 'mise.toml': null }, 'config-missing', 'mise.toml'],
+  ['mise.lock', { 'mise.lock': null }, 'lock-missing', 'mise.lock'],
+  ['the bootstrap', { 'bin/mise': null }, 'bootstrap-missing', 'bin/mise'],
+  ['the setup script', { 'scripts/setup.sh': null }, 'setup-file-missing', 'scripts/setup.sh'],
+  ['the wrapper', { 'scripts/with-tools.sh': null }, 'setup-file-missing', 'scripts/with-tools.sh'],
+  ['the README section', { 'README.md': '# Pantry\n' }, 'readme-setup-missing', 'README.md'],
+  ['an unchanged setup script', { 'scripts/setup.sh': '#!/bin/sh\nnpm install\n' }, 'setup-file-changed', 'scripts/setup.sh'],
+  ['a hand-written bootstrap', { 'bin/mise': '#!/bin/sh\n' }, 'bootstrap-invalid', 'bin/mise'],
+  ['a current bootstrap', { 'bin/mise': bootstrap.replace('2026.11.6', '2026.9.12') }, 'bootstrap-outdated', 'bin/mise'],
+  ['a generated lock', { 'mise.lock': lockEntry('node', '24.14.0') }, 'lock-not-generated', 'mise.lock'],
+  ['a checksum', { 'mise.lock': lock(lockEntry('node', '24.14.0', 'core:node', '')) }, 'lock-checksum-missing', 'mise.lock'],
+  ['a pin for a used tool', { 'go.mod': 'module example.com/x\n' }, 'tool-undeclared', 'mise.toml']
+] as [string, Record<string, string | null>, string, string][]) {
+  test(`creation is refused before any write without ${name}`, async t => {
+    const context = await withToolSetup(t, changes)
+    const before = await snapshot(context.workspace)
+    for (const dryRun of [true, false]) {
+      const result = execute(context, { dryRun })
+      assert.equal(result.exit, 2, JSON.stringify(result))
+      assert.deepEqual(result.problems.map((problem: { code: string; path: string }) => [problem.code, problem.path]), [[code, path]])
+      assert.match(result.problems[0].fix, /\S/)
+    }
+    assert.deepEqual(await snapshot(context.workspace), before)
+  })
+}
+
+test('a plan that neither describes nor declines the tool setup is refused', async t => {
+  const context = await setup(t)
+  delete (context.plan as { toolSetup?: unknown }).toolSetup
+  await save(context)
+  const result = execute(context)
+  assert.deepEqual([result.exit, result.problems[0].code], [2, 'tool-setup-missing'])
+  assert.match(result.problems[0].message, /mise\.toml, mise\.lock, bin\/mise, scripts\/setup\.sh, scripts\/with-tools\.sh/)
+  assert.match(result.problems[0].fix, /"declined"/)
+})
+
+test('a plan that declines the tool setup cannot include its bootstrap', async t => {
+  const context = await setup(t)
+  addFile(context, 'bin/mise', bootstrap)
+  await save(context)
+  assert.deepEqual(execute(context).problems.map((problem: { code: string }) => problem.code), ['tool-setup-conflict'])
+})
+
+for (const [name, executable, args, cwd] of [
+  ['directly', 'bash', ['scripts/setup.sh'], '.'],
+  ['behind shell options', 'bash', ['-e', '-o', 'pipefail', 'scripts/setup.sh'], '.'],
+  ['behind env', 'env', ['FOO=a b', 'bash', 'scripts/setup.sh'], '.'],
+  ['from its own folder', 'bash', ['setup.sh'], 'scripts']
+] as [string, string, string[], string][]) {
+  test(`creation never runs the setup script ${name}, because it installs tools`, async t => {
+    const context = await withToolSetup(t)
+    context.plan.setupCommands.push({ ...context.plan.journeyCommand, id: 'setup', executable, args, cwd })
+    await save(context)
+    const result = execute(context)
+    assert.deepEqual(result.problems.map((problem: { code: string; path: string }) => [problem.code, problem.path]), [['native-requires-mise', '$/commands/setup']])
+    await assert.rejects(stat(context.destination), { code: 'ENOENT' })
+  })
+}

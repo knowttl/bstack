@@ -2048,6 +2048,59 @@
         "name": "existing projects and scaffolds work with and without mise opt-in, execute each suite once without duplication and require no suite inventory contract",
         "artifacts": ["tests/scripts/repo-owned-validation.test.ts", "tests/inputs/validation/repo-owned-runner.mjs", "tests/scripts/mise-check.test.ts"]
       }
+    },
+    {
+      "id": "AC-142",
+      "skill": "verification",
+      "ownerTask": [
+        "T2.24"
+      ],
+      "criterionSource": "docs/design.md#AC-142",
+      "evidenceType": "automated",
+      "procedure": {
+        "status": "completed",
+        "path": "tests/scripts/mise-declared.test.ts",
+        "name": "a declared project that follows the standard passes with and without the flag, including extra plain tasks",
+        "artifacts": [
+          "tests/scripts/mise-declared.test.ts",
+          "tests/scripts/tool-setup-fixture.ts"
+        ]
+      }
+    },
+    {
+      "id": "AC-143",
+      "skill": "foundation",
+      "ownerTask": [
+        "T2.24"
+      ],
+      "criterionSource": "docs/design.md#AC-143",
+      "evidenceType": "automated",
+      "procedure": {
+        "status": "completed",
+        "path": "tests/scripts/project.test.ts",
+        "name": "a new project includes the tool setup by default, executable and passing the declared check",
+        "artifacts": [
+          "tests/scripts/project.test.ts",
+          "tests/scripts/tool-setup-scripts.test.ts"
+        ]
+      }
+    },
+    {
+      "id": "AC-144",
+      "skill": "repo-audit",
+      "ownerTask": [
+        "T2.24"
+      ],
+      "criterionSource": "docs/design.md#AC-144",
+      "evidenceType": "automated",
+      "procedure": {
+        "status": "completed",
+        "path": "tests/scripts/mise-declared.test.ts",
+        "name": "repo-audit inspect reports whether the tool setup is adopted and the next action",
+        "artifacts": [
+          "tests/scripts/mise-declared.test.ts"
+        ]
+      }
     }
   ]
 }
