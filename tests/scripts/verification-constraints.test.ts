@@ -679,7 +679,7 @@ const seeds = [
   ['SL-5 no accidental extra passes', 'greeter/greeting.py', '\n\ndef collect(names: list[str]) -> list[str]:\n    result = []\n    for name in names:\n        result.append(name.upper())\n    return result\n', 'PERF401', ['--no-replacement', 'The native rule reports code to remove and names nothing to use instead.']],
   ['SL-6 blanket type ignore', 'greeter/greeting.py', 'value: int = "x"  # type: ignore\n', 'PGH003', ['--no-replacement', 'The native rule reports code to remove and names nothing to use instead.']],
   ['SL-6 blanket noqa', 'greeter/greeting.py', 'value = 1  # noqa\n', 'PGH004', ['--no-replacement', 'The native rule reports code to remove and names nothing to use instead.']],
-  ['SL-8 layout belongs to the formatter', 'greeter/greeting.py', 'value   =   1\n', 'Would reformat', ['--no-replacement', 'The formatter reports layout and names nothing to use instead.']],
+  ['SL-8 layout belongs to the formatter', 'greeter/greeting.py', 'value   =   1\n', 'would be reformatted', ['--no-replacement', 'The formatter reports layout and names nothing to use instead.']],
   ['the comment ban', 'greeter/greeting.py', '\n\n# explain why\n', 'no-prose-comments', ['--replacement', 'a name, type or test']]
 ] satisfies [unknown, unknown, unknown, unknown, unknown][]
 
