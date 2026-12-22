@@ -96,7 +96,7 @@ export function fixtureContext(directory: string, realNpm = false) {
   const pathEnv = !realNpm && fakeNpmBinDir
     ? `${join(fakeNpmBinDir, 'bin')}${delimiter}${inherited.PATH ?? ''}`
     : inherited.PATH
-  const env: NodeJS.ProcessEnv = { ...inherited, PATH: pathEnv, HOME: home, USERPROFILE: home, XDG_CACHE_HOME: join(home, 'cache'), LOCALAPPDATA: join(home, 'cache'),
+  const env: NodeJS.ProcessEnv = { ...inherited, PATH: pathEnv, HOME: home, USERPROFILE: home, MISE_STATE_DIR: join(directory, 'mise-state'), XDG_CACHE_HOME: join(home, 'cache'), LOCALAPPDATA: join(home, 'cache'),
     npm_config_cache: process.env.BSTACK_SEED_DIR ? join(process.env.BSTACK_SEED_DIR, `npm-cache-${process.pid}`) : join(home, 'npm-cache'),
     npm_config_userconfig: join(home, 'npmrc'), npm_config_offline: 'true',
     npm_config_update_notifier: 'false', npm_config_progress: 'false', npm_config_loglevel: 'error',
