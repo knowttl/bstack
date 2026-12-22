@@ -1748,6 +1748,16 @@ It follows the decision of R55.
 
 - AC-140 and AC-141 pass in `tests/scripts/repo-owned-validation.test.ts` and `tests/scripts/mise-check.test.ts`, and regenerated managed outputs pass `generate-skills.ts --check`, `generate-contract.ts --check` and `generate-readme.ts --check`.
 
+### T2.24 Give new projects one-command tool setup and check declared projects
+
+**Status:** Built, from the [declared project amendment](design.md#declared-project-amendment-2026-12-22).
+
+**Depends on:** T2.21 and T2.22.
+
+**Verification:** `npm run check`, then `npm test -- --task tool-setup --task mise-check --task mise-scaffold --task foundation`.
+
+**Covers:** AC-142 to AC-144.
+
 ## Phase 3: Enforcement
 
 Phase evidence from the design: valid cases pass, and seeded violations fail through the maintained command in disposable local copies.
@@ -2343,6 +2353,7 @@ Fixture freshness follows the [evaluation contract](evaluation.md#scenarios-and-
 | T2.21 | AC-133, AC-134, AC-135, AC-136 | Absent, matched, conflicting, drifting, incompatible, inexact, stale-lock, accidental-mise, unreadable and changed-input fixtures against a tripwire `mise` | AC-133 to AC-136 pass in `tests/scripts/mise-check.test.ts`; fixture evidence only, and the real-host pilot stays pending. |
 | T2.22 | AC-137, AC-138, AC-139 | Create-only change set, existing-config, race, interruption and rejected-plan fixtures, and project creation with mise absent, as a tripwire and called by a declared command | AC-137 and AC-138 pass in `tests/scripts/mise-scaffold.test.ts` and AC-139 in `tests/scripts/project.test.ts`; fixture evidence only. |
 | T2.23 | AC-140, AC-141 | Repository-owned native runner fixtures (normal, intentional reduction, empty suite beside passing suite, static check vs test suite, skips, missing suite/prerequisite, failures, selective no-impact), scaffolds and existing projects with and without mise opt-in, no duplicate execution, quoted-assignment tokenizer regression and managed-output freshness | AC-140 and AC-141 pass in tests/scripts/repo-owned-validation.test.ts and tests/scripts/mise-check.test.ts; fixture evidence only, and no real mise binary is installed or started. |
+| T2.24 | AC-142, AC-143, AC-144 | Declared fixtures broken one rule at a time, legacy records, default and declined creation, the generated scripts against fake tools, and the repo-audit status | AC-142 to AC-144 pass in `tests/scripts/mise-declared.test.ts` and `tests/scripts/project.test.ts`; fixture evidence only. |
 | T3.1 | AC-14, AC-25, AC-47, AC-59 | Authority reuse and absence of tool presets or development routing | See the [case-by-case evidence inventory](../tests/eval/results/release/approved-evidence.md). |
 | T3.2 | AC-52, AC-60, AC-66 | Valid and private-import, alias-bypass and cycle cases in both stacks | See the [case-by-case evidence inventory](../tests/eval/results/release/approved-evidence.md). |
 | T3.3 | AC-67 | New debt rejection, removed debt and unauthorised baseline growth | See the [case-by-case evidence inventory](../tests/eval/results/release/approved-evidence.md). |

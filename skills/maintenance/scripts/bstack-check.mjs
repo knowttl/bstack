@@ -5748,7 +5748,7 @@ function parseArgs(argv, valueOptions = []) {
     if (Object.hasOwn(options, name)) {
       problems.push({ code: "duplicate-option", message: `Repeated option: ${token}`, fix: "Supply each option once." });
     }
-    if (name === "json" || name === "dry-run" || name === "approved-by-user" || name === "refresh" || name === "check" || name === "update" || name === "docs-only" || name === "strict" || name === "require-approved") options[name] = true;
+    if (name === "json" || name === "dry-run" || name === "approved-by-user" || name === "refresh" || name === "check" || name === "update" || name === "docs-only" || name === "strict" || name === "require-approved" || name === "declared") options[name] = true;
     else if (!argv[index + 1] || argv[index + 1].startsWith("--")) {
       problems.push({ code: "missing-value", message: `Missing value for ${token}`, fix: "Supply a nonempty value after the option." });
     } else if (name === "plans") {
@@ -10191,4 +10191,4 @@ export {
 };
 
 // Build identity binds validator sources, schemas and generation inputs.
-export const buildVersion = {"version":"0.0.0","bundler":"0.28.2","inputs":"5e473b87d31bb83d40afff99cec1aa09782c9aec913d27f46cbb6494420aa89f"}
+export const buildVersion = {"version":"0.0.0","bundler":"0.28.2","inputs":"96ba7c0f55a87c0bda133654908b3230c4ba40d8b8214ffe0eb953398269adc3"}

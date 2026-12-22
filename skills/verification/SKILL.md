@@ -74,6 +74,7 @@ Using [fast-feedback.md](references/fast-feedback.md), propose the full and any 
 Do not wire a pipeline, a hosted workflow or a gate.
 Only when the owner asks for optional mise pins or tasks, render them from the native commands with `node scripts/verification.mjs mise scaffold --repo <target> --plan <file> --json`, review and apply the change set, then run `mise check`.
 An existing mise configuration is never overwritten: report its `mise check` findings instead.
+When the repo commits a generated `bin/mise`, it is a [declared project](references/mise.md#declared-projects), so keep `mise check --declared` passing.
 
 Done when: Each command proposal is a selected edit with exact diff (or declined), a pre-push hook is offered only without a gate, and inferences are listed as limitations.
 

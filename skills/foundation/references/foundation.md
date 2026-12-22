@@ -12,7 +12,7 @@ The no-comments rule is part of the proposed foundation.
 - [Choose the scaffold](#choose-the-scaffold)
 - [Choose the first journey](#choose-the-first-journey)
 - [Choose the native checks](#choose-the-native-checks)
-- [Add the optional mise file](#add-the-optional-mise-file)
+- [Add the one-command tool setup](#add-the-one-command-tool-setup)
 - [Record each proposal](#record-each-proposal)
 
 ## Draft the quickstart
@@ -92,20 +92,36 @@ Record tool versions and measured time saved before proposing a replacement; spe
 Keep the maintained check command a sequential fail-fast `&&` chain, and use each tool's own worker controls for parallelism rather than backgrounding checks.
 Use the checks reference's optional pre-push hook procedure for eligibility, setup and proof.
 
-## Add the optional mise file
+## Add the one-command tool setup
 
-Use this section only after the owner answers yes to the opt-in question.
-Keep every setup, journey and check command native, because the project must run with mise absent.
+Include this set unless the owner declines it.
+Keep every setup, journey and check command in the creation plan native, because creation never installs tools.
+The mise reference says what each file is for.
 
-1. Declare the exact tool versions in the native manifests first, such as `.nvmrc` or `packageManager`.
-2. Write a plan in scratch following `schemas/mise-plan.json` that names the tools and the native command behind each task.
+1. Write the proposed scaffold, including its library locks, into a scratch folder.
+   Declare the exact tool versions in the native files other tools read, such as `.node-version`.
+2. Write a plan in scratch following `schemas/mise-plan.json` that names every tool the project uses and the native command behind each task.
    Use the declared full validation command, byte for byte, for `validate`.
    Supply a version only when the manifests give no exact one and the owner chose it.
-3. Build the scaffold with the `project create` dry run, then run `node scripts/foundation.mjs mise scaffold --workspace <scratch-scaffold> --plan <file> --json` on the returned scratch path.
-4. Add the returned `data.content` and `data.sha256` to the create-only change set as `mise.toml`, refresh the digests and repeat the dry run.
+   In `setup`, name extra prerequisite commands, each folder with a library lock, and one quick check that finishes in about a minute.
+3. Run `node scripts/foundation.mjs mise scaffold --workspace <scratch-scaffold> --plan <file> --json`.
+   Write `data.content` to `mise.toml`, write each entry of `data.setup.files`, and adapt `data.setup.readme` into the README.
+4. Produce the bootstrap and the lock in that folder with mise 2026.11.6 or newer and temporary mise folders:
 
-`project create` then assesses the file and blocks on an assessment error or on a setup or journey command that calls mise.
-Do not install, trust or start mise, and report the mise route as unverified.
+   ```sh
+   export MISE_SAFE=1 MISE_DATA_DIR="$tmp/data" MISE_CACHE_DIR="$tmp/cache" MISE_STATE_DIR="$tmp/state" MISE_CONFIG_DIR="$tmp/config"
+   mise generate install-script --version 2026.11.6 --write bin/mise
+   mise lock
+   ```
+
+   Never write either file by hand, and never run `mise trust`, `mise use` or `mise install` here.
+   When the machine has no such mise, ask the owner how to supply one instead of installing it.
+5. Add every file to the create-only change set, set `toolSetup` in the creation plan to the same object as `setup`, refresh the digests and repeat the dry run.
+6. After creation, commit the project and prove the setup once, with approval for the downloads: clone it into a temporary folder and run `<project>/scripts/setup.sh` there with an empty temporary home.
+   Without that run, report the setup as unverified.
+
+`project create` refuses a set that is incomplete, differs from the rendered scripts or fails the declared check.
+A declined plan may still add a plain `mise.toml` when the owner asks for one, through the same `mise scaffold` step without `setup`.
 
 ## Record each proposal
 

@@ -1,10 +1,10 @@
 ## Optional mise assessment
 
 ```sh
-node skills/verification/scripts/verification.mjs mise check --repo <path> --json
+node skills/verification/scripts/verification.mjs mise check --repo <path> [--declared] --json
 ```
 
-`mise check --repo <target> [--json]` assesses the optional mise configuration at the repo root against the native manifests, with the shared argument and result contracts.
+`mise check --repo <target> [--declared] [--json]` assesses the mise configuration at the repo root against the native manifests, with the shared argument and result contracts.
 It accepts no other option and rejects `--workspace`.
 It only reads files.
 It never starts mise, runs a hook, task or script from any file, installs a tool, grants trust, writes the repo or creates scratch.
@@ -14,7 +14,14 @@ The command reads these root files when they exist: every mise config and lock f
 Paths resolve through the shared path rules, so a link that leaves the repo fails with `escaping-path` before it is read.
 Nested directories, parent directories and the user's and system's mise configuration are not read, and the limitations in `data.limitations` say so.
 
-A repo with no root `mise.toml` returns `data.state` `absent`, `profile` null, no tools or tasks and exit 0.
+A repo is declared when its Git index holds a regular `bin/mise` that is the script `mise generate install-script` writes, or when `--declared` is passed.
+Every other repo is legacy: it follows the rest of this section, and an uncommitted, linked or hand-written `bin/mise` is neither read nor reported.
+For a declared repo the command also reads `bin/mise` and the root library locks and version files that show which tools the project uses, and `data.adoption` is `declared`.
+It then also fails with `bootstrap-missing`, `bootstrap-invalid`, `config-missing`, `lock-missing`, `lock-checksum-missing` and `tool-undeclared`, reports `outside-profile` as an error, and reports `additional-config` as an error for a file in the Git index.
+`lock-checksum-unavailable` is a notice, and extra tasks are assessed like the reserved ones instead of reported.
+The [mise reference](../../references/mise.md#declared-projects) owns the standard and the meaning of each code.
+
+A legacy repo with no root `mise.toml` returns `data.state` `absent`, `profile` null, no tools or tasks and exit 0.
 Any other mise file it finds is a notice, and the file is never assessed.
 Otherwise `data.state` is `assessed`, `profile` is `portable` or `extended`, and `tools`, `tasks` and `findings` are sorted by name, then by severity, path, pointer and code using code-unit order.
 The same bytes always return the same record, including the same `config_digest`.

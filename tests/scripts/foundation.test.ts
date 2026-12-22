@@ -22,7 +22,7 @@ test('repo-audit no longer creates projects', () => {
 })
 
 test('the foundation skill ships the mise reference, schema and parser licence its command needs', () => {
-  for (const path of ['references/mise.md', 'schemas/mise-assessment.schema.json', 'schemas/mise-plan.json', 'assets/smol-toml-LICENSE.txt']) {
+  for (const path of ['references/mise.md', 'schemas/mise-assessment.schema.json', 'schemas/mise-plan.json', 'assets/smol-toml-LICENSE.txt', 'assets/mise/setup.sh', 'assets/mise/with-tools.sh']) {
     assert.ok(readFileSync(join(root, 'skills', 'foundation', path), 'utf8').length > 0, path)
     assert.equal(readFileSync(join(root, 'skills', 'foundation', path), 'utf8'), readFileSync(join(root, 'skills', 'verification', path), 'utf8'), path)
   }
@@ -30,9 +30,8 @@ test('the foundation skill ships the mise reference, schema and parser licence i
   assert.match(readFileSync(join(root, 'skills', 'verification', 'SKILL.md'), 'utf8'), /`references\/mise\.md`/)
 })
 
-test('the foundation skill asks once about mise and keeps no as the default', () => {
+test('the foundation skill includes the tool setup by default and keeps creation commands native', () => {
   const skill = readFileSync(join(root, 'skills', 'foundation', 'SKILL.md'), 'utf8')
-  assert.equal(skill.match(/opt-in question/g)?.length, 1)
-  assert.match(skill, /The default is no, so an unanswered or declined question adds no file/)
+  assert.match(skill, /It is the default: tell the owner it is included, and leave it out only when they decline/)
   assert.match(skill, /setup and journey commands natively, never through mise/)
 })

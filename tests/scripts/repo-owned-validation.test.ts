@@ -208,6 +208,7 @@ async function scaffoldProject(t: import('node:test').TestContext, includeMise: 
     schemaVersion: 1,
     workspace,
     destination: { path: 'shop', resolvedPath: destination, allowEmpty: false },
+    toolSetup: 'declined',
     stack: 'Node built-in ESM',
     firstJourney: 'Validate order quote calculation natively',
     visionPath: 'VISION.md',

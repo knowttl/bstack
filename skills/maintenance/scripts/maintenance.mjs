@@ -5748,7 +5748,7 @@ function parseArgs(argv, valueOptions = []) {
     if (Object.hasOwn(options, name2)) {
       problems.push({ code: "duplicate-option", message: `Repeated option: ${token}`, fix: "Supply each option once." });
     }
-    if (name2 === "json" || name2 === "dry-run" || name2 === "approved-by-user" || name2 === "refresh" || name2 === "check" || name2 === "update" || name2 === "docs-only" || name2 === "strict" || name2 === "require-approved") options[name2] = true;
+    if (name2 === "json" || name2 === "dry-run" || name2 === "approved-by-user" || name2 === "refresh" || name2 === "check" || name2 === "update" || name2 === "docs-only" || name2 === "strict" || name2 === "require-approved" || name2 === "declared") options[name2] = true;
     else if (!argv[index + 1] || argv[index + 1].startsWith("--")) {
       problems.push({ code: "missing-value", message: `Missing value for ${token}`, fix: "Supply a nonempty value after the option." });
     } else if (name2 === "plans") {

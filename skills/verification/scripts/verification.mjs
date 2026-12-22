@@ -14,33 +14,33 @@ var CommandError = class extends Error {
     this.data = data;
   }
 };
-function emitResult({ command, status, problems = [], data = {}, inputs = {} }, json) {
+function emitResult({ command: command2, status, problems = [], data = {}, inputs = {} }, json) {
   if (!Object.hasOwn(exitCodes, status)) throw new Error(`Unknown result status: ${status}`);
-  const result = { schemaVersion: 1, command, status, problems, data, inputs };
+  const result = { schemaVersion: 1, command: command2, status, problems, data, inputs };
   console.log(json ? JSON.stringify(result) : [
-    `${command}: ${status}`,
-    ...command === "baseline check" ? [
+    `${command2}: ${status}`,
+    ...command2 === "baseline check" ? [
       ...data.debt?.map((entry) => `debt: ${entry.rule} ${entry.path} ${entry.key}. Reason: ${entry.reason} Removal: ${entry.removalCondition}`) ?? [],
       ...data.refreshed ? ["baseline refreshed"] : []
     ] : [],
-    ...command === "run-checks" && data.runId ? [
+    ...command2 === "run-checks" && data.runId ? [
       `capture: ${data.runId}`,
       data.journeyCoverage,
       ...data.checks.map((check) => `${check.id}: ${check.status}${check.reason ? ` (${check.reason})` : ""}`)
     ] : [],
-    ...data.runId && command !== "run-checks" ? [
+    ...data.runId && command2 !== "run-checks" ? [
       `run: ${data.runId}`,
       ...data.outcome ? [data.outcome] : [],
       ...["applied", "pending", "conflicting"].map((state) => `${state}: ${(data[state] ?? []).join(", ") || "none"}`),
       ...data.affectedChecks?.length ? [`checks to rerun: ${data.affectedChecks.join(", ")}`] : [],
       ...data.limitations ?? []
     ] : [],
-    ...command === "scorecard" ? [
+    ...command2 === "scorecard" ? [
       ...data.principles?.map((row) => `${row.title}: ${row.rung ? `${row.rung}, ${row.proven ? "proven" : "not proven"}` : "none"}`) ?? [],
       ...data.limitations ?? []
     ] : [],
     ...data.path ? [data.path] : [],
-    ...command === "evidence validate" ? [
+    ...command2 === "evidence validate" ? [
       ...data.fingerprint ? [`review fingerprint: ${data.fingerprint}`] : [],
       ...data.limitations ?? []
     ] : [],
@@ -70,7 +70,7 @@ function parseArgs(argv, valueOptions = []) {
     if (Object.hasOwn(options, name2)) {
       problems.push({ code: "duplicate-option", message: `Repeated option: ${token}`, fix: "Supply each option once." });
     }
-    if (name2 === "json" || name2 === "dry-run" || name2 === "approved-by-user" || name2 === "refresh" || name2 === "check" || name2 === "update" || name2 === "docs-only" || name2 === "strict" || name2 === "require-approved") options[name2] = true;
+    if (name2 === "json" || name2 === "dry-run" || name2 === "approved-by-user" || name2 === "refresh" || name2 === "check" || name2 === "update" || name2 === "docs-only" || name2 === "strict" || name2 === "require-approved" || name2 === "declared") options[name2] = true;
     else if (!argv[index + 1] || argv[index + 1].startsWith("--")) {
       problems.push({ code: "missing-value", message: `Missing value for ${token}`, fix: "Supply a nonempty value after the option." });
     } else if (name2 === "plans") {
@@ -91,7 +91,7 @@ function parseArgs(argv, valueOptions = []) {
 
 // runtime/scripts/dispatch.ts
 async function dispatch(argv, skill, commands) {
-  const command = Object.keys(commands).find((name2) => name2.split(" ").every((word, index) => argv[index] === word));
+  const command2 = Object.keys(commands).find((name2) => name2.split(" ").every((word, index) => argv[index] === word));
   if (!argv.length || argv.length === 1 && argv[0] === "--help") {
     console.log(`Usage: node skills/${skill}/scripts/${skill}.mjs <command> [options]
 
@@ -101,16 +101,16 @@ ${Object.keys(commands).map((name2) => `  ${name2}`).join("\n")}
 Use --help to show this help (exit 0).
 Missing or unsupported arguments are a usage error (exit 3).`);
     process.exitCode = argv.length ? 0 : 3;
-  } else if (command && argv.slice(command.split(" ").length).length === 1 && argv.at(-1) === "--help") {
-    console.log(commands[command].help);
+  } else if (command2 && argv.slice(command2.split(" ").length).length === 1 && argv.at(-1) === "--help") {
+    console.log(commands[command2].help);
   } else {
     try {
-      if (!command) throw new CommandError("usage-error", [{ code: "unknown-command", message: `Unknown or not implemented yet: ${argv[0]}`, fix: "Use --help to select an available command." }]);
-      const options = parseArgs(argv.slice(command.split(" ").length), commands[command].options);
-      emitResult({ command, status: "passed", ...await commands[command].run(options, command) }, options.json);
+      if (!command2) throw new CommandError("usage-error", [{ code: "unknown-command", message: `Unknown or not implemented yet: ${argv[0]}`, fix: "Use --help to select an available command." }]);
+      const options = parseArgs(argv.slice(command2.split(" ").length), commands[command2].options);
+      emitResult({ command: command2, status: "passed", ...await commands[command2].run(options, command2) }, options.json);
     } catch (error) {
       emitResult({
-        command: command ?? argv[0],
+        command: command2 ?? argv[0],
         status: error instanceof CommandError ? error.status : "blocked",
         data: error instanceof CommandError ? error.data : {},
         problems: error instanceof CommandError ? error.problems : [{ code: "command-unavailable", message: error.message, fix: "Restore command resources and filesystem access." }]
@@ -241,12 +241,12 @@ async function createScratch(target) {
 }
 
 // runtime/scripts/lib/json.ts
-function inspectJSON(text2) {
-  const value = JSON.parse(text2, (key, value2) => {
+function inspectJSON(text3) {
+  const value = JSON.parse(text3, (key, value2) => {
     if (typeof value2 === "number" && !Number.isFinite(value2)) throw new CommandError("failed", [{ code: "nonfinite-number", message: "JSON numbers must be finite.", fix: "Supply finite numbers in every JSON value." }]);
     return value2;
   });
-  const tokens = [...text2.matchAll(/"(?:[^"\\]|\\.)*"|[{}\[\],:]|[^\s{}\[\],:]+/g)];
+  const tokens = [...text3.matchAll(/"(?:[^"\\]|\\.)*"|[{}\[\],:]|[^\s{}\[\],:]+/g)];
   const entries = /* @__PURE__ */ new Map();
   let index = 0;
   function consume(root = false) {
@@ -509,14 +509,14 @@ async function selectCommand(executable2, args, { platform = process.platform, e
   }
   return { executable: executable2, args };
 }
-async function runCommand(target, command, { signal, env = process.env, outputLimitBytes = outputLimit, exactOutput = false } = {}) {
-  const timeoutMs = command.timeoutMs ?? 12e4;
-  if (!command.executable || !Array.isArray(command.args) || command.args.some((arg) => typeof arg !== "string") || !Array.isArray(command.versionArgs) || command.versionArgs.some((arg) => typeof arg !== "string") || !Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || !Number.isSafeInteger(outputLimitBytes) || outputLimitBytes <= 0) {
+async function runCommand(target, command2, { signal, env = process.env, outputLimitBytes = outputLimit, exactOutput = false } = {}) {
+  const timeoutMs = command2.timeoutMs ?? 12e4;
+  if (!command2.executable || !Array.isArray(command2.args) || command2.args.some((arg) => typeof arg !== "string") || !Array.isArray(command2.versionArgs) || command2.versionArgs.some((arg) => typeof arg !== "string") || !Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || !Number.isSafeInteger(outputLimitBytes) || outputLimitBytes <= 0) {
     throw new CommandError("usage-error", [{ code: "invalid-command", message: "A child command requires executable, string args and versionArgs, and a positive timeout.", fix: "Supply the documented child-command object." }]);
   }
-  const cwd = await resolvePath(target.root, command.cwd);
-  const selected = await selectCommand(command.executable, command.args, { env });
-  const version = await selectCommand(command.executable, command.versionArgs, { env });
+  const cwd = await resolvePath(target.root, command2.cwd);
+  const selected = await selectCommand(command2.executable, command2.args, { env });
+  const version = await selectCommand(command2.executable, command2.versionArgs, { env });
   const nodeVersionLine = `${process.version}
 `;
   const canInlineNodeVersion = version.executable === process.execPath && version.args.length === 1 && version.args[0] === "--version" && !env.NODE_OPTIONS && !signal?.aborted && timeoutMs >= 1e3 && outputLimitBytes >= Buffer.byteLength(nodeVersionLine) && await stat4(cwd).then((info) => info.isDirectory(), () => false);
@@ -524,7 +524,7 @@ async function runCommand(target, command, { signal, env = process.env, outputLi
   if (toolVersion.status !== "passed") return { ...toolVersion, toolVersion };
   return { ...await capture(selected, { cwd, timeoutMs, signal, env, outputLimitBytes, exactOutput }), toolVersion };
 }
-async function capture(command, { cwd, timeoutMs, signal, env, outputLimitBytes, exactOutput }) {
+async function capture(command2, { cwd, timeoutMs, signal, env, outputLimitBytes, exactOutput }) {
   const started = performance.now();
   let stdout = Buffer.alloc(0);
   let stderr = Buffer.alloc(0);
@@ -534,7 +534,7 @@ async function capture(command, { cwd, timeoutMs, signal, env, outputLimitBytes,
   let outputTruncated = false;
   let cleanup = Promise.resolve();
   if (cancelled) return result(null, null);
-  const child = spawn(command.executable, command.args, { cwd, env, shell: false, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(command2.executable, command2.args, { cwd, env, shell: false, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"] });
   child.stdout.on("data", (chunk) => {
     outputTruncated ||= stdout.length + chunk.length > outputLimitBytes;
     stdout = Buffer.concat([stdout, chunk]).subarray(-outputLimitBytes);
@@ -1278,14 +1278,14 @@ async function run4(options, commandName) {
     throw new CommandError("failed", [problem("invalid-probe-spec", "Probe descriptor must be readable JSON.")]);
   }
   validateData(await schema("probe-spec"), spec);
-  const command = {
+  const command2 = {
     executable: options.command[0],
     args: options.command.slice(1),
     cwd: spec.cwd,
     versionArgs: spec.versionArgs,
     ...spec.timeoutMs === void 0 ? {} : { timeoutMs: spec.timeoutMs }
   };
-  validateData((await schema("check-plan")).properties.checks.items.properties.command, command);
+  validateData((await schema("check-plan")).properties.checks.items.properties.command, command2);
   if (spec.timeoutMs !== void 0 && (!Number.isSafeInteger(spec.timeoutMs) || spec.timeoutMs <= 0)) {
     throw new CommandError("usage-error", [problem("invalid-timeout", "Probe timeout must be a positive safe integer.")]);
   }
@@ -1296,7 +1296,7 @@ async function run4(options, commandName) {
     throw new CommandError("blocked", [problem("probe-approval-required", "This specific side-effecting call needs --approved-by-user before execution.")]);
   }
   const environment = Object.fromEntries(spec.environment.map((key) => [key, process.env[key] ?? null]));
-  const binding = { name: options.name, target, spec, command, environment };
+  const binding = { name: options.name, target, spec, command: command2, environment };
   const callDigest = callIdentity(binding);
   const originalState = await inputState(target, spec, callDigest, specPath);
   if (originalState.state.inputs.specContentHash !== validatedSpecHash) {
@@ -1314,7 +1314,7 @@ async function run4(options, commandName) {
   process.on("SIGINT", cancel);
   process.on("SIGTERM", cancel);
   try {
-    execution = await runCommand(target, command, { signal: controller.signal });
+    execution = await runCommand(target, command2, { signal: controller.signal });
     status = execution.status === "passed" ? "passed" : execution.error || execution.cancelled || execution.timedOut || execution.toolVersion.status !== "passed" ? "unverified" : "failed";
     reason = execution.error ?? (execution.cancelled ? "Probe was cancelled." : execution.timedOut ? "Probe timed out." : execution.toolVersion.status !== "passed" ? "Tool version was unavailable." : status === "failed" ? "Live call did not meet the asserted outcome." : null);
   } catch (error) {
@@ -1461,10 +1461,10 @@ function isIndirectExecutable(executable2) {
     "start"
   ].includes(name2);
 }
-function integrationCommand(text2, path2) {
-  if (text2.includes("\r")) reject(path2);
-  text2 = text2.replace(/^[ \t\n]+|[ \t\n]+$/g, "");
-  let quote = null;
+function integrationCommand(text3, path2) {
+  if (text3.includes("\r")) reject(path2);
+  text3 = text3.replace(/^[ \t\n]+|[ \t\n]+$/g, "");
+  let quote2 = null;
   let word = "";
   const words = [];
   const flush = () => {
@@ -1472,26 +1472,26 @@ function integrationCommand(text2, path2) {
     if (word) words.push(word);
     word = "";
   };
-  for (let i = 0; i < text2.length; i++) {
-    const char = text2[i];
+  for (let i = 0; i < text3.length; i++) {
+    const char = text3[i];
     if ("\\%!'".includes(char) || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(char)) reject(path2);
-    if (char === quote) {
-      if (!word || i + 1 < text2.length && !/[ \t\n]/.test(text2[i + 1])) reject(path2);
-      quote = null;
+    if (char === quote2) {
+      if (!word || i + 1 < text3.length && !/[ \t\n]/.test(text3[i + 1])) reject(path2);
+      quote2 = null;
       continue;
     }
     if (char === '"') {
-      if (word || i > 0 && !/[ \t\n]/.test(text2[i - 1])) reject(path2);
-      quote = char;
+      if (word || i > 0 && !/[ \t\n]/.test(text3[i - 1])) reject(path2);
+      quote2 = char;
       continue;
     }
     if (char === "`" || char === "$") reject(path2);
-    if (quote) {
+    if (quote2) {
       word += char;
       continue;
     }
     if (char === "@" && !word && (!words.length || words.at(-1) === "&&")) reject(path2);
-    if (char === "&" && text2[i + 1] === "&") {
+    if (char === "&" && text3[i + 1] === "&") {
       flush();
       words.push("&&");
       i++;
@@ -1506,7 +1506,7 @@ function integrationCommand(text2, path2) {
     if (char === " " || char === "	") flush();
     else word += char;
   }
-  if (quote) reject(path2);
+  if (quote2) reject(path2);
   flush();
   if (!words.length || words[0] === "&&" || words.at(-1) === "&&") reject(path2);
   let first = true;
@@ -1569,18 +1569,18 @@ async function packageManifestPath(root, cwd, name2) {
   }
   return join7(directory, "package.json");
 }
-async function leafCommand(root, command, stack = [], discovery = false) {
-  const cwd = await resolvePath(root, command.cwd);
-  await exactPathCase(root, command.cwd);
-  if (!(await stat8(cwd)).isDirectory()) reject2("invalid-cwd", command.cwd, "Child command cwd must be an existing directory.");
-  if (command.timeoutMs !== void 0 && (!Number.isSafeInteger(command.timeoutMs) || command.timeoutMs <= 0)) reject2("invalid-command", command.cwd, "Timeout must be a positive safe integer.");
+async function leafCommand(root, command2, stack = [], discovery = false) {
+  const cwd = await resolvePath(root, command2.cwd);
+  await exactPathCase(root, command2.cwd);
+  if (!(await stat8(cwd)).isDirectory()) reject2("invalid-cwd", command2.cwd, "Child command cwd must be an existing directory.");
+  if (command2.timeoutMs !== void 0 && (!Number.isSafeInteger(command2.timeoutMs) || command2.timeoutMs <= 0)) reject2("invalid-command", command2.cwd, "Timeout must be a positive safe integer.");
   const commands = [];
   const configPaths = [];
   async function visit(executable2, args) {
     const names3 = [executable2, ...args].map((word) => word.split(/[\\/]/).at(-1).toLowerCase().replace(/\.(exe|cmd|bat)$/, ""));
     const [name2] = names3;
     if (names3.includes("bstack-check.mjs") || ["repo-audit.mjs", "maintenance.mjs"].some((entry) => names3.includes(entry)) && args.some((arg, i) => arg === "evidence" && args[i + 1] === "validate" || arg === "docs" && ["check", "generate"].includes(args[i + 1]))) {
-      reject2("recursive-check", command.cwd, "Leaf commands cannot invoke aggregate maintenance validation.");
+      reject2("recursive-check", command2.cwd, "Leaf commands cannot invoke aggregate maintenance validation.");
     }
     if (isIndirectExecutable(executable2)) reject2("unsupported-leaf", executable2, "Shell programs and command wrappers cannot declare a verifiable leaf command.");
     if (!["npm", "pnpm", "yarn"].includes(name2)) {
@@ -1611,17 +1611,17 @@ async function leafCommand(root, command, stack = [], discovery = false) {
       let start2 = 0;
       for (let end = 0; end <= words.length; end++) {
         if (end !== words.length && words[end] !== "&&") continue;
-        const resolved = await leafCommand(root, { ...command, cwd: relative4(root, packageDirectory) || ".", executable: words[start2], args: words.slice(start2 + 1, end), versionArgs: [] }, [...stack, key], discovery);
+        const resolved = await leafCommand(root, { ...command2, cwd: relative4(root, packageDirectory) || ".", executable: words[start2], args: words.slice(start2 + 1, end), versionArgs: [] }, [...stack, key], discovery);
         commands.push(...resolved.commands);
         configPaths.push(...resolved.configPaths);
         start2 = end + 1;
       }
     }
   }
-  for (const args of [command.args, ...command.versionArgs.length ? [command.versionArgs] : []]) {
-    if (discovery) await visit(command.executable, args).catch(() => {
+  for (const args of [command2.args, ...command2.versionArgs.length ? [command2.versionArgs] : []]) {
+    if (discovery) await visit(command2.executable, args).catch(() => {
     });
-    else await visit(command.executable, args);
+    else await visit(command2.executable, args);
   }
   return { commands, configPaths };
 }
@@ -1660,11 +1660,11 @@ async function checkCommandPaths(target, checks, paths = [], cache) {
       } catch {
       }
     }
-    const named = (await Promise.all(resolved.commands.map(async (command) => {
-      const cwd = await resolvePath(target.root, command.cwd);
-      const executable2 = command.executable.includes("/") || command.executable.includes("\\") ? [command.executable] : [];
-      const arguments_ = [...command.args, ...command.versionArgs ?? []].map((arg) => arg.startsWith("-") ? arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : "" : arg);
-      return [...executable2, ...arguments_].filter(Boolean).flatMap((input2) => [resolve7(target.root, command.cwd, input2), resolve7(cwd, input2)]);
+    const named = (await Promise.all(resolved.commands.map(async (command2) => {
+      const cwd = await resolvePath(target.root, command2.cwd);
+      const executable2 = command2.executable.includes("/") || command2.executable.includes("\\") ? [command2.executable] : [];
+      const arguments_ = [...command2.args, ...command2.versionArgs ?? []].map((arg) => arg.startsWith("-") ? arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : "" : arg);
+      return [...executable2, ...arguments_].filter(Boolean).flatMap((input2) => [resolve7(target.root, command2.cwd, input2), resolve7(cwd, input2)]);
     }))).flat();
     const internal = [...resolved.configPaths, ...named].filter((path2) => isInside(target.root, path2));
     const actual = await Promise.all(internal.map((path2) => resolvePath(target.root, relative5(target.root, path2) || ".", void 0, true)));
@@ -3229,8 +3229,8 @@ var Rn = T.parse;
 var Tn = R.lex;
 
 // runtime/scripts/lib/document-references.ts
-function markdownTokens(text2) {
-  return Tn(text2.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n"), { gfm: true });
+function markdownTokens(text3) {
+  return Tn(text3.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n"), { gfm: true });
 }
 function inlineText(tokens) {
   return tokens.map((token) => token.tokens ? inlineText(token.tokens) : token.type === "html" ? "" : token.type === "br" ? "\n" : token.text ?? "").join("");
@@ -3247,12 +3247,12 @@ function* referenceTokens(tokens) {
 }
 var anchorCache = /* @__PURE__ */ new Map();
 var coverageCache = /* @__PURE__ */ new Map();
-function markdownAnchors(text2) {
-  const cached = anchorCache.get(text2);
+function markdownAnchors(text3) {
+  const cached = anchorCache.get(text3);
   if (cached) return new Set(cached);
   const anchors = /* @__PURE__ */ new Set();
   const counts = /* @__PURE__ */ new Map();
-  mn(markdownTokens(text2), (token) => {
+  mn(markdownTokens(text3), (token) => {
     if (token.type !== "heading") return;
     const title = inlineText(token.tokens).replace(/[ \t]*\n[ \t]*/g, "\n");
     const slug = title.toLowerCase().replace(/[^\p{L}\p{N}\p{M}_\-\s]/gu, "").replace(/\s/g, "-");
@@ -3263,31 +3263,31 @@ function markdownAnchors(text2) {
     anchors.add(anchor);
   });
   if (anchorCache.size >= 64) anchorCache.clear();
-  anchorCache.set(text2, anchors);
+  anchorCache.set(text3, anchors);
   return new Set(anchors);
 }
-function markdownCoverageLimit(text2) {
-  if (coverageCache.has(text2)) return coverageCache.get(text2);
+function markdownCoverageLimit(text3) {
+  if (coverageCache.has(text3)) return coverageCache.get(text3);
   let limited = false;
-  mn(markdownTokens(text2), (token) => {
+  mn(markdownTokens(text3), (token) => {
     if (token.type === "html" && !token.text.startsWith("<!--")) limited = true;
     const value = ["link", "image", "def"].includes(token.type) ? token.href : ["text", "escape"].includes(token.type) && !token.tokens ? token.raw : "";
     if (/&[\w#]+;|\{#[^}]+\}/.test(value)) limited = true;
   });
   const result = limited ? "HTML, entities and custom anchors require renderer review." : null;
   if (coverageCache.size >= 64) coverageCache.clear();
-  coverageCache.set(text2, result);
+  coverageCache.set(text3, result);
   return result;
 }
-function markdownLinks(text2) {
+function markdownLinks(text3) {
   const links = [];
-  for (const token of referenceTokens(markdownTokens(text2))) {
+  for (const token of referenceTokens(markdownTokens(text3))) {
     if (["link", "image"].includes(token.type) && !/&[\w#]+;/.test(token.href)) links.push(token.href);
   }
   return links;
 }
-function isMarkdownLinkLine(text2) {
-  return /^\[[^\][\r\n\\`*_]+\]\([^\s()[\]<>\\`]+\)\r?\n$/.test(text2) && !text2.endsWith("\n\n");
+function isMarkdownLinkLine(text3) {
+  return /^\[[^\][\r\n\\`*_]+\]\([^\s()[\]<>\\`]+\)\r?\n$/.test(text3) && !text3.endsWith("\n\n");
 }
 async function checkLocalLink(root, source, href, documents = /* @__PURE__ */ new Map()) {
   if (/^[A-Za-z][A-Za-z0-9+.-]*:|^\/\//.test(href)) return null;
@@ -3331,18 +3331,18 @@ async function checkLocalLink(root, source, href, documents = /* @__PURE__ */ ne
         message: `Heading fragment coverage is limited for ${href}.`,
         fix: "Review this reference using the document renderer."
       });
-      let text2 = documents.get(resolved);
-      if (text2 === void 0) {
+      let text3 = documents.get(resolved);
+      if (text3 === void 0) {
         try {
-          text2 = new TextDecoder("utf-8", { fatal: true }).decode(await readFile8(resolved));
+          text3 = new TextDecoder("utf-8", { fatal: true }).decode(await readFile8(resolved));
         } catch (error) {
           if (error instanceof TypeError) return unsupported();
           throw error;
         }
       }
-      if (markdownCoverageLimit(text2)) return unsupported();
-      if (!markdownAnchors(text2).has(fragment)) {
-        if (text2.includes("\0")) return unsupported();
+      if (markdownCoverageLimit(text3)) return unsupported();
+      if (!markdownAnchors(text3).has(fragment)) {
+        if (text3.includes("\0")) return unsupported();
         return problem2("Missing heading fragment");
       }
     }
@@ -3357,10 +3357,10 @@ async function checkLocalLink(root, source, href, documents = /* @__PURE__ */ ne
 function reject3(code, message) {
   throw new CommandError("failed", [{ code, message, fix: "Review a supported, unambiguous mechanical edit and its complete proposed bytes." }]);
 }
-function jsonObject(text2) {
+function jsonObject(text3) {
   let parsed;
   try {
-    parsed = inspectJSON(text2);
+    parsed = inspectJSON(text3);
   } catch (error) {
     if (error instanceof CommandError) throw error;
     reject3("unsupported-format", "Expected valid JSON.");
@@ -3369,8 +3369,8 @@ function jsonObject(text2) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) reject3("unsupported-format", "Expected a JSON object at the root.");
   return parsed;
 }
-function headingSection(text2, heading, content) {
-  const lines = text2.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+function headingSection(text3, heading, content) {
+  const lines = text3.match(/[^\n]*\n|[^\n]+$/g) ?? [];
   const headings = [];
   let fence;
   let offset = 0;
@@ -3398,10 +3398,10 @@ function headingSection(text2, heading, content) {
   const matches = headings.filter((item) => item.title === heading);
   if (matches.length !== 1) reject3("ambiguous-heading", "The heading must identify exactly one ATX section.");
   const selected = matches[0];
-  const end = headings.find((item) => item.start > selected.start && item.level <= selected.level)?.start ?? text2.length;
-  if (!text2.slice(selected.start, selected.body).endsWith("\n")) reject3("unsupported-format", "The heading line needs a line ending before its section body.");
+  const end = headings.find((item) => item.start > selected.start && item.level <= selected.level)?.start ?? text3.length;
+  if (!text3.slice(selected.start, selected.body).endsWith("\n")) reject3("unsupported-format", "The heading line needs a line ending before its section body.");
   if (content && !content.endsWith("\n")) reject3("unsupported-format", "Section content must end with a newline.");
-  return text2.slice(0, selected.body) + content + text2.slice(end);
+  return text3.slice(0, selected.body) + content + text3.slice(end);
 }
 function proposedEdit(edit, original2) {
   const fields = {
@@ -3483,7 +3483,7 @@ function proposedEdit(edit, original2) {
 }
 function exactDiff(path2, original2, proposed) {
   if (original2 === proposed) return "";
-  const lines = (text2) => text2 === null ? [] : text2.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  const lines = (text3) => text3 === null ? [] : text3.match(/[^\n]*\n|[^\n]+$/g) ?? [];
   const before = lines(original2);
   const after = lines(proposed);
   const output = [
@@ -3910,23 +3910,23 @@ import { readFile as readFile11 } from "node:fs/promises";
 import { isAbsolute as isAbsolute3, join as join11, posix as posix2 } from "node:path";
 
 // runtime/scripts/lib/render.ts
-function link(text2, destination) {
-  return ["[", text2, "]", "(", destination, ")"].join("");
+function link(text3, destination) {
+  return ["[", text3, "]", "(", destination, ")"].join("");
 }
-function shown(command) {
-  return command.map((word) => `'${word.replaceAll("'", `'"'"'`)}'`).join(" ");
+function shown(command2) {
+  return command2.map((word) => `'${word.replaceAll("'", `'"'"'`)}'`).join(" ");
 }
 function bullets(items) {
   return items.map((item) => `- ${item}`);
 }
 function commandLines(label, spec) {
-  const command = shown(spec.command);
-  const fence = "~".repeat(Math.max(3, ...(command.match(/~+/g) ?? []).map((run15) => run15.length + 1)));
+  const command2 = shown(spec.command);
+  const fence = "~".repeat(Math.max(3, ...(command2.match(/~+/g) ?? []).map((run15) => run15.length + 1)));
   return [
     `${label}${spec.cwd ? ` from \`${spec.cwd}\`` : ""}:`,
     "",
     `${fence}sh`,
-    ...command.split("\n"),
+    ...command2.split("\n"),
     fence,
     ...spec.env ? [`Environment: ${Object.entries(spec.env).map(([key, value]) => `\`${key}=${value}\``).join(", ")}.`] : []
   ];
@@ -4163,7 +4163,7 @@ function validateKitPlan(plan, { forUpdate = false } = {}) {
     ...features.flatMap((feature) => feature.steps.map((step, index) => [`features/${feature.id}/steps/${index}`, step])),
     ...plan.selection ? [plan.selection.fullSuite, ...plan.selection.core ?? [], ...(plan.selection.map ?? []).flatMap((entry) => entry.tests)].map((spec) => ["selection", spec]) : []
   ];
-  for (const [path2, command] of commands) if (command.cwd !== void 0) relativePath(command.cwd, `$/${path2}/cwd`);
+  for (const [path2, command2] of commands) if (command2.cwd !== void 0) relativePath(command2.cwd, `$/${path2}/cwd`);
   const helperPaths = /* @__PURE__ */ new Set();
   for (const [index, helper] of helpers.entries()) {
     relativePath(helper.path, `$/helpers/${index}/path`);
@@ -4705,66 +4705,66 @@ function makeRules(contents) {
   }
   return rules;
 }
-function substitutionAt(command, start2) {
-  if (command[start2] === "`") {
-    for (let index = start2 + 1; index < command.length; index++) {
-      if (command[index] === "\\") index++;
-      else if (command[index] === "`") return { body: command.slice(start2 + 1, index).replace(/\\([`\\$"])/g, "$1"), end: index };
+function substitutionAt(command2, start2) {
+  if (command2[start2] === "`") {
+    for (let index = start2 + 1; index < command2.length; index++) {
+      if (command2[index] === "\\") index++;
+      else if (command2[index] === "`") return { body: command2.slice(start2 + 1, index).replace(/\\([`\\$"])/g, "$1"), end: index };
     }
     return void 0;
   }
-  if (!command.startsWith("$(", start2)) return void 0;
-  let quote = "";
+  if (!command2.startsWith("$(", start2)) return void 0;
+  let quote2 = "";
   let depth = 0;
-  for (let index = start2 + 2; index < command.length; index++) {
-    const char = command[index];
-    if (quote === "'") {
-      if (char === quote) quote = "";
+  for (let index = start2 + 2; index < command2.length; index++) {
+    const char = command2[index];
+    if (quote2 === "'") {
+      if (char === quote2) quote2 = "";
       continue;
     }
     if (char === "\\") {
       index++;
       continue;
     }
-    const nested = substitutionAt(command, index);
+    const nested = substitutionAt(command2, index);
     if (nested) index = nested.end;
-    else if (quote) {
-      if (char === quote) quote = "";
-    } else if (char === '"' || char === "'") quote = char;
+    else if (quote2) {
+      if (char === quote2) quote2 = "";
+    } else if (char === '"' || char === "'") quote2 = char;
     else if (char === "(") depth++;
-    else if (char === ")" && depth-- === 0) return { body: command.slice(start2 + 2, index), end: index };
+    else if (char === ")" && depth-- === 0) return { body: command2.slice(start2 + 2, index), end: index };
   }
   return void 0;
 }
-function splitShell(command, operators, substituted) {
+function splitShell(command2, operators, substituted) {
   const parts = [];
   let current = "";
-  let quote = "";
-  for (let index = 0; index < command.length; index++) {
-    const char = command[index];
-    if (quote) {
-      const substitution = quote === '"' ? substitutionAt(command, index) : void 0;
+  let quote2 = "";
+  for (let index = 0; index < command2.length; index++) {
+    const char = command2[index];
+    if (quote2) {
+      const substitution = quote2 === '"' ? substitutionAt(command2, index) : void 0;
       if (substitution) {
         substituted?.(substitution.body);
-        current += command.slice(index, substitution.end + 1);
+        current += command2.slice(index, substitution.end + 1);
         index = substitution.end;
         continue;
       }
       current += char;
-      if (char === quote) quote = "";
-      else if (char === "\\" && quote === '"' && index + 1 < command.length) current += command[++index];
+      if (char === quote2) quote2 = "";
+      else if (char === "\\" && quote2 === '"' && index + 1 < command2.length) current += command2[++index];
       continue;
     }
-    if (char === "\\" && index + 1 < command.length) {
-      current += char + command[++index];
+    if (char === "\\" && index + 1 < command2.length) {
+      current += char + command2[++index];
       continue;
     }
     if (char === '"' || char === "'") {
-      quote = char;
+      quote2 = char;
       current += char;
       continue;
     }
-    const operator = operators.find((item) => command.startsWith(item, index));
+    const operator = operators.find((item) => command2.startsWith(item, index));
     if (operator) {
       parts.push(current);
       current = "";
@@ -4786,15 +4786,15 @@ function* walkCommand(entry, sources, options = {}) {
   const managers = options.managers ?? ["npm"];
   const visiting = /* @__PURE__ */ new Set();
   const resolved = /* @__PURE__ */ new Set();
-  function* check(command, npm) {
-    for (const part of splitShell(command, ["&&"])) {
+  function* check(command2, npm) {
+    for (const part of splitShell(command2, ["&&"])) {
       const args = (part.match(/"[^"]*"|'[^']*'|[^\s]+/g) ?? []).map((word) => word.replace(/^(['"])(.*)\1$/, "$2"));
       const [tool, first, second] = args;
       const key = args.join(" ");
-      yield { type: "command", command, text: part, key, args, npm };
+      yield { type: "command", command: command2, text: part, key, args, npm };
       if (resolved.has(key)) continue;
       if (!tool || visiting.has(key)) {
-        yield { type: "unresolved", key: key || command };
+        yield { type: "unresolved", key: key || command2 };
         continue;
       }
       visiting.add(key);
@@ -4838,7 +4838,7 @@ async function checkValidationCommands(root, validation) {
     }
   };
   const load = async () => ({
-    scripts: await read("package.json", (text2) => inspectJSON(text2).value?.scripts),
+    scripts: await read("package.json", (text3) => inspectJSON(text3).value?.scripts),
     rules: await read("Makefile", makeRules)
   });
   for (const mode of ["full", "selective"]) {
@@ -5010,9 +5010,9 @@ function checkRun(run15, trusted, mandatory, affected) {
   const protectedSource = run15.path && covers(validation.protectedPaths ?? [], run15.path);
   const fallback = Boolean(selective && (protectedSource || ["unknown", "unresolved", "protected"].includes(run15.kind)));
   const full = !selective || fallback;
-  const command = selective || validation.full;
-  if (run15.command !== command || [126, 127].includes(run15.exit)) {
-    fail("validation-command", path2, `Expected a runnable ${command}, observed ${run15.command} (exit ${run15.exit}).`, "Restore the trusted entry point and rerun the probe.");
+  const command2 = selective || validation.full;
+  if (run15.command !== command2 || [126, 127].includes(run15.exit)) {
+    fail("validation-command", path2, `Expected a runnable ${command2}, observed ${run15.command} (exit ${run15.exit}).`, "Restore the trusted entry point and rerun the probe.");
   }
   const record = validateValidationEvidence(run15.evidence, { base_sha, head_sha, mode: selective ? "selective" : "full", mandatory });
   if (record.full_fallback !== fallback || fallback && !run15.trace.includes(validation.full)) {
@@ -5178,6 +5178,9 @@ async function run9(options) {
   if (problems.length) throw new CommandError("failed", problems);
   return { inputs: { target, app: plan.app }, data: { app: plan.app, features: plan.features.map((feature) => feature.id), files: managed.length, ...validation && { validation }, ...selection && { selection } } };
 }
+
+// runtime/scripts/lib/mise.ts
+import { posix as posix4 } from "node:path";
 
 // node_modules/smol-toml/dist/error.js
 function getLineColFromPtr(string, ptr) {
@@ -5939,8 +5942,8 @@ var HAS_WELLFORMED = !!"".isWellFormed;
 
 // runtime/scripts/lib/version-range.ts
 var completeVersion = /^\d+\.\d+\.\d+$/;
-function parseTriple(text2) {
-  return completeVersion.test(text2) ? text2.split(".").map(Number) : null;
+function parseTriple(text3) {
+  return completeVersion.test(text3) ? text3.split(".").map(Number) : null;
 }
 function compare2(left, right) {
   for (let index = 0; index < Math.max(left.length, right.length); index++) {
@@ -5949,8 +5952,8 @@ function compare2(left, right) {
   }
   return 0;
 }
-function partial(text2) {
-  const parts = text2.split(".");
+function partial(text3) {
+  const parts = text3.split(".");
   if (parts.length > 3 || !parts[0]) return null;
   const numbers = [];
   let wildcard = false;
@@ -5996,8 +5999,8 @@ function semverTerm(term) {
 function semverSets(range) {
   const sets = [];
   for (const alternative of range.split("||")) {
-    const text2 = alternative.trim().replace(/(>=|<=|>|<|=|\^|~)\s+/g, "$1");
-    const hyphen = /^(\S+)\s+-\s+(\S+)$/.exec(text2);
+    const text3 = alternative.trim().replace(/(>=|<=|>|<|=|\^|~)\s+/g, "$1");
+    const hyphen = /^(\S+)\s+-\s+(\S+)$/.exec(text3);
     const comparators = [];
     if (hyphen) {
       const low = partial(hyphen[1].replace(/^v/, ""));
@@ -6005,7 +6008,7 @@ function semverSets(range) {
       if (!low || !high || low.wildcard || high.wildcard) return null;
       comparators.push({ op: ">=", version: lower(low.numbers) }, { op: "<", version: high.numbers.length === 3 ? bump(high.numbers, 2) : bump(high.numbers, high.numbers.length - 1) });
     } else {
-      for (const term of text2.split(/\s+/).filter(Boolean)) {
+      for (const term of text3.split(/\s+/).filter(Boolean)) {
         const parsed = semverTerm(term);
         if (!parsed) return null;
         comparators.push(...parsed);
@@ -6026,8 +6029,8 @@ function satisfiesPep440(version, range) {
   for (const raw of range.split(",")) {
     const match = /^\s*(~=|==|!=|<=|>=|<|>)\s*(\d+(?:\.\d+)*)(\.\*)?\s*$/.exec(raw);
     if (!match) return "unsupported";
-    const [, op, text2, star] = match;
-    const numbers = text2.split(".").map(Number);
+    const [, op, text3, star] = match;
+    const numbers = text3.split(".").map(Number);
     if (star && op !== "==" && op !== "!=") return "unsupported";
     let holds;
     if (op === "~=") {
@@ -6049,12 +6052,167 @@ function satisfies(version, range, syntax) {
   const triple = parseTriple(version);
   if (!triple) return "unsupported";
   if (syntax === "prefix" || syntax === "minimum") {
-    const text2 = range.trim();
-    if (!/^\d+(\.\d+){0,2}$/.test(text2)) return "unsupported";
-    const numbers = text2.split(".").map(Number);
+    const text3 = range.trim();
+    if (!/^\d+(\.\d+){0,2}$/.test(text3)) return "unsupported";
+    const numbers = text3.split(".").map(Number);
     return (syntax === "minimum" ? compare2(triple, lower(numbers)) >= 0 : compare2(triple.slice(0, numbers.length), numbers) === 0) ? "satisfied" : "unsatisfied";
   }
   return syntax === "semver" ? satisfiesSemver(triple, range) : satisfiesPep440(triple, range);
+}
+
+// runtime/scripts/lib/mise-setup.ts
+import { readFileSync as readFileSync2 } from "node:fs";
+import { posix as posix3 } from "node:path";
+var bootstrapFile = "bin/mise";
+var inScripts = (name2) => posix3.join("scripts", name2);
+var setupFile = inScripts("setup.sh");
+var wrapperFile = inScripts("with-tools.sh");
+var minimumMise = "2026.11.6";
+var text = (value) => typeof value === "string" ? value : new TextDecoder().decode(value);
+function isBootstrap(contents) {
+  const script = text(contents);
+  return /^#!.*\b(?:ba)?sh\b/.test(script) && script.includes("__mise_bootstrap()") && /^exec .*"\$MISE_INSTALL_PATH" "\$@"$/m.test(script);
+}
+var toolFiles = {
+  node: ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", ".nvmrc", ".node-version"],
+  pnpm: ["pnpm-lock.yaml", "pnpm-workspace.yaml"],
+  yarn: ["yarn.lock"],
+  bun: ["bun.lock", "bun.lockb"],
+  deno: ["deno.json", "deno.jsonc", "deno.lock"],
+  python: [".python-version", "uv.lock", "poetry.lock", "pdm.lock", "Pipfile", "Pipfile.lock", "requirements.txt", "requirements.lock", "setup.py"],
+  uv: ["uv.lock", "uv.toml"],
+  poetry: ["poetry.lock"],
+  pdm: ["pdm.lock"],
+  pipenv: ["Pipfile", "Pipfile.lock"],
+  go: ["go.mod", "go.work", "go.sum", ".go-version"],
+  rust: ["Cargo.toml", "Cargo.lock", "rust-toolchain", "rust-toolchain.toml"],
+  ruby: ["Gemfile", "Gemfile.lock", ".ruby-version"]
+};
+var usageFiles = [...new Set(Object.values(toolFiles).flat())];
+function usedTools(files, manifest, python2, canonical) {
+  const used = /* @__PURE__ */ new Map();
+  const use = (tool, path2) => {
+    if (tool !== "npm" && !used.has(tool)) used.set(tool, path2);
+  };
+  for (const [tool, paths] of Object.entries(toolFiles)) {
+    const path2 = paths.find((item) => files.has(item));
+    if (path2) use(tool, path2);
+  }
+  if (manifest) {
+    const engine = manifest.devEngines?.packageManager;
+    const managers = [
+      typeof manifest.packageManager === "string" ? manifest.packageManager.split("@")[0] : void 0,
+      ...(Array.isArray(engine) ? engine : [engine]).map((item) => item?.name)
+    ].filter((name2) => ["pnpm", "yarn", "bun"].includes(name2));
+    for (const name2 of managers) use(name2, "package.json");
+    if (!used.has("bun") || manifest.engines?.node) use("node", "package.json");
+  }
+  if (python2) {
+    if (["project", "build-system", "dependency-groups"].some((key) => Object.hasOwn(python2, key)) || python2.tool?.poetry) use("python", "pyproject.toml");
+    for (const tool of ["uv", "poetry", "pdm"]) if (python2.tool?.[tool]) use(tool, "pyproject.toml");
+  }
+  if (files.has(".tool-versions")) {
+    for (const line of text(files.get(".tool-versions")).split(/\r?\n/)) {
+      const [name2, version] = line.replace(/#.*/, "").trim().split(/\s+/);
+      if (name2 && version) use(canonical(name2), ".tool-versions");
+    }
+  }
+  return used;
+}
+var checksummed = /^(?:core:(?!rust$)|aqua:|github:|gitlab:|forgejo:|http:|s3:)/;
+function lockChecksums(entry) {
+  const platforms = [
+    ...Object.entries(entry).filter(([key]) => key.startsWith("platforms.")).map(([key, value]) => [key.slice("platforms.".length), value]),
+    ...Object.entries(entry.platforms ?? {})
+  ];
+  const missing = platforms.filter(([, value]) => !/^[a-z0-9]+:[0-9a-f]{32,}$/i.test(value?.checksum ?? "")).map(([name2]) => name2).sort();
+  if (platforms.length && !missing.length) return { status: "complete", missing };
+  return { status: typeof entry.backend !== "string" || checksummed.test(entry.backend) ? "missing" : "unavailable", missing };
+}
+var libraryLocks = [
+  { lock: "package-lock.json", install: () => "npm ci --no-audit --no-fund" },
+  { lock: "npm-shrinkwrap.json", install: () => "npm ci --no-audit --no-fund" },
+  { lock: "pnpm-lock.yaml", install: () => "pnpm install --frozen-lockfile" },
+  { lock: "yarn.lock", install: (files, directory) => /^# yarn lockfile v1$/m.test(text(files.get(posix3.join(directory, "yarn.lock")))) ? "yarn install --frozen-lockfile" : "yarn install --immutable" },
+  { lock: "bun.lock", install: () => "bun install --frozen-lockfile" },
+  { lock: "uv.lock", install: () => "uv sync --locked" },
+  { lock: "poetry.lock", install: () => "poetry sync --no-interaction" },
+  { lock: "go.sum", install: () => "go mod download" },
+  { lock: "Cargo.lock", install: () => "cargo fetch --locked" },
+  { lock: "Gemfile.lock", install: () => "env BUNDLE_FROZEN=true bundle install" }
+];
+var libraryFiles = [...libraryLocks.map((item) => item.lock), "package.json", "pyproject.toml"];
+var lockDirectories = (paths) => [...new Set([...paths].filter((path2) => libraryLocks.some((item) => item.lock === posix3.basename(path2))).map((path2) => posix3.dirname(path2)))].sort();
+function installs(files, setup) {
+  const problems = [];
+  const commands = [];
+  for (const directory of setup.libraries) {
+    const found = libraryLocks.filter((item) => files.has(posix3.join(directory, item.lock)));
+    if (!found.length) problems.push({ code: "library-lock-missing", path: directory, message: `${directory} has no library lock that setup can install from.`, fix: `Generate and add the library lock in ${directory}, or remove it from the setup libraries.` });
+    for (const item of found) commands.push({ directory, command: item.install(files, directory) });
+  }
+  for (const directory of lockDirectories(files.keys())) {
+    if (!setup.libraries.includes(directory)) problems.push({ code: "library-not-installed", path: directory, message: `${directory} has a library lock that setup does not install.`, fix: `Add "${directory}" to the setup libraries.` });
+  }
+  let manifest = {};
+  try {
+    manifest = JSON.parse(text(files.get("package.json") ?? "{}"));
+  } catch {
+    manifest = {};
+  }
+  const nodeLocks = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock"];
+  if (["dependencies", "devDependencies", "optionalDependencies"].some((key) => Object.keys(manifest?.[key] ?? {}).length) && !nodeLocks.some((path2) => files.has(path2))) {
+    problems.push({ code: "library-lock-missing", path: "package.json", message: "package.json declares libraries but the project has no lock for them.", fix: "Generate the lock with the project package manager and add it." });
+  }
+  if (problems.length) throw new CommandError("failed", problems);
+  return commands;
+}
+var quote = (value) => `'${value.replaceAll("'", `'\\''`)}'`;
+var plain = /^[\w@%+=:,./-]+(?: [\w@%+=:,./-]+)*$/;
+var plainWord = /^[\w@%+=:,./-]+$/;
+var command = (value) => plain.test(value) && !/^\w+=/.test(value) ? value : `bash -c ${quote(value)}`;
+var readWrapper = () => readFileSync2(new URL("../assets/mise/with-tools.sh", import.meta.url), "utf8");
+function renderSetup(files, setup) {
+  const libraries = installs(files, setup).map((item) => item.directory === "." ? `${wrapperFile} ${item.command}` : `(cd ${plainWord.test(item.directory) ? item.directory : quote(item.directory)} && "$root/${wrapperFile}" ${item.command})`);
+  const template = readFileSync2(new URL("../assets/mise/setup.sh", import.meta.url), "utf8");
+  const slots = {
+    "@PREREQUISITES@": ["bash", ...setup.prerequisites].join(" "),
+    "@LIBRARIES@": libraries.length ? libraries.join("\n") : "echo 'setup: this project has no library lock'",
+    "@QUICK_CHECK@": `${wrapperFile} ${command(setup.quickCheck)}`
+  };
+  return template.replaceAll(/@[A-Z_]+@/g, (slot) => slots[slot]);
+}
+function renderReadme(setup) {
+  const [setupCommand, wrapperCommand] = [setupFile, wrapperFile].map((path2) => [".", path2].join("/"));
+  const standard = ["bash", "git", "tar", "gzip"];
+  const extra = setup.prerequisites.filter((name2) => !standard.includes(name2)).map((name2) => `\`${name2}\``);
+  return `## Set up a fresh clone
+
+Install these first: \`bash\`, \`git\`, \`tar\`, \`gzip\`, \`curl\` or \`wget\`, and \`sha256sum\` or \`shasum\`${extra.length ? `, plus ${extra.join(", ")}` : ""}.
+Then run this from the repo root:
+
+\`\`\`sh
+${setupCommand}
+\`\`\`
+
+It installs the tools declared in \`mise.toml\`, checked against \`mise.lock\`, installs the locked libraries, prints the versions and runs a quick check.
+It needs internet access and does not need mise beforehand.
+Setup ends with \`setup: ready\`.
+
+Run it on a fresh clone, or when a host command fails because a tool or library is missing.
+
+To check the tool versions again:
+
+\`\`\`sh
+${wrapperCommand} --check
+\`\`\`
+
+Put \`${wrapperCommand}\` in front of a command to run it with the declared versions:
+
+\`\`\`sh
+${wrapperCommand} ${command(setup.quickCheck)}
+\`\`\`
+`;
 }
 
 // runtime/scripts/lib/mise.ts
@@ -6063,6 +6221,7 @@ var lockFile = "mise.lock";
 var reservedTasks = ["lint", "test", "validate"];
 var profileKeys = ["tools", "tasks", "min_version"];
 var taskKeys = ["run", "description"];
+var lockCommand = `MISE_SAFE=1 ${bootstrapFile} lock`;
 var manifestFiles = [".nvmrc", ".node-version", "package.json", "go.work", "go.mod", ".go-version", ".python-version", "pyproject.toml", ".tool-versions", "Makefile"];
 var aliases = { nodejs: "node", golang: "go" };
 var kitPattern = /^\.agents\/skills\/verify-[^/]+\/kit\.json$/;
@@ -6086,8 +6245,8 @@ var miseConfigPaths = [
   "mise.lock"
 ];
 var miseInputNames = [...miseConfigPaths, ...manifestFiles];
-function isMiseCandidate(path2) {
-  return miseInputNames.includes(path2) || kitPattern.test(path2) || /^\.?mise\.[^/.]+\.toml$/.test(path2) || confDirectory.test(path2);
+function isMiseCandidate(path2, declared = false) {
+  return declared && (path2 === bootstrapFile || usageFiles.includes(path2)) || miseInputNames.includes(path2) || kitPattern.test(path2) || /^\.?mise\.[^/.]+\.toml$/.test(path2) || confDirectory.test(path2);
 }
 function isMiseConfig(path2) {
   return miseConfigPaths.includes(path2) || /^\.?mise\.[^/.]+\.toml$/.test(path2) || confDirectory.test(path2);
@@ -6095,7 +6254,7 @@ function isMiseConfig(path2) {
 function compare3(left, right) {
   return left < right ? -1 : left > right ? 1 : 0;
 }
-function text(value) {
+function text2(value) {
   return typeof value === "string" ? value : new TextDecoder().decode(value);
 }
 function isTable(value) {
@@ -6209,7 +6368,8 @@ function reachesMise(commandText) {
   const segments = splitShell(commandText, [";", "&&", "||", "|", "&", "(", ")", "`", "\n"], (body) => substitutions.push(body));
   return substitutions.some(reachesMise) || segments.some((segment) => callsMise(tokenizeWords(segment)));
 }
-function assessMise(files) {
+function assessMise(files, adoption) {
+  const declaredProject = adoption !== void 0;
   const findings = [];
   const add = (code, severity, path2, pointer, message, fix) => {
     if (!findings.some((item) => item.code === code && item.path === path2 && item.pointer === pointer && item.message === message)) {
@@ -6217,7 +6377,7 @@ function assessMise(files) {
     }
   };
   const present = (path2) => files.has(path2);
-  const read = (path2) => text(files.get(path2));
+  const read = (path2) => text2(files.get(path2));
   const configs = [...files.keys()].filter(isMiseConfig).sort();
   const has = present(configFile);
   const used = new Set(configs);
@@ -6226,6 +6386,7 @@ function assessMise(files) {
     const order = (left, right) => (left.severity === right.severity ? 0 : left.severity === "error" ? -1 : 1) || compare3(left.path ?? "", right.path ?? "") || compare3(left.pointer ?? "", right.pointer ?? "") || compare3(left.code, right.code);
     return {
       schema_version: 1,
+      ...declaredProject ? { adoption: "declared" } : {},
       state,
       profile,
       config_digest: hashBytes(canonicalJSON(inputs)),
@@ -6238,7 +6399,20 @@ function assessMise(files) {
   };
   for (const path2 of configs) {
     if (path2 === configFile || path2 === lockFile) continue;
-    add("additional-config", "notice", path2, null, `${path2} can change the tools or tasks mise selects.`, `Review ${path2} by hand. bstack does not assess it.`);
+    if (declaredProject && (adoption.tracked?.has(path2) ?? true)) {
+      add("additional-config", "error", path2, null, `${path2} is committed and can change the tools or tasks mise selects.`, `Move its exact pins into ${configFile}, then run git rm --cached ${path2}.`);
+    } else add("additional-config", "notice", path2, null, `${path2} can change the tools or tasks mise selects.`, `Review ${path2} by hand. bstack does not assess it.`);
+  }
+  if (declaredProject) {
+    used.add(bootstrapFile);
+    const generate = `Run MISE_SAFE=1 mise generate install-script --version ${minimumMise} --write ${bootstrapFile}, then commit ${bootstrapFile}.`;
+    if (!present(bootstrapFile)) add("bootstrap-missing", "error", bootstrapFile, null, `A declared project has no ${bootstrapFile}, so a fresh clone cannot install its tools.`, generate);
+    else if (!isBootstrap(files.get(bootstrapFile))) add("bootstrap-invalid", "error", bootstrapFile, null, `${bootstrapFile} is not the script that mise generate install-script writes.`, generate);
+    if (!present(lockFile)) add("lock-missing", "error", lockFile, null, `A declared project has no ${lockFile}, so its downloads are not pinned by checksum.`, `Run ${lockCommand}, then commit ${lockFile}.`);
+    if (!has) {
+      add("config-missing", "error", configFile, null, `A declared project has no ${configFile}, so its tool versions are not declared.`, `Restore ${configFile} with an exact version for each tool the project uses, then commit it.`);
+      return finish("assessed", null, [], []);
+    }
   }
   if (!has) return finish("absent", null, [], []);
   const jsonCache = /* @__PURE__ */ new Map();
@@ -6285,7 +6459,8 @@ function assessMise(files) {
   let outside = false;
   const note = (pointer, message) => {
     outside = true;
-    add("outside-profile", "notice", configFile, pointer, message, `Keep ${configFile} within the portable profile or review ${pointer} by hand.`);
+    if (declaredProject) add("outside-profile", "error", configFile, pointer, message, pointer.startsWith("/tools/") ? `Write ${pointer.slice("/tools/".length)} as one plain "X.Y.Z" string in [tools].` : `Remove ${pointer} from ${configFile} and keep only exact versions and tasks with a plain run string.`);
+    else add("outside-profile", "notice", configFile, pointer, message, `Keep ${configFile} within the portable profile or review ${pointer} by hand.`);
   };
   for (const key of Object.keys(config)) {
     if (!profileKeys.includes(key)) note(`/${escapePointer(key)}`, `${configFile} uses [${key}], which is outside the portable profile.`);
@@ -6458,6 +6633,13 @@ function assessMise(files) {
       });
     }
   }
+  if (declaredProject) {
+    const named = new Set(Object.keys(isTable(toolsTable) ? toolsTable : {}).map((name2) => aliases[name2] ?? name2));
+    for (const [tool, path2] of usedTools(files, json("package.json"), toml("pyproject.toml"), (name2) => aliases[name2] ?? name2)) {
+      need(path2);
+      if (!named.has(tool)) add("tool-undeclared", "error", configFile, `/tools/${escapePointer(tool)}`, `${path2} uses ${tool}, but [tools] in ${configFile} does not pin it.`, `Add ${tool} = "X.Y.Z" with the exact version to [tools], then run ${lockCommand}.`);
+    }
+  }
   if (present(lockFile)) {
     let lock = null;
     try {
@@ -6467,17 +6649,26 @@ function assessMise(files) {
     }
     if (lock) {
       const entries = isTable(lock.tools) ? lock.tools : {};
-      const versionsOf = (name2) => (Array.isArray(entries[name2]) ? entries[name2] : isTable(entries[name2]) ? [entries[name2]] : []).map((item) => item?.version);
+      const entriesOf = (name2) => Array.isArray(entries[name2]) ? entries[name2] : isTable(entries[name2]) ? [entries[name2]] : [];
+      const versionsOf = (name2) => entriesOf(name2).map((item) => item?.version);
+      const relock = declaredProject ? `Run ${lockCommand}, then commit ${lockFile}.` : "Regenerate mise.lock with mise lock, outside bstack, after updating the pin.";
+      const locks = (item, pin) => item?.version === pin || declaredProject && String(item?.version).startsWith(`${pin}+`) && Array.isArray(item.specifiers) && item.specifiers.includes(pin);
       const pins = new Map(tools.filter((tool) => tool.pin && completeVersion.test(tool.pin)).map((tool) => [tool.name, tool.pin]));
       const named = new Set(tools.map((tool) => tool.name));
       for (const [name2, pin] of pins) {
         const versions = versionsOf(name2);
-        if (!versions.length || versions.some((version) => version !== pin)) {
-          add("lock-drift", "error", lockFile, `/tools/${escapePointer(name2)}`, `${lockFile} records ${versions.length ? [...new Set(versions)].join(", ") : "no version"} for ${name2} but ${configFile} pins ${pin}.`, "Regenerate mise.lock with mise lock, outside bstack, after updating the pin.");
+        if (!versions.length || entriesOf(name2).some((item) => !locks(item, pin))) {
+          add("lock-drift", "error", lockFile, `/tools/${escapePointer(name2)}`, `${lockFile} records ${versions.length ? [...new Set(versions)].join(", ") : "no version"} for ${name2} but ${configFile} pins ${pin}.`, relock);
+        } else if (declaredProject) {
+          for (const { status, missing } of entriesOf(name2).map(lockChecksums)) {
+            const where = `/tools/${escapePointer(name2)}`;
+            if (status === "missing") add("lock-checksum-missing", "error", lockFile, where, `${lockFile} has no checksum for ${name2} ${pin}${missing.length ? ` on ${missing.join(", ")}` : ""}.`, relock);
+            else if (status === "unavailable") add("lock-checksum-unavailable", "notice", lockFile, where, `mise does not record a checksum for ${name2} ${pin} from this backend.`, "No action is needed. Prefer a backend with checksums when mise offers one.");
+          }
         }
       }
       for (const name2 of Object.keys(entries)) {
-        if (!named.has(name2)) add("lock-drift", "error", lockFile, `/tools/${escapePointer(name2)}`, `${lockFile} records ${name2}, which ${configFile} does not pin.`, "Regenerate mise.lock with mise lock, outside bstack, or restore the pin.");
+        if (!named.has(name2)) add("lock-drift", "error", lockFile, `/tools/${escapePointer(name2)}`, `${lockFile} records ${name2}, which ${configFile} does not pin.`, declaredProject ? relock : "Regenerate mise.lock with mise lock, outside bstack, or restore the pin.");
       }
     }
   }
@@ -6516,10 +6707,13 @@ function assessMise(files) {
   const taskTable = config.tasks;
   if (Object.hasOwn(config, "tasks") && !isTable(taskTable)) note("/tasks", "[tasks] must be a table of task tables.");
   const declaredFull = declared.find((item) => item.mode === "full")?.value;
+  const runOf = (name2) => isTable(taskTable) && isTable(taskTable[name2]) ? taskTable[name2].run : void 0;
+  const operations = /^(.+) capabilities$/.exec(String(runOf("capabilities") ?? ""))?.[1];
+  const verificationV2 = declaredProject && operations !== void 0 && runOf("validate") === `${operations} full`;
   if (isTable(taskTable)) {
     for (const [name2, raw] of Object.entries(taskTable)) {
       const pointer = `/tasks/${escapePointer(name2)}`;
-      if (!reservedTasks.includes(name2)) {
+      if (!declaredProject && !reservedTasks.includes(name2)) {
         note(pointer, `Task ${name2} is outside the portable profile, which reserves lint, test and validate.`);
         continue;
       }
@@ -6542,7 +6736,7 @@ function assessMise(files) {
       if (missing) {
         add("task-native-missing", "error", configFile, `${pointer}/run`, `Task ${name2} has no existing native entry point for "${raw.run}".`, "Point the task at an existing script, target or command, or remove it.");
         status = "missing-native";
-      } else if (name2 === "validate" && declaredFull !== void 0 && raw.run !== declaredFull) {
+      } else if (name2 === "validate" && declaredFull !== void 0 && raw.run !== declaredFull && !verificationV2) {
         add("task-drift", "error", configFile, `${pointer}/run`, `Task validate runs "${raw.run}" but the declared full validation command is "${declaredFull}".`, `Set the validate task to exactly "${declaredFull}".`);
         status = "drift";
       }
@@ -6604,6 +6798,32 @@ function scaffoldMise(files, plan) {
   if (blocking.length) throw new CommandError("failed", blocking.map(findingProblem));
   return { content, assessment, unchanged: current !== void 0 };
 }
+function* nativeSteps({ executable: executable2, args, cwd }, files) {
+  const words = [executable2, ...args];
+  const flag = shells.has(programName(executable2)) ? args.findIndex((item) => /^-[A-Za-z]*c[A-Za-z]*$/.test(item)) : -1;
+  const entry = flag === -1 ? words.map((word) => /^[\w@%+=:,./-]+$/.test(word) ? word : JSON.stringify(word)).join(" ") : args[flag + 1] ?? "";
+  let scripts;
+  try {
+    scripts = JSON.parse(text2(files.get(posix4.join(cwd, "package.json")) ?? "{}")).scripts;
+  } catch {
+    scripts = void 0;
+  }
+  const makefile = files.get(posix4.join(cwd, "Makefile"));
+  const sources = { scripts, rules: makefile === void 0 ? void 0 : makeRules(text2(makefile)) };
+  for (const step of walkCommand(entry, sources, { managers: ["npm", "pnpm", "yarn"], allRecipes: true })) if (step.type === "command") yield { ...step, entry };
+}
+function nativeCommandReachesMise(command2, files) {
+  if (callsMise([command2.executable, ...command2.args])) return true;
+  return [...nativeSteps(command2, files)].some((step) => step.command !== step.entry && reachesMise(step.command));
+}
+function nativeCommandRunsSetup(command2, files) {
+  const setup = (word) => word !== void 0 && posix4.normalize(word).endsWith(setupFile);
+  return [...nativeSteps(command2, files)].some(({ args }) => setup(args[0]) || shells.has(programName(args[0] ?? "")) && setup(args[1]));
+}
+function installerProblem(command2, files, path2) {
+  const reason = nativeCommandReachesMise(command2, files) ? "calls mise" : nativeCommandRunsSetup(command2, files) ? `runs ${setupFile}, which installs tools through mise` : null;
+  return reason === null ? null : { code: "native-requires-mise", path: path2, message: `The command ${reason}.`, fix: "Declare the native command, such as the locked library install or the project check." };
+}
 
 // runtime/scripts/lib/mise-files.ts
 import { readdir as readdir7, readFile as readFile16 } from "node:fs/promises";
@@ -6612,13 +6832,20 @@ async function names2(root, directory) {
   const entries = await readdir7(join15(root, directory), { withFileTypes: true }).catch((error) => ["ENOENT", "ENOTDIR"].includes(error.code) ? [] : Promise.reject(error));
   return entries.map((entry) => entry.name);
 }
-async function readMiseFiles(root) {
-  const candidates = new Set(miseInputNames);
+function readAdoption(root, required = false) {
+  const index = readGit(root, ["ls-files", "--stage", "-z"]);
+  const entries = index.status === 0 ? index.stdout.split("\0").filter(Boolean).map((line) => /^(\d+) \S+ \d+\t([\s\S]*)$/.exec(line)) : [];
+  const tracked = new Set(entries.map((entry) => entry[2]).filter(isMiseConfig));
+  const committed = entries.some((entry) => entry[2] === bootstrapFile && entry[1].startsWith("100")) && isBootstrap(readGit(root, ["cat-file", "blob", `:${bootstrapFile}`]).stdout);
+  return required || committed ? { tracked } : void 0;
+}
+async function readMiseFiles(root, declared = false) {
+  const candidates = /* @__PURE__ */ new Set([...miseInputNames, ...declared ? [bootstrapFile, ...usageFiles] : []]);
   for (const name2 of await names2(root, ".")) candidates.add(name2);
   for (const name2 of await names2(root, ".config/mise/conf.d")) candidates.add(`.config/mise/conf.d/${name2}`);
   for (const name2 of await names2(root, ".agents/skills")) if (name2.startsWith("verify-")) candidates.add(`.agents/skills/${name2}/kit.json`);
   const files = /* @__PURE__ */ new Map();
-  for (const path2 of [...candidates].filter(isMiseCandidate).sort()) {
+  for (const path2 of [...candidates].filter((path3) => isMiseCandidate(path3, declared)).sort()) {
     try {
       files.set(path2, await readFile16(await resolveFilePath(root, path2)));
     } catch (error) {
@@ -6628,9 +6855,9 @@ async function readMiseFiles(root) {
   return files;
 }
 var digests = (files) => new Map([...files].map(([path2, bytes]) => [path2, hashBytes(bytes)]));
-async function requireUnchangedMiseFiles(root, before) {
+async function requireUnchangedMiseFiles(root, before, declared = false) {
   const first = digests(before);
-  const second = digests(await readMiseFiles(root));
+  const second = digests(await readMiseFiles(root, declared));
   const changed = [.../* @__PURE__ */ new Set([...first.keys(), ...second.keys()])].filter((path2) => first.get(path2) !== second.get(path2)).sort();
   if (changed.length) {
     throw new CommandError("blocked", changed.map((path2) => ({ code: "changed-input", path: path2, message: `${path2} changed while it was being read.`, fix: "Stop the process that edits the repo and rerun the command." })));
@@ -6640,16 +6867,17 @@ async function requireUnchangedMiseFiles(root, before) {
 // runtime/scripts/commands/mise-check.ts
 async function run10(options) {
   const target = await resolveTarget(options);
-  const files = await readMiseFiles(target.root);
-  const assessment = assessMise(files);
-  await requireUnchangedMiseFiles(target.root, files);
+  const adoption = readAdoption(target.root, options.declared);
+  const files = await readMiseFiles(target.root, adoption !== void 0);
+  const assessment = assessMise(files, adoption);
+  await requireUnchangedMiseFiles(target.root, files, adoption !== void 0);
   const problems = assessment.findings.filter((finding) => finding.severity === "error").map(findingProblem);
   return { status: problems.length ? "failed" : "passed", problems, data: assessment, inputs: { repo: target.root } };
 }
 
 // runtime/scripts/commands/mise-scaffold.ts
 import { readFile as readFile17, writeFile as writeFile7 } from "node:fs/promises";
-import { join as join16 } from "node:path";
+import { basename as basename6, join as join16 } from "node:path";
 import { spawnSync as spawnSync7 } from "node:child_process";
 
 // runtime/schemas/mise-plan.json
@@ -6660,6 +6888,16 @@ var mise_plan_default = {
   required: ["schemaVersion", "tools", "tasks"],
   properties: {
     schemaVersion: { const: 1 },
+    setup: {
+      type: "object",
+      additionalProperties: false,
+      required: ["prerequisites", "libraries", "quickCheck"],
+      properties: {
+        prerequisites: { type: "array", uniqueItems: true, items: { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9_.+-]*$" } },
+        libraries: { type: "array", uniqueItems: true, items: { type: "string", pattern: "^(?:\\.|(?!\\.\\.?(?:/|$))[^/\\u0000-\\u001f\\\\]+(?:/(?!\\.\\.?(?:/|$))[^/\\u0000-\\u001f\\\\]+)*)$" } },
+        quickCheck: { type: "string", pattern: "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]+$" }
+      }
+    },
     tools: {
       type: "array",
       items: {
@@ -6701,16 +6939,27 @@ async function readPlan(file) {
   validateData(mise_plan_default, plan);
   return plan;
 }
+async function scaffoldSetup(root, setup) {
+  const files = /* @__PURE__ */ new Map();
+  for (const file of await repoFiles(root)) if ([...libraryFiles, "Makefile"].includes(basename6(file))) files.set(file, await readFile17(await resolveFilePath(root, file), "utf8"));
+  const problem2 = installerProblem({ executable: "sh", args: ["-c", setup.quickCheck], cwd: "." }, files, "$/setup/quickCheck");
+  if (problem2) throw new CommandError("failed", [problem2]);
+  return { readme: renderReadme(setup), files: [[setupFile, renderSetup(files, setup)], [wrapperFile, readWrapper()]].map(([path2, content]) => ({ path: path2, content, sha256: hashBytes(content) })) };
+}
 async function run11(options) {
   if (!options.plan) throw new CommandError("usage-error", [{ code: "missing-plan", message: "--plan is required.", fix: "Supply a mise plan following schemas/mise-plan.json." }]);
   const target = await resolveTarget(options, { draftOnly: true });
   const plan = await readPlan(options.plan);
+  if (plan.setup && target.mode !== "workspace") {
+    throw new CommandError("failed", [{ code: "setup-workspace-only", path: "$/setup", message: "The tool setup scripts are rendered only for a new project.", fix: "Use --workspace on the scratch scaffold, or remove setup from the plan." }]);
+  }
   const resolvedPath = await resolveFilePath(target.root, path);
   const files = await readMiseFiles(target.root);
   const { content, assessment, unchanged } = scaffoldMise(files, plan);
   await requireUnchangedMiseFiles(target.root, files);
+  const setup = plan.setup ? { setup: await scaffoldSetup(target.root, plan.setup) } : {};
   const inputs = { target, plan: options.plan };
-  const rendered = { content, sha256: hashBytes(content), assessment };
+  const rendered = { content, sha256: hashBytes(content), assessment, ...setup };
   if (unchanged || target.mode === "workspace") {
     return { inputs, data: { outcome: unchanged ? "unchanged" : "rendered", path: null, planDigest: null, files: [], diff: unchanged ? "" : exactDiff(path, null, content), ...rendered } };
   }
@@ -7786,8 +8035,8 @@ var skillCommands = {
   "findings validate": { options: ["findings"], help: "Validate findings and assess current readiness without writes.\nUsage: verification.mjs findings validate --repo <path>|--workspace <path> --findings <file> [--json]", run: run2 },
   "kit scaffold": { options: ["plan", "update"], help: "Render the selected verification kit as a reviewable change set in scratch.\nUsage: verification.mjs kit scaffold --repo <path> --plan <file> [--update] [--json]\nPlan follows schemas/kit-plan.json. Returns the change set path, its planDigest and the exact diff. Without --update, existing kit files are never overwritten. With --update, the change set also replaces kit files that differ from the plan, creates missing ones and deletes feature files the plan no longer lists; when nothing differs it returns no change set. Review with apply --dry-run, then apply the unchanged change set.", run: run8 },
   "kit check": { options: ["app", "input"], help: "Check an applied verification kit for drift and its test map without running the product or writing to the repo.\nUsage: verification.mjs kit check --repo <path> --app <name> [--input <trusted-observations.json>] [--json]\nNative validation requires trusted runner observations outside the repo via --input. Fails with one problem per drifted file, missing file, orphan feature file, missing AGENTS.md pointer or feature source path that matches no file: file-drift, file-missing, orphan-feature-file, pointer-missing, source-path-missing. It compares the kit with what kit.json renders and with the repo, and does not judge whether the feature files are true; drive them with kit prove. A kit with a selective test map (required at 5 minutes or more, optional below) also fails with map-gap for each source file no map entry covers, and runs the tests selected for the seeded-fault file in a scratch copy: they must pass clean and fail with the fault (seeded-fault-control-failed, seeded-fault-missed, seeded-fault-invalid).", run: run9 },
-  "mise check": { options: [], help: "Assess an existing repo's optional mise configuration against its native manifests without starting mise or writing.\nUsage: verification.mjs mise check --repo <path> [--json]\nReports state absent with exit 0 when the repo root has no mise.toml. Otherwise returns the assessment record of schemas/mise-assessment.schema.json: the pins, the validate, lint and test tasks, the exact-byte digest of every input and one finding per problem. Errors fail with manifest-conflict, pin-drift, pin-incompatible, pin-inexact, lock-drift, task-drift, task-native-missing, native-requires-mise or config-unreadable. Notices never fail and are only in the JSON findings: declaration-missing, unsourced-pin, constraint-unreadable, outside-profile and additional-config. Input bytes are hashed before and after the read and a change blocks with changed-input. It never runs mise, installs tools or grants trust.", run: run10 },
-  "mise scaffold": { options: ["plan"], help: "Render the optional mise.toml the owner asked for as a reviewable create-only change set in scratch, without target writes.\nUsage: verification.mjs mise scaffold --repo <path>|--workspace <path> --plan <file> [--json]\nPlan follows schemas/mise-plan.json and names tools and native task commands. A tool takes its exact native declaration; supply a version only when the manifests give no exact one. --repo returns the change set path, its planDigest and the exact diff for apply. --workspace returns only the rendered content, for a scaffold that project create will write. An identical mise.toml returns outcome unchanged with no change set. Any other mise configuration blocks with mise-config-exists. Fails without a change set on version-required, every mise check error and the notices outside-profile, additional-config and constraint-unreadable. It never starts mise.", run: run11 },
+  "mise check": { options: ["declared"], help: "Assess an existing repo's mise configuration against its native manifests without starting mise or writing.\nUsage: verification.mjs mise check --repo <path> [--declared] [--json]\nA repo is declared when its committed bin/mise is the script mise generate install-script writes, or when --declared is passed for a project that must follow the tool setup standard. A declared repo also fails with bootstrap-missing, bootstrap-invalid, config-missing, lock-missing, lock-checksum-missing, tool-undeclared, outside-profile and committed additional-config, and its record carries adoption declared. Every other repo keeps the optional rules below. Reports state absent with exit 0 when the repo root has no mise.toml. Otherwise returns the assessment record of schemas/mise-assessment.schema.json: the pins, the validate, lint and test tasks, the exact-byte digest of every input and one finding per problem. Errors fail with manifest-conflict, pin-drift, pin-incompatible, pin-inexact, lock-drift, task-drift, task-native-missing, native-requires-mise or config-unreadable. Notices never fail and are only in the JSON findings: declaration-missing, unsourced-pin, constraint-unreadable, outside-profile and additional-config. Declared repos also report lock-checksum-unavailable as a notice. Input bytes are hashed before and after the read and a change blocks with changed-input. It never runs mise, installs tools or grants trust.", run: run10 },
+  "mise scaffold": { options: ["plan"], help: "Render the optional mise.toml the owner asked for as a reviewable create-only change set in scratch, without target writes.\nUsage: verification.mjs mise scaffold --repo <path>|--workspace <path> --plan <file> [--json]\nPlan follows schemas/mise-plan.json and names tools and native task commands. A tool takes its exact native declaration; supply a version only when the manifests give no exact one. --repo returns the change set path, its planDigest and the exact diff for apply. --workspace returns only the rendered content, for a scaffold that project create will write. There an optional setup object with prerequisites, libraries and quickCheck also returns scripts/setup.sh, scripts/with-tools.sh and a README section as data.setup. An identical mise.toml returns outcome unchanged with no change set. Any other mise configuration blocks with mise-config-exists. Fails without a change set on version-required, every mise check error and the notices outside-profile, additional-config and constraint-unreadable. It never starts mise.", run: run11 },
   "kit select": { options: ["app", "base"], help: "List the test commands a change needs from the kit's test map, without running them or writing.\nUsage: verification.mjs kit select --repo <path> --app <name> --base <ref> [--json]\nChanged files are those since the merge base with --base, including uncommitted and untracked files. Supports {feature} segment templates in map sources and test commands so new feature folders map automatically without editing kit.json. Returns the core suite plus the tests mapped to the changed source files, or the full suite when any changed source file is unmapped or the kit has no selective map.", run: run12 },
   "kit prove": { options: ["app", "feature"], help: "Run the applied kit end to end once: launch, doctor, drive one feature, capture evidence, clean up and confirm the evidence survived.\nUsage: verification.mjs kit prove --repo <path> --app <name> --feature <id> [--json]\nReads .agents/skills/verify-<name>/kit.json. Cleanup stops only the process the proof started. A failed proof still cleans up and keeps its evidence.", run: run13 },
   "comment-check generate": { options: ["language", "strict"], help: "Generate a comment-ban checker that uses the target language's own tokenizer, in scratch.\nUsage: verification.mjs comment-check generate --repo <path> --language python|go|typescript [--strict] [--json]\nThe checker is self-contained, runs without bstack and fails on every prose comment. Rule-specific machine directives and license headers are exempt; pass --strict to also reject public API doc comments and linked external constraints (the no-comments policy). --baseline <file> accepts temporary debt entries and --list prints the current violations as rule/path/key objects. Propose it as a selected create edit and wire it into the maintained check command.", run: run14 }

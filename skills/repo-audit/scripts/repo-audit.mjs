@@ -70,7 +70,7 @@ function parseArgs(argv, valueOptions = []) {
     if (Object.hasOwn(options, name)) {
       problems.push({ code: "duplicate-option", message: `Repeated option: ${token}`, fix: "Supply each option once." });
     }
-    if (name === "json" || name === "dry-run" || name === "approved-by-user" || name === "refresh" || name === "check" || name === "update" || name === "docs-only" || name === "strict" || name === "require-approved") options[name] = true;
+    if (name === "json" || name === "dry-run" || name === "approved-by-user" || name === "refresh" || name === "check" || name === "update" || name === "docs-only" || name === "strict" || name === "require-approved" || name === "declared") options[name] = true;
     else if (!argv[index + 1] || argv[index + 1].startsWith("--")) {
       problems.push({ code: "missing-value", message: `Missing value for ${token}`, fix: "Supply a nonempty value after the option." });
     } else if (name === "plans") {
@@ -120,8 +120,8 @@ Missing or unsupported arguments are a usage error (exit 3).`);
 }
 
 // runtime/scripts/commands/inspect.ts
-import { readFile } from "node:fs/promises";
-import { join as join4 } from "node:path";
+import { readFile as readFile2 } from "node:fs/promises";
+import { join as join5 } from "node:path";
 import { spawnSync as spawnSync3 } from "node:child_process";
 
 // runtime/scripts/lib/repo.ts
@@ -282,6 +282,1729 @@ async function selectCommand(executable, args, { platform = process.platform, en
   return { executable, args };
 }
 
+// runtime/scripts/lib/mise-files.ts
+import { readdir as readdir2, readFile } from "node:fs/promises";
+import { join as join4 } from "node:path";
+
+// node_modules/smol-toml/dist/error.js
+function getLineColFromPtr(string, ptr) {
+  let lines = string.slice(0, ptr).split(/\r?\n/);
+  return [lines.length, lines.pop().length + 1];
+}
+function makeCodeBlock(string, line, column) {
+  let lines = string.split(/\r?\n/);
+  let codeblock = "";
+  let numberLen = (Math.log10(line + 1) | 0) + 1;
+  for (let i = line - 1; i <= line + 1; i++) {
+    let l3 = lines[i - 1];
+    if (!l3)
+      continue;
+    codeblock += i.toString().padEnd(numberLen, " ");
+    codeblock += ":  ";
+    codeblock += l3;
+    codeblock += "\n";
+    if (i === line) {
+      codeblock += " ".repeat(numberLen + column + 2);
+      codeblock += "^\n";
+    }
+  }
+  return codeblock;
+}
+var TomlError = class _TomlError extends Error {
+  line;
+  column;
+  codeblock;
+  constructor(message, options) {
+    const [line, column] = getLineColFromPtr(options.toml, options.ptr);
+    const codeblock = makeCodeBlock(options.toml, line, column);
+    super(`Invalid TOML document: ${message}
+
+${codeblock}`, options);
+    this.line = line;
+    this.column = column;
+    this.codeblock = codeblock;
+  }
+  /** @internal */
+  static x(message, ctx, ptr) {
+    throw new _TomlError(message, { toml: ctx.s, ptr: ptr ?? ctx.p });
+  }
+};
+
+// node_modules/smol-toml/dist/primitive.js
+function parseString(ctx) {
+  let startPtr = ctx.p;
+  let c = ctx.s.charCodeAt(ctx.p++);
+  let first = c;
+  let isLiteral = c === 39;
+  let isMultiline = c === ctx.s.charCodeAt(ctx.p) && c === ctx.s.charCodeAt(ctx.p + 1);
+  if (isMultiline) {
+    if ((c = ctx.s.charCodeAt(ctx.p += 2)) === 10)
+      ctx.p++;
+    else if (c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)
+      ctx.p += 2;
+  }
+  let parsed = "";
+  let sliceStart = ctx.p;
+  let state = 0;
+  for (; ctx.p < ctx.s.length; ctx.p++) {
+    c = ctx.s.charCodeAt(ctx.p);
+    if (isMultiline && (c === 10 || c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)) {
+      state = state && 3;
+    } else if (c < 32 && c !== 9 || c === 127) {
+      TomlError.x("control characters are not allowed in strings", ctx);
+    } else if ((!state || state === 3) && c === first && (!isMultiline || ctx.s.charCodeAt(ctx.p + 1) === first && ctx.s.charCodeAt(ctx.p + 2) === first)) {
+      if (isMultiline) {
+        if (ctx.s.charCodeAt(ctx.p + 3) === first)
+          ctx.p++;
+        if (ctx.s.charCodeAt(ctx.p + 3) === first)
+          ctx.p++;
+      }
+      if (!state) {
+        let s = ctx.s.slice(sliceStart, ctx.p);
+        parsed = parsed ? parsed + s : s;
+      }
+      ctx.p += isMultiline ? 3 : 1;
+      return parsed;
+    } else if (!state) {
+      if (!isLiteral && c === 92) {
+        parsed += ctx.s.slice(sliceStart, sliceStart = ctx.p);
+        state = 1;
+      }
+    } else if (state === 1) {
+      if (c === 120 || c === 117 || c === 85) {
+        let errPtr = ctx.p++ - 1;
+        let value = 0;
+        let len = c === 120 ? 2 : c === 117 ? 4 : 8;
+        for (let j2 = 0; j2 < len; j2++, ctx.p++) {
+          let hex = ctx.s.charCodeAt(ctx.p);
+          let digit = (
+            /* 0-9 */
+            hex >= 48 && hex <= 57 ? hex - 48 : (
+              /* A-F */
+              hex >= 65 && hex <= 70 ? hex - 65 + 10 : (
+                /* a-f */
+                hex >= 97 && hex <= 102 ? hex - 97 + 10 : -1
+              )
+            )
+          );
+          if (digit < 0)
+            TomlError.x("invalid non-hex character in unicode escape", ctx);
+          value = value << 4 | digit;
+        }
+        if (value < 0 || value > 1114111 || value >= 55296 && value <= 57343) {
+          TomlError.x("invalid unicode escape", ctx, errPtr);
+        }
+        parsed += String.fromCodePoint(value);
+        sliceStart = ctx.p--;
+        state = 0;
+      } else if (isMultiline && (c === 32 || c === 9)) {
+        state = 2;
+      } else {
+        if (c === 98)
+          parsed += "\b";
+        else if (c === 116)
+          parsed += "	";
+        else if (c === 110)
+          parsed += "\n";
+        else if (c === 102)
+          parsed += "\f";
+        else if (c === 114)
+          parsed += "\r";
+        else if (c === 101)
+          parsed += "\x1B";
+        else if (c === 34)
+          parsed += '"';
+        else if (c === 92)
+          parsed += "\\";
+        else
+          TomlError.x("unrecognised escape sequence", ctx);
+        sliceStart = ctx.p + 1;
+        state = 0;
+      }
+    } else if (c !== 32 && c !== 9) {
+      if (state === 2)
+        TomlError.x("invalid escape: only line-ending whitespace may be escaped", ctx, sliceStart);
+      state = !isLiteral && c === 92 ? 1 : 0;
+      sliceStart = ctx.p;
+    }
+  }
+  TomlError.x("unfinished string", ctx, startPtr);
+}
+
+// node_modules/smol-toml/dist/date.js
+var DATE_TIME_RE = /^(\d{4}-\d{2}-\d{2})?[Tt ]?(?:(\d{2}):\d{2}(?::\d{2}(?:\.\d+)?)?)?(Z|z|[-+]\d{2}:\d{2})?$/i;
+var TomlDate = class _TomlDate extends Date {
+  #hasDate = false;
+  #hasTime = false;
+  #offset = null;
+  constructor(date, fasttype, unsafeDelim) {
+    let hasDate = true;
+    let hasTime = true;
+    let offset = "Z";
+    let c;
+    if (typeof date === "string") {
+      if (fasttype)
+        prep: {
+          if (fasttype < 3) {
+            if (+date.slice(11, 13) > 23) {
+              date = "";
+              break prep;
+            }
+            if (fasttype === 2) {
+              offset = null;
+              date += "Z";
+            } else if ((c = date.charCodeAt(date.length - 1)) !== 90 && c !== 122) {
+              offset = date.slice(date.length - 6);
+            }
+            if (unsafeDelim)
+              date = date.slice(0, 10) + "T" + date.slice(11);
+          } else if (fasttype === 4) {
+            date = +date.slice(0, 2) > 23 ? "" : `0000-01-01T${date}Z`;
+          }
+          hasDate = fasttype !== 4;
+          hasTime = fasttype !== 3;
+        }
+      else {
+        let match = date.match(DATE_TIME_RE);
+        if (match) {
+          if (!match[1]) {
+            hasDate = false;
+            date = `0000-01-01T${date}`;
+          }
+          hasTime = !!match[2];
+          hasTime && date[10] === " " && (date = date.replace(" ", "T"));
+          if (match[2] && +match[2] > 23) {
+            date = "";
+          } else {
+            offset = match[3] || null;
+            if (!offset && hasTime)
+              date += "Z";
+          }
+        } else {
+          date = "";
+        }
+      }
+    }
+    super(date);
+    if (!isNaN(this.getTime())) {
+      this.#hasDate = hasDate;
+      this.#hasTime = hasTime;
+      this.#offset = offset;
+    }
+  }
+  isDateTime() {
+    return this.#hasDate && this.#hasTime;
+  }
+  isLocal() {
+    return !this.#hasDate || !this.#hasTime || !this.#offset;
+  }
+  isDate() {
+    return this.#hasDate && !this.#hasTime;
+  }
+  isTime() {
+    return this.#hasTime && !this.#hasDate;
+  }
+  isValid() {
+    return this.#hasDate || this.#hasTime;
+  }
+  toISOString() {
+    let iso = super.toISOString();
+    if (this.isDate())
+      return iso.slice(0, 10);
+    if (this.isTime())
+      return iso.slice(11, 23);
+    if (this.#offset === null)
+      return iso.slice(0, -1);
+    if (this.#offset === "Z" || this.#offset === "z")
+      return iso;
+    let offset = +this.#offset.slice(1, 3) * 60 + +this.#offset.slice(4, 6);
+    offset = this.#offset[0] === "-" ? offset : -offset;
+    let offsetDate = new Date(this.getTime() - offset * 6e4);
+    return offsetDate.toISOString().slice(0, -1) + this.#offset;
+  }
+  static wrapAsOffsetDateTime(jsDate, offset = "Z") {
+    let date = new _TomlDate(jsDate);
+    date.#offset = offset;
+    return date;
+  }
+  static wrapAsLocalDateTime(jsDate) {
+    let date = new _TomlDate(jsDate);
+    date.#offset = null;
+    return date;
+  }
+  static wrapAsLocalDate(jsDate) {
+    let date = new _TomlDate(jsDate);
+    date.#hasTime = false;
+    date.#offset = null;
+    return date;
+  }
+  static wrapAsLocalTime(jsDate) {
+    let date = new _TomlDate(jsDate);
+    date.#hasDate = false;
+    date.#offset = null;
+    return date;
+  }
+};
+
+// node_modules/smol-toml/dist/extract.js
+function isDigit(char, base = 10) {
+  return base === 16 ? char > 47 && char < 58 || char > 64 && char < 71 || char > 96 && char < 103 : char > 47 && char < 48 + base;
+}
+function isEndOfValue(char, delim) {
+  return char === 32 || char === 9 || char === 10 || char === 13 || // Structure end or next value delimiter
+  delim && (char === delim || char === 44) || // Comment
+  char === 35;
+}
+function extractValue(ctx, end) {
+  let errPtr = ctx.p;
+  let c = ctx.s.charCodeAt(ctx.p);
+  if (c === 91 || c === 123) {
+    ctx.d-- || TomlError.x("document contains excessively nested structures. aborting.", ctx);
+    let value = c === 91 ? parseArray(ctx) : parseInlineTable(ctx);
+    ctx.d++;
+    return value;
+  }
+  if (c === 34 || c === 39) {
+    return parseString(ctx);
+  }
+  if (c === 116) {
+    if (ctx.s.charCodeAt(++ctx.p) !== 114 || ctx.s.charCodeAt(++ctx.p) !== 117 || ctx.s.charCodeAt(++ctx.p) !== 101)
+      TomlError.x("invalid value", ctx, errPtr);
+    return ctx.p++, true;
+  }
+  if (c === 102) {
+    if (ctx.s.charCodeAt(++ctx.p) !== 97 || ctx.s.charCodeAt(++ctx.p) !== 108 || ctx.s.charCodeAt(++ctx.p) !== 115 || ctx.s.charCodeAt(++ctx.p) !== 101)
+      TomlError.x("invalid value", ctx, errPtr);
+    return ctx.p++, false;
+  }
+  if (c === 43 || c === 45) {
+    return parseNumber(ctx, ctx.p, ctx.s.charCodeAt(++ctx.p), 44 - c, end);
+  }
+  if (ctx.s.charCodeAt(ctx.p + 4) === 45 && ctx.s.charCodeAt(ctx.p + 7) === 45) {
+    return parseDate(ctx, c, end);
+  }
+  if (ctx.s.charCodeAt(ctx.p + 2) === 58) {
+    return parseTime(ctx, c, end);
+  }
+  return parseNumber(ctx, ctx.p, c, 0, end);
+}
+function parseNumber(ctx, startPtr, startChr, sign, endChr) {
+  let c = startChr;
+  let state = 0;
+  let hasUnderscores = false;
+  if (c === 105) {
+    if (ctx.s.charCodeAt(++ctx.p) !== 110 || ctx.s.charCodeAt(++ctx.p) !== 102)
+      TomlError.x("invalid value", ctx, startPtr);
+    return ctx.p++, (sign || 1) / 0;
+  }
+  if (c === 110) {
+    if (ctx.s.charCodeAt(++ctx.p) !== 97 || ctx.s.charCodeAt(++ctx.p) !== 110)
+      TomlError.x("invalid value", ctx, startPtr);
+    return ctx.p++, NaN;
+  }
+  if (c === 48) {
+    if (++ctx.p >= ctx.s.length || isEndOfValue(c = ctx.s.charCodeAt(ctx.p), endChr))
+      return ctx.bi === true ? 0n : 0;
+    if (!sign) {
+      if (c === 120)
+        return parseIntegerBaseN(ctx, startPtr, 16, endChr);
+      else if (c === 98)
+        return parseIntegerBaseN(ctx, startPtr, 2, endChr);
+      else if (c === 111)
+        return parseIntegerBaseN(ctx, startPtr, 8, endChr);
+    }
+    if (c === 46)
+      state = 2;
+    else if (c === 101 || c === 69)
+      state = 4;
+    else
+      TomlError.x("illegal leading zero", ctx, startPtr);
+  } else if (!isDigit(c))
+    TomlError.x("invalid value", ctx, startPtr);
+  while (++ctx.p < ctx.s.length && (c = ctx.s.charCodeAt(ctx.p), !isEndOfValue(c, endChr))) {
+    if (!state)
+      state = 1;
+    if (c === 95) {
+      if (!(state & 1))
+        TomlError.x("illegal underscore", ctx);
+      state += 11;
+      hasUnderscores = true;
+    } else if (state === 1 && c === 46)
+      state = 2;
+    else if ((state === 1 || state === 3) && (c === 101 || c === 69))
+      state = 4;
+    else if (state === 4 && (c === 43 || c === 45)) {
+      state = 6;
+    } else if (!isDigit(c))
+      TomlError.x(`illegal character in numeric literal`, ctx);
+    else if (state > 9)
+      state -= 11;
+    else if (!(state & 1))
+      state++;
+  }
+  if (!state) {
+    let val = (startChr - 48) * (sign || 1);
+    return ctx.bi === true ? BigInt(val) : val;
+  }
+  if (!(state & 1))
+    TomlError.x("unfinished numeric value", ctx, startPtr);
+  let str = ctx.s.slice(startPtr, ctx.p);
+  if (hasUnderscores)
+    str = str.replaceAll("_", "");
+  return state > 1 ? parseFloat(str) : parseInteger(ctx, str, 10, startPtr);
+}
+function parseIntegerBaseN(ctx, startPtr, base, endChr) {
+  let c, underscore = 1;
+  while (++ctx.p < ctx.s.length && (c = ctx.s.charCodeAt(ctx.p), !isEndOfValue(c, endChr))) {
+    if (c === 95) {
+      if (underscore & 1)
+        TomlError.x("illegal underscore", ctx);
+      underscore = 3;
+    } else if (!isDigit(c, base))
+      TomlError.x(`illegal character in numeric literal`, ctx);
+    else if (underscore & 1)
+      underscore--;
+  }
+  if (underscore & 1)
+    TomlError.x("unfinished numeric value", ctx);
+  let str = ctx.s.slice(startPtr + 2, ctx.p);
+  if (underscore)
+    str = str.replaceAll("_", "");
+  return parseInteger(ctx, str, base, startPtr);
+}
+function parseInteger(ctx, str, base, startPtr) {
+  if (ctx.bi !== true)
+    int: {
+      let val = parseInt(str, base);
+      if (!Number.isSafeInteger(val)) {
+        if (ctx.bi)
+          break int;
+        TomlError.x("integer value cannot be represented losslessly", ctx, startPtr);
+      }
+      return val;
+    }
+  return base === 10 ? BigInt(str) : BigInt((base === 2 ? "0b" : base === 8 ? "0o" : "0x") + str);
+}
+function parseDate(ctx, c, endChr) {
+  let startPtr = ctx.p++, unsafeSeparator;
+  if (!isDigit(c) || !isDigit(ctx.s.charCodeAt(ctx.p++)) || !isDigit(ctx.s.charCodeAt(ctx.p++)) || !isDigit(ctx.s.charCodeAt(ctx.p++))) {
+    return parseNumber(ctx, ctx.p = startPtr, c, 0, endChr);
+  }
+  ctx.p += 5;
+  if (!isDigit(ctx.s.charCodeAt(ctx.p++)))
+    TomlError.x("invalid date-time: date part is malformed", ctx, startPtr);
+  if (ctx.p >= ctx.s.length || ((c = ctx.s.charCodeAt(ctx.p)) !== 32 || (unsafeSeparator = true, !isDigit(ctx.s.charCodeAt(ctx.p + 1)))) && c !== 84 && c !== 116) {
+    let t2 = ctx.s.slice(startPtr, ctx.p);
+    return readDate(ctx, t2, 3, false, startPtr);
+  }
+  if (ctx.s.charCodeAt(ctx.p += 3) !== 58)
+    TomlError.x("invalid date-time: time part is malformed", ctx, startPtr);
+  if (ctx.s.charCodeAt(ctx.p += 3) === 58)
+    ctx.p += 3;
+  if (ctx.s.charCodeAt(ctx.p) === 46)
+    while (isDigit(ctx.s.charCodeAt(++ctx.p)))
+      ;
+  if (c = ctx.s.charCodeAt(ctx.p)) {
+    if (c === 90 || c === 122) {
+      let t2 = ctx.s.slice(startPtr, ++ctx.p);
+      return readDate(ctx, t2, 1, unsafeSeparator, startPtr, "[+00:00]");
+    }
+    if (c === 43 || c === 45) {
+      let t2 = ctx.s.slice(startPtr, ctx.p += 6);
+      return readDate(ctx, t2, 1, unsafeSeparator, startPtr, !ctx.ld && "[" + ctx.s.slice(ctx.p - 6, ctx.p) + "]");
+    }
+  }
+  let t = ctx.s.slice(startPtr, ctx.p);
+  return readDate(ctx, t, 2, unsafeSeparator, startPtr);
+}
+function parseTime(ctx, c, endChr) {
+  let start = ctx.p;
+  if (!isDigit(c) || !isDigit(ctx.s.charCodeAt(++ctx.p))) {
+    return parseNumber(ctx, --ctx.p, c, 0, endChr);
+  }
+  if (ctx.s.charCodeAt(ctx.p += 4) === 58)
+    ctx.p += 3;
+  if (ctx.s.charCodeAt(ctx.p) === 46)
+    while (isDigit(ctx.s.charCodeAt(++ctx.p)))
+      ;
+  let t = ctx.s.slice(start, ctx.p);
+  return readDate(ctx, t, 4, false, start);
+}
+function readDate(ctx, str, type, unsafeDelim, errPtr, temporalSuffix) {
+  if (ctx.ld) {
+    let date = new TomlDate(str, type, unsafeDelim);
+    if (!date.isValid())
+      TomlError.x("invalid date", ctx, errPtr);
+    return date;
+  }
+  try {
+    if (temporalSuffix)
+      str += temporalSuffix;
+    switch (type) {
+      case 1:
+        return Temporal.ZonedDateTime.from(str);
+      case 2:
+        return Temporal.PlainDateTime.from(str);
+      case 3:
+        return Temporal.PlainDate.from(str);
+      case 4:
+        return Temporal.PlainTime.from(str);
+    }
+  } catch (e) {
+    TomlError.x(e instanceof Error ? e.message : "" + e, ctx, errPtr);
+  }
+}
+
+// node_modules/smol-toml/dist/util.js
+function skipComment(ctx) {
+  for (; ctx.p < ctx.s.length; ctx.p++) {
+    let c = ctx.s.charCodeAt(ctx.p);
+    if (c === 10)
+      break;
+    if (c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10) {
+      ctx.p++;
+      break;
+    }
+    if (c < 32 && c !== 9 || c === 127) {
+      TomlError.x("control characters are not allowed in comments", ctx);
+    }
+  }
+}
+function skipVoid(ctx, banNewLines, banComments) {
+  let c;
+  while (ctx.p < ctx.s.length) {
+    while (ctx.p < ctx.s.length && ((c = ctx.s.charCodeAt(ctx.p)) === 32 || c === 9 || !banNewLines && (c === 10 || c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)))
+      ctx.p++;
+    if (banComments || c !== 35)
+      break;
+    skipComment(ctx);
+  }
+}
+
+// node_modules/smol-toml/dist/struct.js
+function parseKey(ctx, end = 61) {
+  let startPtr;
+  let state = 0;
+  let parsed = [];
+  let sliceStart;
+  let c = ctx.s.charCodeAt(startPtr = ctx.p);
+  do {
+    if (c === end) {
+      if (!state)
+        TomlError.x("unexpected end of key", ctx);
+      if (state === 1)
+        parsed.push(ctx.s.slice(sliceStart, ctx.p));
+      return ctx.p++, parsed;
+    } else if (c === 46) {
+      if (!state)
+        TomlError.x("illegal empty bare key", ctx);
+      if (state === 1)
+        parsed.push(ctx.s.slice(sliceStart, ctx.p));
+      state = 0;
+    } else if (!state && (c === 34 || c === 39)) {
+      if (c === ctx.s.charCodeAt(ctx.p + 1) && c === ctx.s.charCodeAt(ctx.p + 2))
+        TomlError.x("illegal quoted key: multiline strings are not allowed", ctx);
+      parsed.push(parseString(ctx));
+      state = 2;
+      ctx.p--;
+    } else if (c === 32 || c === 9) {
+      if (state === 1) {
+        parsed.push(ctx.s.slice(sliceStart, ctx.p));
+        state = 2;
+      }
+    } else if (state === 2 || c < 48 && c !== 45 || c > 57 && c < 65 || c > 90 && c < 97 && c !== 95 || c > 122) {
+      TomlError.x("illegal character in key", ctx);
+    } else if (!state) {
+      state = 1;
+      sliceStart = ctx.p;
+    }
+  } while (c = ctx.s.charCodeAt(++ctx.p));
+  TomlError.x("incomplete key-value: cannot find end of key", ctx, startPtr);
+}
+function parseInlineTable(ctx) {
+  let startPtr = ctx.p++;
+  let res = /* @__PURE__ */ Object.create(null);
+  let seen = /* @__PURE__ */ new Set();
+  let c;
+  while (ctx.p < ctx.s.length) {
+    skipVoid(ctx);
+    if ((c = ctx.s.charCodeAt(ctx.p)) === 125) {
+      ctx.p++;
+      return res;
+    }
+    let k2;
+    let t = res;
+    let hasOwn = false;
+    let errPtr = ctx.p;
+    let key = parseKey(ctx);
+    for (let i = 0; i < key.length; i++) {
+      if (i)
+        t = hasOwn ? t[k2] : t[k2] = /* @__PURE__ */ Object.create(null);
+      k2 = key[i];
+      if ((hasOwn = Object.hasOwn(t, k2)) && (typeof t[k2] !== "object" || seen.has(t[k2]))) {
+        TomlError.x("trying to redefine an already defined value", ctx, errPtr);
+      }
+      let unsafe = k2 === "__proto__";
+      if (ctx.uk && (unsafe || k2 === "constructor")) {
+        t = ctx.uk !== 1 && TomlError.x("document contains an unsafe property", ctx, errPtr);
+        break;
+      }
+      if (!hasOwn && unsafe) {
+        Object.defineProperty(t, k2, { enumerable: true, configurable: true, writable: true });
+      }
+    }
+    if (hasOwn) {
+      TomlError.x("trying to redefine an already defined value", ctx, errPtr);
+    }
+    skipVoid(ctx, true, true);
+    let value = extractValue(
+      ctx,
+      125
+      /* } */
+    );
+    if (t && typeof (t[k2] = value) === "object")
+      seen.add(value);
+    skipVoid(ctx);
+    if ((c = ctx.s.charCodeAt(ctx.p++)) === 125) {
+      return res;
+    }
+    if (c !== 44)
+      TomlError.x("expected comma or end of structure", ctx, ctx.p - 1);
+  }
+  TomlError.x("unfinished table", ctx, startPtr);
+}
+function parseArray(ctx) {
+  let startPtr = ctx.p++;
+  let res = [];
+  let c;
+  while (ctx.p < ctx.s.length) {
+    skipVoid(ctx);
+    if ((c = ctx.s.charCodeAt(ctx.p)) === 93) {
+      ctx.p++;
+      return res;
+    }
+    res.push(extractValue(
+      ctx,
+      93
+      /* ] */
+    ));
+    skipVoid(ctx);
+    if ((c = ctx.s.charCodeAt(ctx.p++)) === 93) {
+      return res;
+    }
+    if (c !== 44)
+      TomlError.x("expected comma or end of structure", ctx, ctx.p - 1);
+  }
+  TomlError.x("unfinished array", ctx, startPtr);
+}
+
+// node_modules/smol-toml/dist/parse.js
+function peekTable(ctx, key, table, meta, type) {
+  let t = table;
+  let m = meta;
+  let k2;
+  let hasOwn = false;
+  let state;
+  for (let i = 0; i < key.length; i++) {
+    if (i) {
+      t = hasOwn ? t[k2] : t[k2] = /* @__PURE__ */ Object.create(null);
+      m = (state = m[k2]).c;
+      if (type === 0 && (state.t === 1 || state.t === 2)) {
+        return null;
+      }
+      if (state.t === 2) {
+        let l3 = t.length - 1;
+        t = t[l3];
+        m = m[l3].c;
+      }
+    }
+    k2 = key[i];
+    if ((hasOwn = Object.hasOwn(t, k2)) && m[k2]?.t === 0 && m[k2]?.d) {
+      return null;
+    }
+    if (!hasOwn) {
+      let unsafe = k2 === "__proto__";
+      if (ctx.uk && (unsafe || k2 === "constructor"))
+        return false;
+      if (unsafe) {
+        Object.defineProperty(t, k2, { enumerable: true, configurable: true, writable: true });
+        Object.defineProperty(m, k2, { enumerable: true, configurable: true, writable: true });
+      }
+      m[k2] = {
+        t: i < key.length - 1 && type === 2 ? 3 : type,
+        d: false,
+        i: 0,
+        c: /* @__PURE__ */ Object.create(null)
+      };
+    }
+  }
+  state = m[k2];
+  if (state.t !== type && !(type === 1 && state.t === 3)) {
+    return null;
+  }
+  if (type === 2) {
+    if (!state.d) {
+      state.d = true;
+      t[k2] = [];
+    }
+    t[k2].push(t = /* @__PURE__ */ Object.create(null));
+    state.c[state.i++] = state = { t: 1, d: false, i: 0, c: /* @__PURE__ */ Object.create(null) };
+  }
+  if (state.d) {
+    return null;
+  }
+  state.d = true;
+  if (type === 1) {
+    t = hasOwn ? t[k2] : t[k2] = /* @__PURE__ */ Object.create(null);
+  } else if (type === 0 && hasOwn) {
+    return null;
+  }
+  return [k2, t, state.c];
+}
+function validateTablePeek(ctx, peek, ptr) {
+  if (peek === null || ctx.uk === 2)
+    TomlError.x(peek === null ? "trying to redefine an already defined table or value" : "document contains an unsafe property", ctx, ptr);
+}
+function parse(toml, options = {}) {
+  let ctx = {
+    s: toml,
+    p: 0,
+    d: options.maxDepth ?? 1e3,
+    bi: options.integersAsBigInt ?? false,
+    ld: options.useLegacyDate ?? true,
+    uk: options.unsafeKeyBehaviour === "throw" ? 2 : options.unsafeKeyBehaviour === "drop" ? 1 : 0
+  };
+  let res = /* @__PURE__ */ Object.create(null);
+  let meta = /* @__PURE__ */ Object.create(null);
+  let tmp;
+  let skipping = false;
+  let tbl = res;
+  let m = meta;
+  if (toml.charCodeAt(0) === 65279)
+    ctx.p++;
+  skipVoid(ctx);
+  while (ctx.p < toml.length) {
+    if (toml.charCodeAt(ctx.p) === 91) {
+      let isTableArray = toml.charCodeAt(++ctx.p) === 91;
+      tmp = ctx.p += +isTableArray;
+      skipping = false;
+      let k2 = parseKey(
+        ctx,
+        93
+        /* ] */
+      );
+      if (isTableArray) {
+        if (toml.charCodeAt(ctx.p) !== 93) {
+          TomlError.x("expected end of table array declaration", ctx);
+        }
+        ctx.p++;
+      }
+      let p = peekTable(
+        ctx,
+        k2,
+        res,
+        meta,
+        isTableArray ? 2 : 1
+        /* Type.EXPLICIT */
+      );
+      if (!p) {
+        validateTablePeek(ctx, p, tmp);
+        skipping = true;
+      } else {
+        m = p[2];
+        tbl = p[1];
+      }
+    } else {
+      tmp = ctx.p;
+      let k2 = parseKey(ctx);
+      let p = peekTable(
+        ctx,
+        k2,
+        tbl,
+        m,
+        0
+        /* Type.DOTTED */
+      );
+      if (!p && !skipping)
+        validateTablePeek(ctx, p, tmp);
+      skipVoid(ctx, true, true);
+      let v = extractValue(ctx, void 0);
+      if (p && !skipping)
+        p[1][p[0]] = v;
+    }
+    skipVoid(ctx, true);
+    if (ctx.p < toml.length && (tmp = toml.charCodeAt(ctx.p)) !== 10 && (tmp !== 13 || toml.charCodeAt(ctx.p + 1) !== 10)) {
+      TomlError.x("each key-value declaration must be followed by an end-of-line", ctx);
+    }
+    skipVoid(ctx);
+  }
+  return res;
+}
+
+// node_modules/smol-toml/dist/stringify.js
+var HAS_WELLFORMED = !!"".isWellFormed;
+
+// runtime/scripts/lib/json.ts
+function inspectJSON(text3) {
+  const value = JSON.parse(text3, (key, value2) => {
+    if (typeof value2 === "number" && !Number.isFinite(value2)) throw new CommandError("failed", [{ code: "nonfinite-number", message: "JSON numbers must be finite.", fix: "Supply finite numbers in every JSON value." }]);
+    return value2;
+  });
+  const tokens = [...text3.matchAll(/"(?:[^"\\]|\\.)*"|[{}\[\],:]|[^\s{}\[\],:]+/g)];
+  const entries = /* @__PURE__ */ new Map();
+  let index = 0;
+  function consume(root = false) {
+    const token = tokens[index++][0];
+    if (token !== "{" && token !== "[") return;
+    const keys = /* @__PURE__ */ new Set();
+    const close = token === "{" ? "}" : "]";
+    while (tokens[index][0] !== close) {
+      let key;
+      if (token === "{") {
+        key = JSON.parse(tokens[index++][0]);
+        if (keys.has(key)) throw new CommandError("failed", [{ code: "duplicate-key", message: `Duplicate JSON key: ${key}`, fix: "Supply JSON with unique member names in every object." }]);
+        keys.add(key);
+        index++;
+      }
+      const start = tokens[index].index;
+      consume();
+      const last = tokens[index - 1];
+      if (root && token === "{") entries.set(key, { start, end: last.index + last[0].length });
+      if (tokens[index][0] === ",") index++;
+    }
+    index++;
+  }
+  consume(true);
+  return { value, entries, close: tokens[index - 1].index };
+}
+
+// runtime/scripts/lib/validation-command.ts
+function makeRules(contents) {
+  const rules = /* @__PURE__ */ new Map();
+  let commands = [];
+  for (const line of contents.split(/\r?\n/)) {
+    if (line.startsWith("	")) {
+      if (line.trim() && !line.trim().startsWith("#")) commands.push(line.trim().replace(/^[@+-]+/, "").replaceAll("$(MAKE)", "make"));
+      continue;
+    }
+    const rule = /^([^:#=]+):([^;#]*)(?:;([^#]*))?/.exec(line);
+    if (!rule) continue;
+    commands = rule[2].trim().split(/\s+/).filter(Boolean).map((name) => `make ${name}`);
+    if (rule[3]?.trim()) commands.push(rule[3]);
+    for (const target of rule[1].trim().split(/\s+/)) rules.set(target, commands);
+  }
+  return rules;
+}
+function substitutionAt(command, start) {
+  if (command[start] === "`") {
+    for (let index = start + 1; index < command.length; index++) {
+      if (command[index] === "\\") index++;
+      else if (command[index] === "`") return { body: command.slice(start + 1, index).replace(/\\([`\\$"])/g, "$1"), end: index };
+    }
+    return void 0;
+  }
+  if (!command.startsWith("$(", start)) return void 0;
+  let quote = "";
+  let depth = 0;
+  for (let index = start + 2; index < command.length; index++) {
+    const char = command[index];
+    if (quote === "'") {
+      if (char === quote) quote = "";
+      continue;
+    }
+    if (char === "\\") {
+      index++;
+      continue;
+    }
+    const nested = substitutionAt(command, index);
+    if (nested) index = nested.end;
+    else if (quote) {
+      if (char === quote) quote = "";
+    } else if (char === '"' || char === "'") quote = char;
+    else if (char === "(") depth++;
+    else if (char === ")" && depth-- === 0) return { body: command.slice(start + 2, index), end: index };
+  }
+  return void 0;
+}
+function splitShell(command, operators, substituted) {
+  const parts = [];
+  let current = "";
+  let quote = "";
+  for (let index = 0; index < command.length; index++) {
+    const char = command[index];
+    if (quote) {
+      const substitution = quote === '"' ? substitutionAt(command, index) : void 0;
+      if (substitution) {
+        substituted?.(substitution.body);
+        current += command.slice(index, substitution.end + 1);
+        index = substitution.end;
+        continue;
+      }
+      current += char;
+      if (char === quote) quote = "";
+      else if (char === "\\" && quote === '"' && index + 1 < command.length) current += command[++index];
+      continue;
+    }
+    if (char === "\\" && index + 1 < command.length) {
+      current += char + command[++index];
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      current += char;
+      continue;
+    }
+    const operator = operators.find((item) => command.startsWith(item, index));
+    if (operator) {
+      parts.push(current);
+      current = "";
+      index += operator.length - 1;
+    } else current += char;
+  }
+  parts.push(current);
+  return parts;
+}
+var scriptCommands = ["run", "run-script", "test", "t", "start"];
+var managerBuiltins = /* @__PURE__ */ new Set(["add", "install", "i", "remove", "rm", "update", "up", "upgrade", "dlx", "exec", "init", "publish", "pack", "link", "audit", "outdated", "list", "ls", "why", "store", "config", "env", "rebuild", "prune", "dedupe", "fetch", "import", "create", "patch", "cache", "set", "info", "bin", "help", "version", "workspaces", "node", "unlink", "login", "logout", "whoami", "deploy", "self-update", "setup", "doctor", "licenses", "server", "root", "unplug", "plugin", "constraints"]);
+function scriptId(tool, first, second, managers) {
+  if (!managers.includes(tool)) return void 0;
+  if (first !== void 0 && scriptCommands.includes(first)) return first.startsWith("run") ? second : first === "t" ? "test" : first;
+  if (tool !== "npm" && first && !first.startsWith("-") && !managerBuiltins.has(first)) return first;
+  return void 0;
+}
+function* walkCommand(entry, sources, options = {}) {
+  const managers = options.managers ?? ["npm"];
+  const visiting = /* @__PURE__ */ new Set();
+  const resolved = /* @__PURE__ */ new Set();
+  function* check(command, npm) {
+    for (const part of splitShell(command, ["&&"])) {
+      const args = (part.match(/"[^"]*"|'[^']*'|[^\s]+/g) ?? []).map((word) => word.replace(/^(['"])(.*)\1$/, "$2"));
+      const [tool, first, second] = args;
+      const key = args.join(" ");
+      yield { type: "command", command, text: part, key, args, npm };
+      if (resolved.has(key)) continue;
+      if (!tool || visiting.has(key)) {
+        yield { type: "unresolved", key: key || command };
+        continue;
+      }
+      visiting.add(key);
+      const id = scriptId(tool, first, second, managers);
+      if (managers.includes(tool) && (id !== void 0 || first !== void 0 && scriptCommands.includes(first))) {
+        const body = id === void 0 ? void 0 : sources.scripts?.[id];
+        if (typeof body === "string" && body.trim()) yield* check(body, true);
+        else yield { type: "unresolved", key };
+      } else if (tool === "make") {
+        const targets = args.slice(1).filter((arg) => !arg.startsWith("-") && !arg.includes("="));
+        if (!sources.rules || !targets.length) yield { type: "unresolved", key };
+        else {
+          for (const target of targets) {
+            yield { type: "target", target };
+            const commands = sources.rules.get(target);
+            if (!commands) yield { type: "unresolved", key: `make ${target}` };
+            else {
+              for (const recipe of commands) {
+                if (options.allRecipes || /^(?:make|npm|node|python[\d.]*|bash|sh|ruby|\.\/)\b/.test(recipe)) yield* check(recipe, npm);
+              }
+            }
+          }
+        }
+      } else if (/^(?:node|python[\d.]*|bash|sh|ruby)$/.test(tool) && first && !first.startsWith("-")) {
+        yield { type: "file", path: first };
+      }
+      visiting.delete(key);
+      resolved.add(key);
+    }
+  }
+  yield* check(entry, false);
+}
+
+// runtime/scripts/lib/version-range.ts
+var completeVersion = /^\d+\.\d+\.\d+$/;
+function parseTriple(text3) {
+  return completeVersion.test(text3) ? text3.split(".").map(Number) : null;
+}
+function compare(left, right) {
+  for (let index = 0; index < Math.max(left.length, right.length); index++) {
+    const difference = (left[index] ?? 0) - (right[index] ?? 0);
+    if (difference) return difference;
+  }
+  return 0;
+}
+function partial(text3) {
+  const parts = text3.split(".");
+  if (parts.length > 3 || !parts[0]) return null;
+  const numbers = [];
+  let wildcard = false;
+  for (const part of parts) {
+    if (/^[xX*]$/.test(part)) wildcard = true;
+    else if (wildcard || !/^\d+$/.test(part)) return null;
+    else numbers.push(Number(part));
+  }
+  return numbers.length || wildcard ? { numbers, wildcard } : null;
+}
+var lower = (numbers) => [numbers[0] ?? 0, numbers[1] ?? 0, numbers[2] ?? 0];
+function bump(numbers, index) {
+  const result = lower(numbers);
+  result[index]++;
+  for (let rest = index + 1; rest < 3; rest++) result[rest] = 0;
+  return result;
+}
+function semverTerm(term) {
+  const match = /^(>=|<=|>|<|=|\^|~)?v?(.*)$/.exec(term);
+  if (!match) return null;
+  const [, op = "", body] = match;
+  if (body === "" || /^[xX*]$/.test(body)) return ["", "=", ">=", "^", "~"].includes(op) ? [{ op: ">=", version: [0, 0, 0] }] : null;
+  const parsed = partial(body);
+  if (!parsed) return null;
+  const { numbers } = parsed;
+  const depth = numbers.length;
+  if (op === "" || op === "=") {
+    if (depth === 3) return [{ op: ">=", version: lower(numbers) }, { op: "<", version: bump(numbers, 2) }];
+    return [{ op: ">=", version: lower(numbers) }, { op: "<", version: bump(numbers, Math.max(depth - 1, 0)) }];
+  }
+  if (op === ">=") return [{ op: ">=", version: lower(numbers) }];
+  if (op === ">") return [{ op: ">=", version: depth === 3 ? bump(numbers, 2) : bump(numbers, Math.max(depth - 1, 0)) }];
+  if (op === "<") return [{ op: "<", version: lower(numbers) }];
+  if (op === "<=") return [{ op: "<", version: depth === 3 ? bump(numbers, 2) : bump(numbers, Math.max(depth - 1, 0)) }];
+  if (op === "~") return [{ op: ">=", version: lower(numbers) }, { op: "<", version: depth >= 2 ? bump(numbers, 1) : bump(numbers, 0) }];
+  if (op === "^") {
+    const first = numbers.findIndex((value) => value !== 0);
+    const index = first === -1 ? depth - 1 : first;
+    return [{ op: ">=", version: lower(numbers) }, { op: "<", version: bump(numbers, Math.min(index, 2)) }];
+  }
+  return null;
+}
+function semverSets(range) {
+  const sets = [];
+  for (const alternative of range.split("||")) {
+    const text3 = alternative.trim().replace(/(>=|<=|>|<|=|\^|~)\s+/g, "$1");
+    const hyphen = /^(\S+)\s+-\s+(\S+)$/.exec(text3);
+    const comparators = [];
+    if (hyphen) {
+      const low = partial(hyphen[1].replace(/^v/, ""));
+      const high = partial(hyphen[2].replace(/^v/, ""));
+      if (!low || !high || low.wildcard || high.wildcard) return null;
+      comparators.push({ op: ">=", version: lower(low.numbers) }, { op: "<", version: high.numbers.length === 3 ? bump(high.numbers, 2) : bump(high.numbers, high.numbers.length - 1) });
+    } else {
+      for (const term of text3.split(/\s+/).filter(Boolean)) {
+        const parsed = semverTerm(term);
+        if (!parsed) return null;
+        comparators.push(...parsed);
+      }
+      if (!comparators.length) comparators.push({ op: ">=", version: [0, 0, 0] });
+    }
+    sets.push(comparators);
+  }
+  return sets;
+}
+function satisfiesSemver(version, range) {
+  const sets = semverSets(range);
+  if (!sets) return "unsupported";
+  return sets.some((set) => set.every(({ op, version: bound }) => op === ">=" ? compare(version, bound) >= 0 : compare(version, bound) < 0)) ? "satisfied" : "unsatisfied";
+}
+function satisfiesPep440(version, range) {
+  let result = "satisfied";
+  for (const raw of range.split(",")) {
+    const match = /^\s*(~=|==|!=|<=|>=|<|>)\s*(\d+(?:\.\d+)*)(\.\*)?\s*$/.exec(raw);
+    if (!match) return "unsupported";
+    const [, op, text3, star] = match;
+    const numbers = text3.split(".").map(Number);
+    if (star && op !== "==" && op !== "!=") return "unsupported";
+    let holds;
+    if (op === "~=") {
+      if (numbers.length < 2) return "unsupported";
+      const prefix = numbers.slice(0, -1);
+      holds = compare(version, numbers) >= 0 && compare(version.slice(0, prefix.length), prefix) === 0;
+    } else if (op === "==" || op === "!=") {
+      const equal = star ? compare(version.slice(0, numbers.length), numbers) === 0 : compare(version, numbers) === 0;
+      holds = op === "==" ? equal : !equal;
+    } else {
+      const order = compare(version, numbers);
+      holds = op === ">=" ? order >= 0 : op === ">" ? order > 0 : op === "<=" ? order <= 0 : order < 0;
+    }
+    if (!holds) result = "unsatisfied";
+  }
+  return result;
+}
+function satisfies(version, range, syntax) {
+  const triple = parseTriple(version);
+  if (!triple) return "unsupported";
+  if (syntax === "prefix" || syntax === "minimum") {
+    const text3 = range.trim();
+    if (!/^\d+(\.\d+){0,2}$/.test(text3)) return "unsupported";
+    const numbers = text3.split(".").map(Number);
+    return (syntax === "minimum" ? compare(triple, lower(numbers)) >= 0 : compare(triple.slice(0, numbers.length), numbers) === 0) ? "satisfied" : "unsatisfied";
+  }
+  return syntax === "semver" ? satisfiesSemver(triple, range) : satisfiesPep440(triple, range);
+}
+
+// runtime/scripts/lib/mise-setup.ts
+import { posix } from "node:path";
+var bootstrapFile = "bin/mise";
+var inScripts = (name) => posix.join("scripts", name);
+var setupFile = inScripts("setup.sh");
+var wrapperFile = inScripts("with-tools.sh");
+var minimumMise = "2026.11.6";
+var text = (value) => typeof value === "string" ? value : new TextDecoder().decode(value);
+function isBootstrap(contents) {
+  const script = text(contents);
+  return /^#!.*\b(?:ba)?sh\b/.test(script) && script.includes("__mise_bootstrap()") && /^exec .*"\$MISE_INSTALL_PATH" "\$@"$/m.test(script);
+}
+var toolFiles = {
+  node: ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", ".nvmrc", ".node-version"],
+  pnpm: ["pnpm-lock.yaml", "pnpm-workspace.yaml"],
+  yarn: ["yarn.lock"],
+  bun: ["bun.lock", "bun.lockb"],
+  deno: ["deno.json", "deno.jsonc", "deno.lock"],
+  python: [".python-version", "uv.lock", "poetry.lock", "pdm.lock", "Pipfile", "Pipfile.lock", "requirements.txt", "requirements.lock", "setup.py"],
+  uv: ["uv.lock", "uv.toml"],
+  poetry: ["poetry.lock"],
+  pdm: ["pdm.lock"],
+  pipenv: ["Pipfile", "Pipfile.lock"],
+  go: ["go.mod", "go.work", "go.sum", ".go-version"],
+  rust: ["Cargo.toml", "Cargo.lock", "rust-toolchain", "rust-toolchain.toml"],
+  ruby: ["Gemfile", "Gemfile.lock", ".ruby-version"]
+};
+var usageFiles = [...new Set(Object.values(toolFiles).flat())];
+function usedTools(files, manifest, python, canonical) {
+  const used = /* @__PURE__ */ new Map();
+  const use = (tool, path) => {
+    if (tool !== "npm" && !used.has(tool)) used.set(tool, path);
+  };
+  for (const [tool, paths] of Object.entries(toolFiles)) {
+    const path = paths.find((item) => files.has(item));
+    if (path) use(tool, path);
+  }
+  if (manifest) {
+    const engine = manifest.devEngines?.packageManager;
+    const managers = [
+      typeof manifest.packageManager === "string" ? manifest.packageManager.split("@")[0] : void 0,
+      ...(Array.isArray(engine) ? engine : [engine]).map((item) => item?.name)
+    ].filter((name) => ["pnpm", "yarn", "bun"].includes(name));
+    for (const name of managers) use(name, "package.json");
+    if (!used.has("bun") || manifest.engines?.node) use("node", "package.json");
+  }
+  if (python) {
+    if (["project", "build-system", "dependency-groups"].some((key) => Object.hasOwn(python, key)) || python.tool?.poetry) use("python", "pyproject.toml");
+    for (const tool of ["uv", "poetry", "pdm"]) if (python.tool?.[tool]) use(tool, "pyproject.toml");
+  }
+  if (files.has(".tool-versions")) {
+    for (const line of text(files.get(".tool-versions")).split(/\r?\n/)) {
+      const [name, version] = line.replace(/#.*/, "").trim().split(/\s+/);
+      if (name && version) use(canonical(name), ".tool-versions");
+    }
+  }
+  return used;
+}
+var checksummed = /^(?:core:(?!rust$)|aqua:|github:|gitlab:|forgejo:|http:|s3:)/;
+function lockChecksums(entry) {
+  const platforms = [
+    ...Object.entries(entry).filter(([key]) => key.startsWith("platforms.")).map(([key, value]) => [key.slice("platforms.".length), value]),
+    ...Object.entries(entry.platforms ?? {})
+  ];
+  const missing = platforms.filter(([, value]) => !/^[a-z0-9]+:[0-9a-f]{32,}$/i.test(value?.checksum ?? "")).map(([name]) => name).sort();
+  if (platforms.length && !missing.length) return { status: "complete", missing };
+  return { status: typeof entry.backend !== "string" || checksummed.test(entry.backend) ? "missing" : "unavailable", missing };
+}
+var libraryLocks = [
+  { lock: "package-lock.json", install: () => "npm ci --no-audit --no-fund" },
+  { lock: "npm-shrinkwrap.json", install: () => "npm ci --no-audit --no-fund" },
+  { lock: "pnpm-lock.yaml", install: () => "pnpm install --frozen-lockfile" },
+  { lock: "yarn.lock", install: (files, directory) => /^# yarn lockfile v1$/m.test(text(files.get(posix.join(directory, "yarn.lock")))) ? "yarn install --frozen-lockfile" : "yarn install --immutable" },
+  { lock: "bun.lock", install: () => "bun install --frozen-lockfile" },
+  { lock: "uv.lock", install: () => "uv sync --locked" },
+  { lock: "poetry.lock", install: () => "poetry sync --no-interaction" },
+  { lock: "go.sum", install: () => "go mod download" },
+  { lock: "Cargo.lock", install: () => "cargo fetch --locked" },
+  { lock: "Gemfile.lock", install: () => "env BUNDLE_FROZEN=true bundle install" }
+];
+var libraryFiles = [...libraryLocks.map((item) => item.lock), "package.json", "pyproject.toml"];
+
+// runtime/scripts/lib/mise.ts
+var configFile = "mise.toml";
+var lockFile = "mise.lock";
+var reservedTasks = ["lint", "test", "validate"];
+var profileKeys = ["tools", "tasks", "min_version"];
+var taskKeys = ["run", "description"];
+var lockCommand = `MISE_SAFE=1 ${bootstrapFile} lock`;
+var manifestFiles = [".nvmrc", ".node-version", "package.json", "go.work", "go.mod", ".go-version", ".python-version", "pyproject.toml", ".tool-versions", "Makefile"];
+var aliases = { nodejs: "node", golang: "go" };
+var kitPattern = /^\.agents\/skills\/verify-[^/]+\/kit\.json$/;
+var confDirectory = /^\.config\/mise\/conf\.d\/[^/]+\.toml$/;
+var limitations = [
+  "Only the repository root is assessed, so nested mise files and package-level pins are not read.",
+  "Parent directory, user, system and environment-selected mise configuration is not read and can change the tools mise selects.",
+  "mise is never started, so installed tool versions and trust state are not observed."
+];
+var miseConfigPaths = [
+  "mise.toml",
+  ".mise.toml",
+  "mise.local.toml",
+  ".mise.local.toml",
+  ".mise/config.toml",
+  "mise/config.toml",
+  ".config/mise.toml",
+  ".config/mise/config.toml",
+  ".config/mise/config.local.toml",
+  ".miserc.toml",
+  "mise.lock"
+];
+var miseInputNames = [...miseConfigPaths, ...manifestFiles];
+function isMiseCandidate(path, declared = false) {
+  return declared && (path === bootstrapFile || usageFiles.includes(path)) || miseInputNames.includes(path) || kitPattern.test(path) || /^\.?mise\.[^/.]+\.toml$/.test(path) || confDirectory.test(path);
+}
+function isMiseConfig(path) {
+  return miseConfigPaths.includes(path) || /^\.?mise\.[^/.]+\.toml$/.test(path) || confDirectory.test(path);
+}
+function compare2(left, right) {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+function text2(value) {
+  return typeof value === "string" ? value : new TextDecoder().decode(value);
+}
+function isTable(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function escapePointer(segment) {
+  return segment.replaceAll("~", "~0").replaceAll("/", "~1");
+}
+var wrappers = {
+  sudo: { valued: ["-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U", "-r", "-t"] },
+  doas: { valued: ["-u", "-C"] },
+  env: { valued: ["-u", "-C", "-S", "--unset", "--chdir", "--split-string"] },
+  nice: { valued: ["-n", "--adjustment"] },
+  ionice: { valued: ["-c", "-n", "-p", "-t", "--class", "--classdata"] },
+  time: { valued: ["-f", "-o", "--format", "--output"] },
+  timeout: { valued: ["-s", "-k", "--signal", "--kill-after"], positional: 1 },
+  xargs: { valued: ["-n", "-I", "-P", "-L", "-d", "-E", "-s", "-a", "-l", "--max-args", "--max-procs", "--max-lines", "--delimiter", "--arg-file"] },
+  flock: { valued: ["-w", "-E", "--timeout", "--conflict-exit-code"], positional: 1 },
+  stdbuf: { valued: ["-i", "-o", "-e"] },
+  exec: { valued: ["-a"] },
+  command: { valued: [] },
+  builtin: { valued: [] },
+  nohup: { valued: [] },
+  setsid: { valued: [] },
+  chronic: { valued: [] }
+};
+var shells = /* @__PURE__ */ new Set(["sh", "bash", "zsh", "dash", "ksh", "ash"]);
+var leaders = /* @__PURE__ */ new Set(["{", "!", "if", "then", "else", "elif", "do", "while", "until"]);
+var programName = (word) => word.replace(/^.*\//, "").replace(/\.exe$/i, "");
+function callsMise(words) {
+  let index = 0;
+  while (index < words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index]) || leaders.has(words[index]))) index++;
+  const word = words[index];
+  if (!word) return false;
+  if (/\/mise\/(?:shims|installs)\/|\.local\/share\/mise\b/.test(word)) return true;
+  const program = programName(word);
+  if (program === "mise") return true;
+  if (shells.has(program)) {
+    const flag = words.findIndex((item, at2) => at2 > index && /^-[A-Za-z]*c[A-Za-z]*$/.test(item));
+    return flag !== -1 && words[flag + 1] !== void 0 && reachesMise(words[flag + 1]);
+  }
+  if (program === "eval") return reachesMise(words.slice(index + 1).join(" "));
+  const wrapper = Object.hasOwn(wrappers, program) ? wrappers[program] : void 0;
+  if (!wrapper) return false;
+  let next = index + 1;
+  let positional = wrapper.positional ?? 0;
+  while (next < words.length) {
+    const item = words[next];
+    if (item === "--") {
+      next++;
+      break;
+    }
+    if (item.startsWith("-")) next += wrapper.valued.includes(item) ? 2 : 1;
+    else if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(item)) next++;
+    else if (positional > 0) {
+      positional--;
+      next++;
+    } else break;
+  }
+  return callsMise(words.slice(next));
+}
+function tokenizeWords(segment) {
+  const words = [];
+  let current = "";
+  let inWord = false;
+  let index = 0;
+  while (index < segment.length) {
+    const char = segment[index];
+    if (/\s/.test(char)) {
+      if (inWord) {
+        words.push(current);
+        current = "";
+        inWord = false;
+      }
+      index++;
+      continue;
+    }
+    inWord = true;
+    if (char === "'") {
+      index++;
+      while (index < segment.length && segment[index] !== "'") {
+        current += segment[index];
+        index++;
+      }
+      if (index < segment.length) index++;
+    } else if (char === '"') {
+      index++;
+      while (index < segment.length && segment[index] !== '"') {
+        if (segment[index] === "\\" && index + 1 < segment.length && '"\\$`'.includes(segment[index + 1])) {
+          current += segment[index + 1];
+          index += 2;
+        } else {
+          current += segment[index];
+          index++;
+        }
+      }
+      if (index < segment.length) index++;
+    } else if (char === "\\" && index + 1 < segment.length) {
+      current += segment[index + 1];
+      index += 2;
+    } else {
+      current += char;
+      index++;
+    }
+  }
+  if (inWord) words.push(current);
+  return words;
+}
+function reachesMise(commandText) {
+  const substitutions = [];
+  const segments = splitShell(commandText, [";", "&&", "||", "|", "&", "(", ")", "`", "\n"], (body) => substitutions.push(body));
+  return substitutions.some(reachesMise) || segments.some((segment) => callsMise(tokenizeWords(segment)));
+}
+function assessMise(files, adoption) {
+  const declaredProject = adoption !== void 0;
+  const findings = [];
+  const add = (code, severity, path, pointer, message, fix) => {
+    if (!findings.some((item) => item.code === code && item.path === path && item.pointer === pointer && item.message === message)) {
+      findings.push({ code, severity, path, pointer, message, fix });
+    }
+  };
+  const present = (path) => files.has(path);
+  const read = (path) => text2(files.get(path));
+  const configs = [...files.keys()].filter(isMiseConfig).sort();
+  const has = present(configFile);
+  const used = new Set(configs);
+  const finish = (state, profile, tools2, tasks2) => {
+    const inputs = [...used].filter(present).sort().map((path) => ({ path, sha256: hashBytes(files.get(path)) }));
+    const order = (left, right) => (left.severity === right.severity ? 0 : left.severity === "error" ? -1 : 1) || compare2(left.path ?? "", right.path ?? "") || compare2(left.pointer ?? "", right.pointer ?? "") || compare2(left.code, right.code);
+    return {
+      schema_version: 1,
+      ...declaredProject ? { adoption: "declared" } : {},
+      state,
+      profile,
+      config_digest: hashBytes(canonicalJSON(inputs)),
+      inputs,
+      tools: tools2.sort((left, right) => compare2(left.name, right.name)),
+      tasks: tasks2.sort((left, right) => compare2(left.name, right.name)),
+      findings: findings.sort(order),
+      limitations: [...limitations]
+    };
+  };
+  for (const path of configs) {
+    if (path === configFile || path === lockFile) continue;
+    if (declaredProject && (adoption.tracked?.has(path) ?? true)) {
+      add("additional-config", "error", path, null, `${path} is committed and can change the tools or tasks mise selects.`, `Move its exact pins into ${configFile}, then run git rm --cached ${path}.`);
+    } else add("additional-config", "notice", path, null, `${path} can change the tools or tasks mise selects.`, `Review ${path} by hand. bstack does not assess it.`);
+  }
+  if (declaredProject) {
+    used.add(bootstrapFile);
+    const generate = `Run MISE_SAFE=1 mise generate install-script --version ${minimumMise} --write ${bootstrapFile}, then commit ${bootstrapFile}.`;
+    if (!present(bootstrapFile)) add("bootstrap-missing", "error", bootstrapFile, null, `A declared project has no ${bootstrapFile}, so a fresh clone cannot install its tools.`, generate);
+    else if (!isBootstrap(files.get(bootstrapFile))) add("bootstrap-invalid", "error", bootstrapFile, null, `${bootstrapFile} is not the script that mise generate install-script writes.`, generate);
+    if (!present(lockFile)) add("lock-missing", "error", lockFile, null, `A declared project has no ${lockFile}, so its downloads are not pinned by checksum.`, `Run ${lockCommand}, then commit ${lockFile}.`);
+    if (!has) {
+      add("config-missing", "error", configFile, null, `A declared project has no ${configFile}, so its tool versions are not declared.`, `Restore ${configFile} with an exact version for each tool the project uses, then commit it.`);
+      return finish("assessed", null, [], []);
+    }
+  }
+  if (!has) return finish("absent", null, [], []);
+  const jsonCache = /* @__PURE__ */ new Map();
+  const tomlCache = /* @__PURE__ */ new Map();
+  const need = (path) => {
+    used.add(path);
+  };
+  const json = (path) => {
+    need(path);
+    if (!present(path)) return null;
+    if (jsonCache.has(path)) return jsonCache.get(path);
+    let value = null;
+    try {
+      const parsed = JSON.parse(read(path));
+      if (!isTable(parsed)) throw new Error("Not an object.");
+      value = parsed;
+    } catch (error) {
+      add("config-unreadable", "error", path, null, `${path} cannot be parsed: ${error.message}`, `Restore a valid ${path} so its declarations can be checked.`);
+    }
+    jsonCache.set(path, value);
+    return value;
+  };
+  const toml = (path) => {
+    need(path);
+    if (!present(path)) return null;
+    if (tomlCache.has(path)) return tomlCache.get(path);
+    let value = null;
+    try {
+      value = parse(read(path));
+    } catch (error) {
+      add("config-unreadable", "error", path, null, `${path} cannot be parsed: ${error.message}`, `Restore a valid ${path}.`);
+    }
+    tomlCache.set(path, value);
+    return value;
+  };
+  let config = null;
+  try {
+    config = parse(read(configFile));
+  } catch (error) {
+    add("config-unreadable", "error", configFile, null, `${configFile} cannot be parsed: ${error.message}`, `Restore a valid ${configFile}.`);
+  }
+  if (present(lockFile)) used.add(lockFile);
+  if (!config) return finish("assessed", "extended", [], []);
+  let outside = false;
+  const note = (pointer, message) => {
+    outside = true;
+    if (declaredProject) add("outside-profile", "error", configFile, pointer, message, pointer.startsWith("/tools/") ? `Write ${pointer.slice("/tools/".length)} as one plain "X.Y.Z" string in [tools].` : `Remove ${pointer} from ${configFile} and keep only exact versions and tasks with a plain run string.`);
+    else add("outside-profile", "notice", configFile, pointer, message, `Keep ${configFile} within the portable profile or review ${pointer} by hand.`);
+  };
+  for (const key of Object.keys(config)) {
+    if (!profileKeys.includes(key)) note(`/${escapePointer(key)}`, `${configFile} uses [${key}], which is outside the portable profile.`);
+  }
+  if (Object.hasOwn(config, "min_version") && typeof config.min_version !== "string" && !isTable(config.min_version)) note("/min_version", "min_version has an unsupported shape.");
+  const tools = [];
+  const toolsTable = config.tools;
+  const pinned = /* @__PURE__ */ new Map();
+  if (Object.hasOwn(config, "tools") && !isTable(toolsTable)) note("/tools", "[tools] must be a table of plain version strings.");
+  const exactDeclarations = /* @__PURE__ */ new Map();
+  const constraintDeclarations = /* @__PURE__ */ new Map();
+  const unreadableFamilies = /* @__PURE__ */ new Set();
+  const record = (list, constraints, path, pointer, raw) => {
+    if (typeof raw !== "string") return;
+    const value = raw.trim();
+    if (completeVersion.test(value)) list.push({ path, pointer, value });
+    else if (/^\d+(\.\d+)?$/.test(value)) constraints.push({ path, pointer, value, syntax: "prefix" });
+    else if (value) constraints.push({ path, pointer, value, syntax: "semver" });
+  };
+  const collect = (tool) => {
+    const exact = [];
+    const constraints = [];
+    const lineOf = (path, pattern) => {
+      const lines = read(path).split(/\r?\n/);
+      const index = lines.findIndex((line) => pattern.test(line));
+      return index === -1 ? null : { number: index + 1, match: pattern.exec(lines[index]) };
+    };
+    const toolVersions = () => {
+      if (!present(".tool-versions")) return;
+      need(".tool-versions");
+      read(".tool-versions").split(/\r?\n/).forEach((line, index) => {
+        const [name, version] = line.replace(/#.*/, "").trim().split(/\s+/);
+        if (!name || !version || (aliases[name] ?? name) !== tool) return;
+        const bare = version.replace(/^v/, "");
+        const pointer = `line ${index + 1}`;
+        if (completeVersion.test(bare)) exact.push({ path: ".tool-versions", pointer, value: bare });
+        else if (/^\d+(\.\d+)?$/.test(bare)) constraints.push({ path: ".tool-versions", pointer, value: bare, syntax: "prefix" });
+        else constraints.push({ path: ".tool-versions", pointer, value: version, syntax: null });
+      });
+    };
+    const idiomatic = (path, strip) => {
+      if (!present(path)) return;
+      need(path);
+      const lines = read(path).split(/\r?\n/);
+      const index = lines.findIndex((line) => line.trim() && !line.trim().startsWith("#"));
+      if (index === -1) return;
+      const raw = strip ? lines[index].trim().replace(strip, "") : lines[index].trim();
+      const pointer = `line ${index + 1}`;
+      if (completeVersion.test(raw)) exact.push({ path, pointer, value: raw });
+      else if (/^\d+(\.\d+)?$/.test(raw)) constraints.push({ path, pointer, value: raw, syntax: "prefix" });
+      else constraints.push({ path, pointer, value: lines[index].trim(), syntax: null });
+    };
+    const devEngine = (manifest2, section, name) => {
+      const value = manifest2.devEngines?.[section];
+      const entries = Array.isArray(value) ? value.map((item, index) => [`/devEngines/${section}/${index}`, item]) : isTable(value) ? [[`/devEngines/${section}`, value]] : [];
+      for (const [pointer, item] of entries) {
+        if (isTable(item) && item.name === name) record(exact, constraints, "package.json", `${pointer}/version`, item.version);
+      }
+    };
+    if (tool === "node") {
+      idiomatic(".nvmrc", /^v/);
+      idiomatic(".node-version", /^v/);
+      const manifest2 = json("package.json");
+      if (manifest2) {
+        devEngine(manifest2, "runtime", "node");
+        if (typeof manifest2.engines?.node === "string") constraints.push({ path: "package.json", pointer: "/engines/node", value: manifest2.engines.node, syntax: "semver" });
+      } else if (present("package.json")) unreadableFamilies.add(tool);
+    } else if (["npm", "pnpm", "yarn"].includes(tool)) {
+      const manifest2 = json("package.json");
+      if (manifest2) {
+        const declared2 = typeof manifest2.packageManager === "string" ? /^([^@]+)@([^+]+)(?:\+.*)?$/.exec(manifest2.packageManager) : null;
+        if (declared2?.[1] === tool) record(exact, constraints, "package.json", "/packageManager", declared2[2]);
+        devEngine(manifest2, "packageManager", tool);
+        if (typeof manifest2.engines?.[tool] === "string") constraints.push({ path: "package.json", pointer: `/engines/${tool}`, value: manifest2.engines[tool], syntax: "semver" });
+      } else if (present("package.json")) unreadableFamilies.add(tool);
+    } else if (tool === "go") {
+      const module = present("go.work") ? "go.work" : present("go.mod") ? "go.mod" : null;
+      if (module) {
+        need(module);
+        const toolchain = lineOf(module, /^\s*toolchain\s+go(\d+\.\d+\.\d+)\s*(?:\/\/.*)?$/);
+        const directive = lineOf(module, /^\s*go\s+(\d+\.\d+(?:\.\d+)?)\s*(?:\/\/.*)?$/);
+        if (toolchain) exact.push({ path: module, pointer: `line ${toolchain.number}`, value: toolchain.match[1] });
+        if (directive) {
+          const pointer = `line ${directive.number}`;
+          if (completeVersion.test(directive.match[1]) && !toolchain) exact.push({ path: module, pointer, value: directive.match[1] });
+          constraints.push({ path: module, pointer, value: directive.match[1], syntax: "minimum" });
+        }
+      }
+      idiomatic(".go-version", /^go/);
+    } else if (tool === "python") {
+      idiomatic(".python-version");
+      const manifest2 = toml("pyproject.toml");
+      if (manifest2 && typeof manifest2.project?.["requires-python"] === "string") constraints.push({ path: "pyproject.toml", pointer: "/project/requires-python", value: manifest2.project["requires-python"], syntax: "pep440" });
+      else if (present("pyproject.toml") && !manifest2) unreadableFamilies.add(tool);
+    } else if (tool === "uv") {
+      const manifest2 = toml("pyproject.toml");
+      if (manifest2 && typeof manifest2.tool?.uv?.["required-version"] === "string") constraints.push({ path: "pyproject.toml", pointer: "/tool/uv/required-version", value: manifest2.tool.uv["required-version"], syntax: "pep440" });
+      else if (present("pyproject.toml") && !manifest2) unreadableFamilies.add(tool);
+    }
+    if (["node", "npm", "pnpm", "yarn", "go", "python", "uv"].includes(tool)) toolVersions();
+    exactDeclarations.set(tool, exact);
+    constraintDeclarations.set(tool, constraints);
+  };
+  const priority = ["unreadable", "conflict", "drift", "incompatible", "missing", "unsourced", "matched"];
+  const known = /* @__PURE__ */ new Set(["node", "npm", "pnpm", "yarn", "go", "python", "uv"]);
+  if (isTable(toolsTable)) {
+    for (const [name, raw] of Object.entries(toolsTable)) {
+      const pointer = `/tools/${escapePointer(name)}`;
+      const canonical = aliases[name] ?? name;
+      let status = "matched";
+      const raise = (next) => {
+        if (priority.indexOf(next) < priority.indexOf(status)) status = next;
+      };
+      let pin = null;
+      if (typeof raw !== "string" || /^(?:path|ref|rev|branch|tag|prefix):/.test(raw)) {
+        note(pointer, `${name} uses a version form outside the portable profile.`);
+        tools.push({ name, pin: null, status: "unreadable", exact: [], constraints: [] });
+        continue;
+      }
+      pin = raw;
+      if (!completeVersion.test(raw)) {
+        add("pin-inexact", "error", configFile, pointer, `${name} is pinned to "${raw}", which is not a complete X.Y.Z version.`, `Pin ${name} to an exact version such as the one its native manifest declares.`);
+        raise("unreadable");
+      }
+      pinned.set(canonical, raw);
+      if (known.has(canonical)) collect(canonical);
+      const exact = exactDeclarations.get(canonical) ?? [];
+      const constraints = constraintDeclarations.get(canonical) ?? [];
+      if (unreadableFamilies.has(canonical)) raise("unreadable");
+      const values = [...new Set(exact.map((item) => item.value))];
+      if (values.length > 1) {
+        add("manifest-conflict", "error", exact[0].path, exact[0].pointer, `Native sources name different ${canonical} versions: ${exact.map((item) => `${item.path} ${item.pointer} is ${item.value}`).join("; ")}.`, "Make every native declaration agree. bstack never picks one.");
+        raise("conflict");
+      } else if (values.length === 1 && completeVersion.test(raw) && values[0] !== raw) {
+        add("pin-drift", "error", configFile, pointer, `${name} is pinned to ${raw} but ${exact[0].path} ${exact[0].pointer} declares ${values[0]}.`, `Set ${name} to ${values[0]} or update the native declaration.`);
+        raise("drift");
+      }
+      if (completeVersion.test(raw)) {
+        for (const constraint of constraints) {
+          const result = constraint.syntax ? satisfies(raw, constraint.value, constraint.syntax) : "unsupported";
+          if (result === "unsatisfied") {
+            add("pin-incompatible", "error", configFile, pointer, `${name} is pinned to ${raw}, which fails ${constraint.path} ${constraint.pointer} (${constraint.value}).`, `Pin a version that satisfies ${constraint.value} or change the constraint.`);
+            raise("incompatible");
+          } else if (result === "unsupported") {
+            add("constraint-unreadable", "notice", constraint.path, constraint.pointer, `The range "${constraint.value}" uses syntax bstack cannot evaluate, so compatibility is unverified.`, "Use a simpler range or review compatibility by hand.");
+          }
+        }
+      }
+      if (!completeVersion.test(raw)) {
+        tools.push({ name, pin, status, exact: [], constraints: [] });
+        continue;
+      }
+      if (unreadableFamilies.has(canonical)) {
+        tools.push({ name, pin, status, exact: [], constraints: [] });
+        continue;
+      }
+      if (!exact.length && !constraints.length) {
+        add("unsourced-pin", "notice", configFile, pointer, `${name} has no recognised native declaration, so bstack cannot check it for drift.`, `Declare ${name} in a native manifest or review the pin by hand.`);
+        raise("unsourced");
+      } else if (!exact.length) {
+        add("declaration-missing", "notice", configFile, pointer, `${name} is pinned but no native source declares an exact version.`, `Declare ${raw} in the native manifest so drift can be checked.`);
+        raise("missing");
+      }
+      tools.push({
+        name,
+        pin,
+        status,
+        exact: exact.map(({ path, pointer: at2, value }) => ({ path, pointer: at2, value })),
+        constraints: constraints.map(({ path, pointer: at2, value }) => ({ path, pointer: at2, value }))
+      });
+    }
+  }
+  if (declaredProject) {
+    const named = new Set(Object.keys(isTable(toolsTable) ? toolsTable : {}).map((name) => aliases[name] ?? name));
+    for (const [tool, path] of usedTools(files, json("package.json"), toml("pyproject.toml"), (name) => aliases[name] ?? name)) {
+      need(path);
+      if (!named.has(tool)) add("tool-undeclared", "error", configFile, `/tools/${escapePointer(tool)}`, `${path} uses ${tool}, but [tools] in ${configFile} does not pin it.`, `Add ${tool} = "X.Y.Z" with the exact version to [tools], then run ${lockCommand}.`);
+    }
+  }
+  if (present(lockFile)) {
+    let lock = null;
+    try {
+      lock = parse(read(lockFile));
+    } catch (error) {
+      add("config-unreadable", "error", lockFile, null, `${lockFile} cannot be parsed: ${error.message}`, `Restore a valid ${lockFile}.`);
+    }
+    if (lock) {
+      const entries = isTable(lock.tools) ? lock.tools : {};
+      const entriesOf = (name) => Array.isArray(entries[name]) ? entries[name] : isTable(entries[name]) ? [entries[name]] : [];
+      const versionsOf = (name) => entriesOf(name).map((item) => item?.version);
+      const relock = declaredProject ? `Run ${lockCommand}, then commit ${lockFile}.` : "Regenerate mise.lock with mise lock, outside bstack, after updating the pin.";
+      const locks = (item, pin) => item?.version === pin || declaredProject && String(item?.version).startsWith(`${pin}+`) && Array.isArray(item.specifiers) && item.specifiers.includes(pin);
+      const pins = new Map(tools.filter((tool) => tool.pin && completeVersion.test(tool.pin)).map((tool) => [tool.name, tool.pin]));
+      const named = new Set(tools.map((tool) => tool.name));
+      for (const [name, pin] of pins) {
+        const versions = versionsOf(name);
+        if (!versions.length || entriesOf(name).some((item) => !locks(item, pin))) {
+          add("lock-drift", "error", lockFile, `/tools/${escapePointer(name)}`, `${lockFile} records ${versions.length ? [...new Set(versions)].join(", ") : "no version"} for ${name} but ${configFile} pins ${pin}.`, relock);
+        } else if (declaredProject) {
+          for (const { status, missing } of entriesOf(name).map(lockChecksums)) {
+            const where = `/tools/${escapePointer(name)}`;
+            if (status === "missing") add("lock-checksum-missing", "error", lockFile, where, `${lockFile} has no checksum for ${name} ${pin}${missing.length ? ` on ${missing.join(", ")}` : ""}.`, relock);
+            else if (status === "unavailable") add("lock-checksum-unavailable", "notice", lockFile, where, `mise does not record a checksum for ${name} ${pin} from this backend.`, "No action is needed. Prefer a backend with checksums when mise offers one.");
+          }
+        }
+      }
+      for (const name of Object.keys(entries)) {
+        if (!named.has(name)) add("lock-drift", "error", lockFile, `/tools/${escapePointer(name)}`, `${lockFile} records ${name}, which ${configFile} does not pin.`, declaredProject ? relock : "Regenerate mise.lock with mise lock, outside bstack, or restore the pin.");
+      }
+    }
+  }
+  const kits = [...files.keys()].filter((path) => kitPattern.test(path)).sort();
+  const declared = [];
+  for (const path of kits) {
+    need(path);
+    try {
+      const kit = JSON.parse(read(path));
+      for (const mode of ["full", "selective"]) if (typeof kit?.validation?.[mode] === "string") declared.push({ path, pointer: `/validation/${mode}`, value: kit.validation[mode], mode });
+    } catch {
+      add("config-unreadable", "error", path, null, `${path} cannot be parsed.`, `Restore a valid ${path}.`);
+    }
+  }
+  const manifest = present("package.json") ? json("package.json") : null;
+  if (!declared.length) {
+    for (const mode of ["full", "selective"]) {
+      if (typeof manifest?.validation?.[mode] === "string") declared.push({ path: "package.json", pointer: `/validation/${mode}`, value: manifest.validation[mode], mode });
+    }
+  }
+  const sources = { scripts: isTable(manifest?.scripts) ? manifest.scripts : void 0 };
+  if (present("Makefile")) {
+    need("Makefile");
+    sources.rules = makeRules(read("Makefile"));
+  }
+  const walk = (entry) => [...walkCommand(entry, sources, { managers: ["npm", "pnpm", "yarn"], allRecipes: true })];
+  for (const item of declared) {
+    for (const step of walk(item.value)) {
+      if (step.type === "command" && reachesMise(step.command)) {
+        add("native-requires-mise", "error", item.path, item.pointer, `The declared ${item.mode} validation command reaches mise through "${step.command.trim()}".`, "Replace it with the native command so validation runs without mise.");
+        break;
+      }
+    }
+  }
+  const tasks = [];
+  const taskTable = config.tasks;
+  if (Object.hasOwn(config, "tasks") && !isTable(taskTable)) note("/tasks", "[tasks] must be a table of task tables.");
+  const declaredFull = declared.find((item) => item.mode === "full")?.value;
+  const runOf = (name) => isTable(taskTable) && isTable(taskTable[name]) ? taskTable[name].run : void 0;
+  const operations = /^(.+) capabilities$/.exec(String(runOf("capabilities") ?? ""))?.[1];
+  const verificationV2 = declaredProject && operations !== void 0 && runOf("validate") === `${operations} full`;
+  if (isTable(taskTable)) {
+    for (const [name, raw] of Object.entries(taskTable)) {
+      const pointer = `/tasks/${escapePointer(name)}`;
+      if (!declaredProject && !reservedTasks.includes(name)) {
+        note(pointer, `Task ${name} is outside the portable profile, which reserves lint, test and validate.`);
+        continue;
+      }
+      if (!isTable(raw) || typeof raw.run !== "string") {
+        note(pointer, `Task ${name} must be a table with one run string.`);
+        continue;
+      }
+      for (const key of taskKeys) if (typeof raw[key] === "string" && /\{[{%#]/.test(raw[key])) note(`${pointer}/${key}`, `Task ${name} uses template syntax in ${key}, which mise expands and the portable profile excludes.`);
+      for (const key of Object.keys(raw)) if (!taskKeys.includes(key)) note(`${pointer}/${escapePointer(key)}`, `Task ${name} uses ${key}, which is outside the portable profile.`);
+      let status = "matched";
+      let missing = !raw.run.trim();
+      if (!missing) {
+        for (const step of walk(raw.run)) {
+          if (step.type === "unresolved") missing = true;
+          else if (step.type === "command" && reachesMise(step.command)) {
+            add("native-requires-mise", "error", configFile, `${pointer}/run`, `Task ${name} reaches mise through "${step.command.trim()}".`, "Wrap an existing native command instead.");
+          }
+        }
+      }
+      if (missing) {
+        add("task-native-missing", "error", configFile, `${pointer}/run`, `Task ${name} has no existing native entry point for "${raw.run}".`, "Point the task at an existing script, target or command, or remove it.");
+        status = "missing-native";
+      } else if (name === "validate" && declaredFull !== void 0 && raw.run !== declaredFull && !verificationV2) {
+        add("task-drift", "error", configFile, `${pointer}/run`, `Task validate runs "${raw.run}" but the declared full validation command is "${declaredFull}".`, `Set the validate task to exactly "${declaredFull}".`);
+        status = "drift";
+      }
+      tasks.push({ name, run: raw.run, status });
+    }
+  }
+  return finish("assessed", outside ? "extended" : "portable", tools, tasks);
+}
+function findingProblem({ code, path, pointer, message, fix }) {
+  return { code, message: pointer ? `${message} (${pointer})` : message, fix, ...path ? { path } : {} };
+}
+
+// runtime/scripts/lib/mise-files.ts
+async function names(root, directory) {
+  const entries = await readdir2(join4(root, directory), { withFileTypes: true }).catch((error) => ["ENOENT", "ENOTDIR"].includes(error.code) ? [] : Promise.reject(error));
+  return entries.map((entry) => entry.name);
+}
+function readAdoption(root, required = false) {
+  const index = readGit(root, ["ls-files", "--stage", "-z"]);
+  const entries = index.status === 0 ? index.stdout.split("\0").filter(Boolean).map((line) => /^(\d+) \S+ \d+\t([\s\S]*)$/.exec(line)) : [];
+  const tracked = new Set(entries.map((entry) => entry[2]).filter(isMiseConfig));
+  const committed = entries.some((entry) => entry[2] === bootstrapFile && entry[1].startsWith("100")) && isBootstrap(readGit(root, ["cat-file", "blob", `:${bootstrapFile}`]).stdout);
+  return required || committed ? { tracked } : void 0;
+}
+async function readMiseFiles(root, declared = false) {
+  const candidates = /* @__PURE__ */ new Set([...miseInputNames, ...declared ? [bootstrapFile, ...usageFiles] : []]);
+  for (const name of await names(root, ".")) candidates.add(name);
+  for (const name of await names(root, ".config/mise/conf.d")) candidates.add(`.config/mise/conf.d/${name}`);
+  for (const name of await names(root, ".agents/skills")) if (name.startsWith("verify-")) candidates.add(`.agents/skills/${name}/kit.json`);
+  const files = /* @__PURE__ */ new Map();
+  for (const path of [...candidates].filter((path2) => isMiseCandidate(path2, declared)).sort()) {
+    try {
+      files.set(path, await readFile(await resolveFilePath(root, path)));
+    } catch (error) {
+      if (!error.code || !["ENOENT", "ENOTDIR"].includes(error.code)) throw error;
+    }
+  }
+  return files;
+}
+var digests = (files) => new Map([...files].map(([path, bytes]) => [path, hashBytes(bytes)]));
+async function requireUnchangedMiseFiles(root, before, declared = false) {
+  const first = digests(before);
+  const second = digests(await readMiseFiles(root, declared));
+  const changed = [.../* @__PURE__ */ new Set([...first.keys(), ...second.keys()])].filter((path) => first.get(path) !== second.get(path)).sort();
+  if (changed.length) {
+    throw new CommandError("blocked", changed.map((path) => ({ code: "changed-input", path, message: `${path} changed while it was being read.`, fix: "Stop the process that edits the repo and rerun the command." })));
+  }
+}
+async function toolSetupStatus(root) {
+  const adoption = readAdoption(root);
+  if (!adoption) return { status: "not adopted", nextAction: "Suggestion: ask the owner whether this project should adopt the one-command tool setup. Nothing fails without it.", problems: [] };
+  let problems;
+  try {
+    const files = await readMiseFiles(root, true);
+    problems = assessMise(files, adoption).findings.filter((finding) => finding.severity === "error").map(findingProblem);
+    await requireUnchangedMiseFiles(root, files, true);
+  } catch (error) {
+    if (!(error instanceof CommandError)) throw error;
+    problems = error.problems;
+  }
+  return problems.length ? { status: "declared and failing", nextAction: `${problems[0].path ? `${problems[0].path}: ` : ""}${problems[0].fix}`, problems } : { status: "declared and passing", nextAction: "None. Keep mise check in the project checks.", problems };
+}
+
 // runtime/scripts/commands/inspect.ts
 var manifests = /* @__PURE__ */ new Set(["package.json", "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "pyproject.toml", "requirements.txt", "Pipfile", "Pipfile.lock", "uv.lock", "poetry.lock", "Cargo.toml", "Cargo.lock", "go.mod", "go.sum", "Gemfile", "Gemfile.lock", "composer.json", "composer.lock"]);
 async function run(options) {
@@ -292,7 +2015,7 @@ async function run(options) {
   for (const path of await repoFiles(target.root)) {
     const name = path.split("/").at(-1);
     if (!manifests.has(name)) continue;
-    const bytes = await readFile(join4(target.root, path));
+    const bytes = await readFile2(join5(target.root, path));
     detected.push({ path, hash: hashBytes(bytes) });
     if (name === "package.json") {
       try {
@@ -351,17 +2074,17 @@ async function run(options) {
   return {
     status: problems.length ? "blocked" : "passed",
     problems,
-    data: { root: target.root, revision, changes, manifests: detected, prerequisites },
+    data: { root: target.root, revision, changes, manifests: detected, prerequisites, toolSetup: await toolSetupStatus(target.root) },
     inputs: { repo: target.root }
   };
 }
 
 // runtime/scripts/commands/inventory.ts
-import { readFile as readFile3 } from "node:fs/promises";
-import { basename, dirname as dirname3, join as join5, relative as relative3, sep as sep3 } from "node:path";
+import { readFile as readFile4 } from "node:fs/promises";
+import { basename, dirname as dirname3, join as join6, relative as relative3, sep as sep3 } from "node:path";
 
 // runtime/scripts/lib/instructions.ts
-import { readFile as readFile2 } from "node:fs/promises";
+import { readFile as readFile3 } from "node:fs/promises";
 
 // node_modules/marked/lib/marked.esm.js
 function I() {
@@ -1698,9 +3421,9 @@ var Rn = T.parse;
 var Tn = R.lex;
 
 // runtime/scripts/lib/glob.ts
-import { posix, win32 as win322 } from "node:path";
+import { posix as posix2, win32 as win322 } from "node:path";
 function pathGlob(pattern) {
-  if (!pattern || pattern.includes("\0") || pattern.includes("\\") || posix.isAbsolute(pattern) || win322.isAbsolute(pattern) || /^[A-Za-z]:/.test(pattern) || pattern.split("/").some((part) => !part || part === "." || part === "..") || /[\[\]{}()!]/u.test(pattern) || pattern.split("/").some((part) => part.includes("**") && part !== "**")) {
+  if (!pattern || pattern.includes("\0") || pattern.includes("\\") || posix2.isAbsolute(pattern) || win322.isAbsolute(pattern) || /^[A-Za-z]:/.test(pattern) || pattern.split("/").some((part) => !part || part === "." || part === "..") || /[\[\]{}()!]/u.test(pattern) || pattern.split("/").some((part) => part.includes("**") && part !== "**")) {
     throw new CommandError("failed", [{ code: "invalid-glob", path: pattern, message: "Expected a relative forward-slash path using only * and ? within segments, or ** as a whole segment.", fix: "Remove unsupported glob syntax, absolute paths and traversal." }]);
   }
   const states = [[]];
@@ -2028,16 +3751,16 @@ var project_schema_default = {
 // runtime/scripts/lib/instructions.ts
 var contractPath = ".bstack/project.json";
 async function loadInstructionSettings(root, file = contractPath) {
-  let text;
+  let text3;
   try {
-    text = await readFile2(await resolveFilePath(root, file), "utf8");
+    text3 = await readFile3(await resolveFilePath(root, file), "utf8");
   } catch (error) {
     if (error.code === "ENOENT") return { exclude: [], baseline: null };
     throw error;
   }
   let contract;
   try {
-    contract = JSON.parse(text);
+    contract = JSON.parse(text3);
   } catch {
     throw new CommandError("blocked", [{ code: "contract-unavailable", path: file, message: "The project contract must be readable JSON.", fix: `Repair ${file} or remove it.` }]);
   }
@@ -2077,10 +3800,10 @@ async function run2(options) {
   const { exclude } = await loadInstructionSettings(target.root);
   const paths = new Set(await includedFiles(target.root, exclude));
   async function add(path) {
-    const absolute = join5(target.root, path);
+    const absolute = join6(target.root, path);
     const kind = kindFor(path);
     if (!kind) return;
-    const bytes = await readFile3(absolute);
+    const bytes = await readFile4(absolute);
     const file = { path, hash: hashBytes(bytes), kind };
     if (kind === "instructions") {
       const directory = dirname3(absolute);
@@ -2095,12 +3818,12 @@ async function run2(options) {
       });
       if (file.local) shadowing.push({ path, scope, insideRepo: true, modifiable: false, reason: "Possible shadowing of AGENTS.md. Preserve this instruction source." });
       else if (basename(path) === "CLAUDE.md") {
-        const destination = relative3(target.root, join5(scopeDirectory, "AGENTS.md")).split(sep3).join("/");
+        const destination = relative3(target.root, join6(scopeDirectory, "AGENTS.md")).split(sep3).join("/");
         let equivalent = false;
         try {
-          const agents = paths.has(destination) ? await readFile3(join5(scopeDirectory, "AGENTS.md")) : null;
+          const agents = paths.has(destination) ? await readFile4(join6(scopeDirectory, "AGENTS.md")) : null;
           const content = bytes.toString("utf8").trim();
-          const importPath = relative3(directory, join5(scopeDirectory, "AGENTS.md")).split(sep3).join("/");
+          const importPath = relative3(directory, join6(scopeDirectory, "AGENTS.md")).split(sep3).join("/");
           equivalent = agents !== null && (bytes.equals(agents) || content === `@${importPath}` || content === `@./${importPath}`);
         } catch (error) {
           if (error.code !== "ENOENT") throw error;
@@ -2127,13 +3850,13 @@ async function run2(options) {
 async function run3(options) {
   const target = await resolveTarget(options);
   const inputs = { repo: target.root };
-  const limitations = [];
+  const limitations2 = [];
   const log = readGit(target.root, ["log", "--format=%H%x1f%s"]);
   const entries = log.status === 0 ? log.stdout.split("\n").filter(Boolean).map((line) => {
     const [sha, ...rest] = line.split("");
     return { sha, subject: rest.join("") };
   }) : null;
-  if (!entries) limitations.push("Git history is unreadable, so fix and revert counts are unavailable.");
+  if (!entries) limitations2.push("Git history is unreadable, so fix and revert counts are unavailable.");
   const isFixOrRevert = (subject) => /^fix(\([^)]*\))?!?:/i.test(subject) || /^revert\b/i.test(subject);
   const recentFixes = entries ? entries.filter((item) => isFixOrRevert(item.subject)).slice(0, 20).map((item) => {
     const diff = readGit(target.root, ["diff-tree", "--no-commit-id", "--name-only", "-r", item.sha]);
@@ -2145,45 +3868,11 @@ async function run3(options) {
     reverts: entries.filter((item) => /^revert\b/i.test(item.subject)).length,
     recentFixes
   };
-  return { data: { root: target.root, git, limitations }, inputs };
+  return { data: { root: target.root, git, limitations: limitations2 }, inputs };
 }
 
 // runtime/scripts/lib/constraints.ts
-import { readFile as readFile4 } from "node:fs/promises";
-
-// runtime/scripts/lib/json.ts
-function inspectJSON(text) {
-  const value = JSON.parse(text, (key, value2) => {
-    if (typeof value2 === "number" && !Number.isFinite(value2)) throw new CommandError("failed", [{ code: "nonfinite-number", message: "JSON numbers must be finite.", fix: "Supply finite numbers in every JSON value." }]);
-    return value2;
-  });
-  const tokens = [...text.matchAll(/"(?:[^"\\]|\\.)*"|[{}\[\],:]|[^\s{}\[\],:]+/g)];
-  const entries = /* @__PURE__ */ new Map();
-  let index = 0;
-  function consume(root = false) {
-    const token = tokens[index++][0];
-    if (token !== "{" && token !== "[") return;
-    const keys = /* @__PURE__ */ new Set();
-    const close = token === "{" ? "}" : "]";
-    while (tokens[index][0] !== close) {
-      let key;
-      if (token === "{") {
-        key = JSON.parse(tokens[index++][0]);
-        if (keys.has(key)) throw new CommandError("failed", [{ code: "duplicate-key", message: `Duplicate JSON key: ${key}`, fix: "Supply JSON with unique member names in every object." }]);
-        keys.add(key);
-        index++;
-      }
-      const start = tokens[index].index;
-      consume();
-      const last = tokens[index - 1];
-      if (root && token === "{") entries.set(key, { start, end: last.index + last[0].length });
-      if (tokens[index][0] === ",") index++;
-    }
-    index++;
-  }
-  consume(true);
-  return { value, entries, close: tokens[index - 1].index };
-}
+import { readFile as readFile5 } from "node:fs/promises";
 
 // runtime/schemas/constraints.schema.json
 var constraints_schema_default = {
@@ -2232,10 +3921,10 @@ var constraints_schema_default = {
 // runtime/scripts/lib/constraints.ts
 var ledgerPath = ".bstack/constraints.json";
 var rungs = constraints_schema_default.properties.entries.items.properties.constraint.properties.rung.enum;
-function parseRecord(text, file, schema) {
+function parseRecord(text3, file, schema) {
   let record;
   try {
-    record = inspectJSON(text).value;
+    record = inspectJSON(text3).value;
   } catch (error) {
     if (error instanceof CommandError) throw error;
     throw new CommandError("blocked", [{ code: "constraints-unavailable", path: file, message: `${file} must be readable JSON.`, fix: `Repair ${file}.` }]);
@@ -2244,14 +3933,14 @@ function parseRecord(text, file, schema) {
   return record;
 }
 async function currentRecord(root, file, schema) {
-  let text;
+  let text3;
   try {
-    text = await readFile4(await resolveFilePath(root, file), "utf8");
+    text3 = await readFile5(await resolveFilePath(root, file), "utf8");
   } catch (error) {
     if (error.code === "ENOENT") return null;
     throw error;
   }
-  return parseRecord(text, file, schema);
+  return parseRecord(text3, file, schema);
 }
 async function loadConstraints(root, contractFile = ".bstack/project.json") {
   const ledger = await currentRecord(root, ledgerPath, constraints_schema_default);
@@ -2284,10 +3973,10 @@ async function run4(options) {
 }
 
 // runtime/scripts/commands/cite-check.ts
-import { readFile as readFile6 } from "node:fs/promises";
+import { readFile as readFile7 } from "node:fs/promises";
 
 // runtime/scripts/lib/citations.ts
-import { readFile as readFile5 } from "node:fs/promises";
+import { readFile as readFile6 } from "node:fs/promises";
 import { spawnSync as spawnSync4 } from "node:child_process";
 async function fileCitationProblems(root, citation) {
   const [, path, number] = citation.location.match(/^(.*):([1-9][0-9]*)$/u);
@@ -2295,14 +3984,14 @@ async function fileCitationProblems(root, citation) {
   const problem = (code, message) => problems.push({ code, message, path: citation.location, fix: "Reopen the cited source and regenerate its location and state." });
   let bytes;
   try {
-    bytes = await readFile5(await resolvePath(root, path));
+    bytes = await readFile6(await resolvePath(root, path));
   } catch (error) {
     if (error instanceof CommandError) return error.problems;
     problem("citation-file-unavailable", "Cited path must be a readable file.");
     return problems;
   }
-  const text = bytes.toString("utf8");
-  const lines = text ? text.split(/\r\n|\r|\n/u).length - (/[\r\n]$/u.test(text) ? 1 : 0) : 0;
+  const text3 = bytes.toString("utf8");
+  const lines = text3 ? text3.split(/\r\n|\r|\n/u).length - (/[\r\n]$/u.test(text3) ? 1 : 0) : 0;
   if (!Number.isSafeInteger(Number(number)) || Number(number) > lines) problem("citation-line-out-of-range", `Cited line ${number} exceeds ${lines} file lines.`);
   const { kind, value } = citation.state;
   if (value.length !== (kind === "sha256" ? 64 : 40)) {
@@ -2325,11 +4014,11 @@ async function run5(options) {
   const target = await resolveTarget(options, { draftOnly: true });
   let report;
   try {
-    report = JSON.parse(await readFile6(options.report, "utf8"));
+    report = JSON.parse(await readFile7(options.report, "utf8"));
   } catch {
     throw new CommandError("failed", [{ code: "invalid-report", message: "Report must be readable JSON.", path: options.report, fix: "Supply a readable research report." }]);
   }
-  const schema = JSON.parse(await readFile6(new URL("../schemas/research-report.json", import.meta.url), "utf8"));
+  const schema = JSON.parse(await readFile7(new URL("../schemas/research-report.json", import.meta.url), "utf8"));
   validateData(schema, report);
   validateIds(report.briefs, "$/briefs");
   const problems = [];
@@ -2355,10 +4044,10 @@ async function run5(options) {
 }
 
 // runtime/scripts/commands/contract-test.ts
-import { readFile as readFile7 } from "node:fs/promises";
+import { readFile as readFile8 } from "node:fs/promises";
 async function readJSON(path) {
   try {
-    return JSON.parse(await readFile7(path, "utf8"));
+    return JSON.parse(await readFile8(path, "utf8"));
   } catch {
     throw new CommandError("failed", [{ code: "invalid-input", message: `Input must be readable JSON: ${path}`, fix: "Supply a readable JSON file.", path: String(path) }]);
   }

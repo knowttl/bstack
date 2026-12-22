@@ -1,12 +1,14 @@
-# Optional mise conventions
+# mise conventions
 
-mise is an optional tool-version and task runner.
-No bstack skill, native command or project requires it.
-This reference owns the portable `mise.toml` profile, the places its pins come from, the invariants that keep a project runnable without mise and the assessment record that `mise check` returns.
+mise is a tool-version and task runner.
+A new bstack project uses it by default to give a fresh clone its exact tools from one command, and such a project is called declared.
+For every other project mise stays optional, and nothing here changes how that project is checked.
+This reference owns the portable `mise.toml` profile, the declared project standard, the places pins come from, the invariants that keep native commands free of mise and the assessment record that `mise check` returns.
 
 ## Contents
 
 - [Ownership](#ownership)
+- [Declared projects](#declared-projects)
 - [The portable profile](#the-portable-profile)
 - [Where pins come from](#where-pins-come-from)
 - [Scaffolding](#scaffolding)
@@ -20,13 +22,47 @@ This reference owns the portable `mise.toml` profile, the places its pins come f
 |---|---|---|
 | Successful run definition (required suites, explicit nonzero exits on missing suites, unexpected skips, missing prerequisites, infrastructure failures, test failures and zero tests executed per required test suite, and existing thresholds; static checks distinct from test suites) | Project repository | Native manifest, `Makefile`, scripts |
 | Full and distinct selective native commands (preserving documented legitimate selective no-impact behaviour separately from full validation) | Project repository | Native manifest, `Makefile`, scripts, or kit `validation` declaration |
-| Optional exact tool pins and task aliases delegating once to existing native commands | Project repository, checked by bstack | Root `mise.toml`, derived from native manifests |
+| Exact tool versions in a declared project | Project repository, checked by `mise check` | Root `mise.toml` and `mise.lock`, with native version files repeating what other tools read |
+| Installing the declared tools and locked libraries for one clone | The person or agent who runs it | `<project>/scripts/setup.sh`, the only script that installs |
+| Putting the declared tools on `PATH` for a host command | Project repository | `<project>/scripts/with-tools.sh`, which never installs |
+| Optional exact tool pins in any other project, and task aliases delegating once to existing native commands | Project repository, checked by bstack | Root `mise.toml`, derived from native manifests |
 | Running the registered command in the intended checkout and trusting its exit status, plus generic execution integrity, timeout, cancellation, scheduling, exact revision, command identity, clean checkout, stale-result safeguards, review, merge controls and failure diagnostics | Task orchestrator, when one manages delivery, otherwise the person running the command | Existing execution and delivery controls; no mise-specific wrapping, approval storage, tool parsing, trust grants, diagnostic scripts or new fallback |
-| Installing mise or host tools | Host owner | Separate approval, never bstack or a task orchestrator |
+| Installing mise or host tools outside `<project>/scripts/setup.sh` | Host owner | Separate approval, never bstack or a task orchestrator |
+
+## Declared projects
+
+A project is declared when its Git index holds a `bin/mise` that is the script `mise generate install-script` writes.
+That file is the marker because a project commits it only to give clones their tools, while `mise.toml` and `mise.lock` also exist in projects that never adopted this standard.
+A hand-written, linked or uncommitted `bin/mise` does not count.
+Pass `--declared` to `mise check` for a project that must follow the standard, which also reports a missing or replaced `bin/mise`.
+Use the flag in the project's own checks and before the first commit, because deleting the committed bootstrap otherwise removes the marker with it.
+
+| File | Role | Source |
+|---|---|---|
+| `mise.toml` | Exact version of every tool the project uses | `mise scaffold` |
+| `mise.lock` | Checksum of each download | `mise lock`, never by hand |
+| `bin/mise` | Downloads one pinned mise, 2026.11.6 or newer | `mise generate install-script`, never by hand |
+| `<project>/scripts/setup.sh` | Checks prerequisites, installs the locked tools and libraries, prints versions and runs a quick check | `mise scaffold` |
+| `<project>/scripts/with-tools.sh` | Runs one command with the declared tools first on `PATH` | `mise scaffold` |
+| `README.md` | Names the prerequisites, the setup command and the quick verification | `mise scaffold` returns a section to adapt |
+
+- `mise check` adds the errors in the [assessment record](#assessment-record) and treats everything outside the profile as an error.
+  Extra tasks with a plain `run` string are allowed.
+- A tool counts as used when a root manifest, version file or library lock belongs to it, or when `.tool-versions` or `packageManager` names it.
+  Manifests and locks are recognised for node, pnpm, yarn, bun, deno, python, uv, poetry, pdm, pipenv, go, rust and ruby.
+  npm needs no pin, because Node supplies it.
+  Nested manifests are not read, so pin the tools of a nested package yourself.
+- A `validate` task may be the verification v2 `full` operation instead of the declared `validation.full` when a `capabilities` task runs the same program, because v2 is registered beside an unchanged v1 command.
+- Run `<project>/scripts/setup.sh` on a fresh clone, or when a host command fails because a tool or library is missing.
+  It is not a step for every worktree, because installed tools are shared.
+- The wrapper uses matching tools already on `PATH`, then the ones mise installed.
+  It finds the mise binary itself and never relies on shims, shell activation or a service's environment, because a shim follows the current folder and may install a tool when it runs.
+- Every script that calls mise sets `MISE_SAFE=1`, because otherwise mise can run code from the project file.
+  A plain `mise.toml` needs no trust decision, so nothing runs `mise trust` or adds a trusted folder.
 
 ## The portable profile
 
-bstack generates only this shape, at the repo root, and only after the owner asks for it.
+bstack generates only this shape, at the repo root, for a new project's tool setup or after the owner asks for it.
 
 ```toml
 [tools]
@@ -55,7 +91,7 @@ run = "pnpm run validate"
 5. `min_version` is allowed and is omitted by default.
 6. Templates, `[env]`, `[settings]`, `[hooks]`, includes, task `depends`, `file`, `tools`, `sources` and `outputs` are outside the profile.
    `sources` and `outputs` matter most: mise skips a task whose outputs look fresh, which could report success without running a check.
-7. `mise.lock` is optional.
+7. `mise.lock` is required in a declared project and optional elsewhere.
    When it is committed, its versions must match `[tools]`.
 
 Keeping the profile free of `[settings]`, `[env]` and `[hooks]` keeps the file declarative and portable.
@@ -78,6 +114,7 @@ A task orchestrator, a system that assigns tasks to agents and runs validation b
   Two different values are a `manifest-conflict`, and bstack never picks one.
 - When only a constraint exists, the owner supplies an exact version in the reviewed plan and bstack checks it against the constraint.
 - When npm has no declaration, it is not pinned, because Node supplies it.
+- In a declared project `mise.toml` is where a version is chosen, and a native file that repeats it must agree.
 - A tool outside this table may be pinned, and it is reported as `unsourced-pin` because bstack cannot check it for drift.
 - mise does not read `.nvmrc`, `go.mod` or `package.json` unless a setting enables it.
   The exact copy in `mise.toml`, checked for drift, avoids depending on that setting.
@@ -87,7 +124,7 @@ A task orchestrator, a system that assigns tasks to agents and runs validation b
 ## Scaffolding
 
 `mise scaffold` renders this profile from a reviewed plan that follows `schemas/mise-plan.json`.
-Run it only after the owner asks for mise.
+Run it for a new project's tool setup, or in an existing repo only after the owner asks for mise.
 
 - The plan names tools and existing native task commands.
   An exact native declaration supplies the version, and the plan supplies one only when the manifests give no exact version.
@@ -97,17 +134,27 @@ Run it only after the owner asks for mise.
 - Assessment errors and the notices `outside-profile`, `additional-config` and `constraint-unreadable` reject the plan.
 - In a repo it writes a change set to scratch, and `apply` makes the reviewed write.
   For a new project, `--workspace` on the scratch scaffold returns the bytes for the `project create` change set.
-- `project create` assesses a change set that includes `mise.toml`, and blocks on assessment errors and on setup or journey commands that call mise.
+- For a new project the plan's `setup` names extra prerequisite commands, the folders that hold a library lock and one quick check.
+  The result then also holds `<project>/scripts/setup.sh`, `<project>/scripts/with-tools.sh` and a README section.
+  Each lock selects an install that cannot change it, such as `npm ci`, `pnpm install --frozen-lockfile` or `uv sync --locked`.
+- `project create` includes the tool setup unless its plan sets `toolSetup` to `"declined"`, and refuses a set that is incomplete, differs from the rendered scripts or fails the declared check.
+  It never runs `<project>/scripts/setup.sh`, because that installs tools.
+- A declined plan may still include `mise.toml`, which `project create` assesses under the optional rules.
 
 ## Portability invariants
 
-- **P1.** Setup, launch, lint, targeted tests, full and selective validation run with mise absent.
+- **P1.** Launch, lint, targeted tests, full and selective validation run without calling mise once `PATH` holds the right tools.
+  In a declared project mise supplies those tools, and any other source of the same versions works too.
+  In every other project setup also runs with mise absent.
 - **P2.** No declared native entry point, or command it reaches, calls `mise`, a mise shim or a path in mise's data directory.
+  Only `<project>/scripts/setup.sh` and `<project>/scripts/with-tools.sh` call mise, and an entry point may use the wrapper to choose `PATH`.
 - **P3.** Kit and manifest `validation` strings stay native and are never prefixed with `mise`.
 - **P4.** Removing `mise.toml` and `mise.lock` changes no native command, test or selection result.
-- **P5.** A repo without `mise.toml` is in state `absent`, and `mise check` exits 0.
+- **P5.** A repo that is not declared and has no `mise.toml` is in state `absent`, and `mise check` exits 0.
+  Its record and exit code are the same as before declared projects existed.
   A project with `mise.toml` keeps the same native command and `kit check` results as one without it.
-- **P6.** bstack never runs `mise install`, `mise use`, `mise trust` or `mise lock`.
+- **P6.** bstack commands never run `mise install`, `mise use`, `mise trust` or `mise lock`, and nothing adds a trusted folder.
+  The creating agent runs `mise lock` and `mise generate install-script` itself, in scratch.
 
 ## Assessment record
 
@@ -133,8 +180,10 @@ The record follows `schemas/mise-assessment.schema.json`, which rejects unknown 
 }
 ```
 
+- `adoption`: `declared` for a declared project, and left out of every other record.
 - `state`: `absent` or `assessed`.
-- `profile`: `portable`, `extended` or null when absent.
+  A declared project is always `assessed`.
+- `profile`: `portable`, `extended` or null when there is no `mise.toml`.
   A config that cannot be parsed is `extended`.
 - Tool `status`: `matched`, `missing`, `drift`, `incompatible`, `conflict`, `unsourced` or `unreadable`.
   `missing` means the pin satisfies every constraint but no native source declares an exact version.
@@ -161,6 +210,16 @@ The record follows `schemas/mise-assessment.schema.json`, which rejects unknown 
 | `constraint-unreadable` | notice | The range syntax is unsupported, so compatibility is unverified |
 | `outside-profile` | notice | The config uses features outside the profile, such as option tables or `[env]` |
 | `additional-config` | notice | Another mise file can change the result, such as `mise.local.toml` or `.mise.toml` |
+
+A declared project adds these, reports `outside-profile` as an error and reports `additional-config` as an error when the file is committed:
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `bootstrap-missing`, `config-missing`, `lock-missing` | error | `bin/mise`, `mise.toml` or `mise.lock` is absent |
+| `bootstrap-invalid` | error | `bin/mise` is not the generated script |
+| `lock-checksum-missing` | error | A lock entry has no checksum although its backend supplies one |
+| `tool-undeclared` | error | A root manifest or library lock uses a tool that `[tools]` does not pin |
+| `lock-checksum-unavailable` | notice | mise records no checksum for this tool's backend, such as `core:rust` or `npm:` |
 
 Errors give exit 1 and notices give exit 0.
 In state `absent`, every finding is a notice.

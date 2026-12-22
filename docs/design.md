@@ -785,7 +785,7 @@ In this section M1 to M6 mean the requirements below, not the decisions of other
 
 | ID | Requirement |
 |---|---|
-| M1 | mise is optional for every project. No bstack skill, command or generated file requires it, and a repo without `mise.toml` is in state `absent` with exit 0 |
+| M1 | Revised 2026-12-22: a declared project uses mise as the source of its tools, and new projects are declared unless the owner declines. mise is optional for every other project, whose `mise check` record and exit code are unchanged. The [declared project amendment](#declared-project-amendment-2026-12-22) owns the difference |
 | M2 | Existing manifests stay authoritative. A pin is an exact copy that `mise check` compares with the declarations in the [reference](../runtime/references/mise.md#where-pins-come-from), and bstack never picks between two conflicting declarations |
 | M3 | Each test suite has one implementation. A task wraps one existing native entry point, `validate` equals the declared `validation.full` byte for byte, and there is no selective task |
 | M4 | `mise check` is read-only. It never starts mise, never runs a hook or task in the config, never installs, trusts or locks anything, and blocks with `changed-input` when an input byte changes during the read |
@@ -804,7 +804,7 @@ Unsupported range syntax is reported as unverified and never as compatible.
 #### Build units
 
 1. PR 1 adds the reference, the pure assessment library, `mise check`, the schema, the bundled parser and the regenerated outputs, and registers AC-133 to AC-136.
-2. PR 2 adds create-only scaffolding of the profile through a reviewed change set, the shared assessment in `project create` and the foundation opt-in question, which defaults to no.
+2. PR 2 adds create-only scaffolding of the profile through a reviewed change set, the shared assessment in `project create` and a foundation opt-in question that the declared project amendment later replaced.
 3. PR 3 (revised 2026-12-16 for repository-owned validation) replaces the earlier bespoke `"mise": { "version": 1 }` kit opt-in and parity/inventory observations with aligned bstack guidance, PR #210 command-traversal audit fixes, reusable native-runner fixtures proving repository-owned validation and optional mise delegation without duplication, and AC-140 and AC-141.
    `kit check` continues to check declared native validation commands without requiring a suite inventory contract.
 
@@ -817,9 +817,9 @@ It writes only to scratch, so an interrupted run leaves no partial file in the r
 Versions come from the exact native declarations, and the plan supplies one only when they give none.
 The notices `outside-profile`, `additional-config` and `constraint-unreadable` block scaffolding, because a generated file must be fully checked.
 Template syntax in a task is reported as `outside-profile` by the shared assessment, because mise expands it and the native route does not.
-`project create` runs the shared assessment only when its change set includes a root `mise.toml`, so a creation plan without it behaves as before.
+A creation plan that declines the tool setup runs the shared assessment only when its change set includes a root `mise.toml`.
 It also blocks a setup or journey command that calls mise, using a static scan whose limits the [contract](command-contract.md#protected-project-creation) states.
-Foundation asks one opt-in question, defaults to no, and runs setup and the first journey natively.
+Foundation includes the tool setup by default and runs the creation plan's setup and first journey natively.
 
 #### Proof for the build
 
@@ -828,6 +828,24 @@ PR 2 registers AC-137 to AC-139 and proves them with fixtures S1 to S7 in `tests
 PR 3 registers AC-140 and AC-141 and proves them with reusable native-runner and optional-mise fixtures in `tests/scripts/repo-owned-validation.test.ts` and `tests/scripts/mise-check.test.ts`.
 Fixture results are fixture evidence only.
 They say nothing about any real host, and the host pilot stays pending.
+
+#### Declared project amendment (2026-12-22)
+
+The maintainer reversed "mise is optional for every project" for projects that a task orchestrator works on, because separate agents and hosts kept resolving different tools and a fresh clone had no single command to obtain them.
+The worked example is NexTrade commit `96ffc5c4c`.
+In this section D1 to D6 mean the decisions below.
+
+| ID | Decision and reason |
+|---|---|
+| D1 | A project is declared by a committed `bin/mise` that is the generated bootstrap, or by `mise check --declared`. `mise.toml` and `mise.lock` cannot be the marker, because projects that never adopted the standard have them. The Git index decides, so a local or ignored file never changes a legacy project's record |
+| D2 | A declared project fails on every departure from the plain profile, because the file must stay readable without a trust decision and give every host the same tools. A checksum that mise cannot supply stays a notice, because the owner has no action to take |
+| D3 | mise supplies tools and stays outside native commands. Only `scripts/setup.sh` and `scripts/with-tools.sh` call it, so validation runs the same with any other source of the same versions |
+| D4 | The wrapper is one fixed script and setup is rendered from three plan fields, so creation can compare both byte for byte instead of judging a hand-written script. The wrapper rejects mise shims, because a shim follows the current folder and can install a tool when it runs |
+| D5 | Creation includes the set by default and accepts an explicit decline. It never runs setup, because bstack commands never install tools, so the first setup run is a separate approved step in a fresh clone |
+| D6 | The verification v2 `full` operation is a valid `validate` task beside an unchanged v1 full command. The earlier byte-for-byte rule would have failed NexTrade for following the v2 contract. The exception needs a `capabilities` task that runs the same program, and applies only to declared projects |
+
+Existing projects are not migrated, and repo-audit reports an unadopted project with a suggestion instead of a failure.
+AC-142 to AC-144 register the behaviour, proven offline in `tests/scripts/mise-declared.test.ts`, `tests/scripts/tool-setup-scripts.test.ts` and `tests/scripts/project.test.ts`.
 
 ## The skill split
 
@@ -2659,6 +2677,9 @@ AC-122 to AC-124 were withdrawn on 2026-12-12 with no-mistakes support.
 139. `project create` with an opted-in `mise.toml` passes setup and its journey natively with mise absent and with a tripwire `mise` that is never called, returns the same fields as before without the opt-in, and blocks before any write when setup or the journey calls mise (S6 and S7).
 140. bstack documents and demonstrates repository-owned validation with a single native suite implementation, optional mise task aliases delegating once without recursion, explicit nonzero exits for missing suites, unexpected skips, missing prerequisites, test failures and zero tests executed per required test suite (including one empty suite beside a passing one), static checks distinct from test suites, intentional test-count reduction accepted without a suite inventory contract or new reporting protocol, and full and selective commands kept distinct with legitimate selective no-impact pruning preserved.
 141. New-project scaffolds and existing projects pass with and without optional mise opt-in (including with mise absent and with a tripwire mise never called), optional mise task aliases run the single native suite once with no duplicate execution and reject false-green empty suites, quoted environment assignments before mise calls fail with native-requires-mise, kit check succeeds on declared native validation without a suite inventory contract, and regenerated managed outputs pass generate-skills.ts --check, generate-contract.ts --check and generate-readme.ts --check.
+142. `mise check` passes a declared project that follows the standard, with and without `--declared`, fails with the file and next step when any one rule is broken, and returns an unchanged record for a legacy project, including one with only `mise.toml` or with `mise.toml` and `mise.lock` (declared project amendment D1, D2 and D6).
+143. `project create` includes the tool setup by default, refuses a plan that neither describes nor declines it and a set that is incomplete, altered or failing the declared check, and never runs setup, while the generated wrapper and setup use matching tools, never install through the wrapper and stop with a clear message (declared project amendment D3 to D5).
+144. repo-audit reports a project as not adopted, declared and passing or declared and failing with the next action, and an unadopted project gets a suggestion (declared project amendment).
 
 Use disposable test repos for changes, board fixtures and deliberate violations.
 Record the agent, model, operating system, dependency versions, commands and outcomes.
@@ -2784,3 +2805,4 @@ Historical entries keep their original decisions and name their current applicat
 | R56, 2026-12-06 | The maintainer approved the `/design` skill proposal with the engineering panel's changes | The [design skill decisions](#design-skill-commissioning-decisions-2026-12-06) record D1 to D5 as amended by C1 to C11 and supersede the planning workflow's choice to keep the design interview outside bstack. U1 records the amendment and adds the public-repo privacy guard; `/design` itself is built in U2 to U4 |
 | R57, 2026-12-15 | The maintainer approved planning and implementation of optional mise support across bstack and its task orchestrator, with separate approval for installs, provisioning, pilots and activation, and no fleet changes | The [optional mise amendment](#optional-mise-amendment-2026-12-15) records M1 to M6. PR 1 builds the conventions, the read-only `mise check` command and its schema, and AC-133 to AC-136 register its fixtures. Build choices: the assessment is a pure function over a path-to-bytes map so later commands share one rule set; the command hashes its inputs before and after the read and blocks on a change; only `smol-toml` 1.9.1 is added, bundled like `yaml`; the shared command traversal in `validation-command.ts` now serves both `kit check` and the assessment, with pnpm and yarn script resolution and all make recipes visited only for the assessment, so `kit check` results are unchanged. PR 2 adds the create-only `mise scaffold`, the `project create` assessment and the foundation opt-in with AC-137 to AC-139. PR 3 stays planned, and every statement about real mise behaviour comes from its documentation and has not been executed |
 | R58, 2026-12-17 | The maintainer approved the move from TLC to Everystate once it matched TLC on the existing models | The [Everystate amendment](#everystate-amendment-2026-12-17) records E1 to E5 and the [parity record](../tests/eval/results/tasks/everystate-parity.md) holds the evidence. Build choices: the checker comes from an exact devDependency so a fresh `npm ci` is the whole setup; its linux-x64 binary is byte-identical to the approved release file; the vendored chart compiler stays unchanged |
+| R59, 2026-12-22 | The maintainer reversed "mise is optional for every project" for projects that a task orchestrator works on, and approved one-command tool setup for new projects and a failing check for projects that adopted it | The [declared project amendment](#declared-project-amendment-2026-12-22) records D1 to D6. Existing projects keep their records and are not migrated |

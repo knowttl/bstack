@@ -5,6 +5,7 @@ import { resolveTarget } from '../lib/repo.ts'
 import { repoFiles, readGit } from '../lib/discovery.ts'
 import { hashBytes } from '../lib/fingerprint.ts'
 import { selectCommand } from '../lib/run.ts'
+import { toolSetupStatus } from '../lib/mise-files.ts'
 import type { SpawnSyncReturns } from 'node:child_process'
 import type { Options } from '../lib/args.ts'
 import type { CommandReturn, Problem } from '../lib/result.ts'
@@ -74,5 +75,5 @@ export async function run(options: Options) {
     }
   }
   return { status: problems.length ? 'blocked' : 'passed', problems,
-    data: { root: target.root, revision, changes, manifests: detected, prerequisites }, inputs: { repo: target.root } } satisfies CommandReturn
+    data: { root: target.root, revision, changes, manifests: detected, prerequisites, toolSetup: await toolSetupStatus(target.root) }, inputs: { repo: target.root } } satisfies CommandReturn
 }

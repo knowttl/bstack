@@ -4,6 +4,14 @@
   "required": ["schemaVersion", "tools", "tasks"],
   "properties": {
     "schemaVersion": { "const": 1 },
+    "setup": {
+      "type": "object", "additionalProperties": false, "required": ["prerequisites", "libraries", "quickCheck"],
+      "properties": {
+        "prerequisites": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]*$" } },
+        "libraries": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^(?:\\.|(?!\\.\\.?(?:/|$))[^/\\u0000-\\u001f\\\\]+(?:/(?!\\.\\.?(?:/|$))[^/\\u0000-\\u001f\\\\]+)*)$" } },
+        "quickCheck": { "type": "string", "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]+$" }
+      }
+    },
     "tools": {
       "type": "array",
       "items": {

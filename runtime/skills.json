@@ -2,7 +2,7 @@
   "repo-audit": {
     "commands": ["inspect", "inventory", "history", "scorecard", "cite-check", "contract-test"],
     "schemas": ["contract-test.json", "research-report.json"],
-    "assets": [],
+    "assets": ["smol-toml-LICENSE.txt"],
     "references": []
   },
   "verification": {
@@ -15,7 +15,7 @@
       "kit-plan.json", "mise-assessment.schema.json", "mise-plan.json", "probe-record.json", "probe-spec.json", "project.schema.json", "resume-state.schema.json",
       "validation-evidence.schema.json", "verification-v2.schema.json"
     ],
-    "assets": ["map-coverage.mjs", "smol-toml-LICENSE.txt"],
+    "assets": ["map-coverage.mjs", "mise/setup.sh", "mise/with-tools.sh", "smol-toml-LICENSE.txt"],
     "references": [
       "agents-pointer.md", "writing.md", "testing.md", "mutation-pruning.md", "mise.md",
       "principles/attack-the-premise.md",
@@ -68,7 +68,7 @@
       "change-set.schema.json", "check-plan.json", "evidence.schema.json", "findings.schema.json", "mise-assessment.schema.json", "mise-plan.json",
       "project-create.json", "resume-state.schema.json"
     ],
-    "assets": ["smol-toml-LICENSE.txt"],
+    "assets": ["mise/setup.sh", "mise/with-tools.sh", "smol-toml-LICENSE.txt"],
     "references": ["grilling.md", "agents-pointer.md", "writing.md", "mise.md"]
   },
   "maintenance": {

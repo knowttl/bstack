@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { resolveTarget } from '../lib/repo.ts'
 import { resolveFilePath } from '../lib/paths.ts'
@@ -8,11 +8,14 @@ import { createScratch } from '../lib/scratch.ts'
 import { canonicalJSON, hashBytes } from '../lib/fingerprint.ts'
 import { exactDiff } from '../lib/proposed-edit.ts'
 import { CommandError } from '../lib/result.ts'
-import { scaffoldMise } from '../lib/mise.ts'
+import { installerProblem, scaffoldMise } from '../lib/mise.ts'
+import { libraryFiles, readWrapper, renderReadme, renderSetup, setupFile, wrapperFile } from '../lib/mise-setup.ts'
+import { repoFiles } from '../lib/discovery.ts'
 import { readMiseFiles, requireUnchangedMiseFiles } from '../lib/mise-files.ts'
 import { validateData } from '../lib/schema.ts'
 import schema from '../../schemas/mise-plan.json' with { type: 'json' }
 import type { MisePlan } from '../lib/mise.ts'
+import type { ToolSetup } from '../lib/mise-setup.ts'
 import type { Options } from '../lib/args.ts'
 import type { CommandReturn } from '../lib/result.ts'
 
@@ -28,16 +31,28 @@ async function readPlan(file: string): Promise<MisePlan> {
   return plan
 }
 
+async function scaffoldSetup(root: string, setup: ToolSetup) {
+  const files = new Map<string, string>()
+  for (const file of await repoFiles(root)) if ([...libraryFiles, 'Makefile'].includes(basename(file))) files.set(file, await readFile(await resolveFilePath(root, file), 'utf8'))
+  const problem = installerProblem({ executable: 'sh', args: ['-c', setup.quickCheck], cwd: '.' }, files, '$/setup/quickCheck')
+  if (problem) throw new CommandError('failed', [problem])
+  return { readme: renderReadme(setup), files: [[setupFile, renderSetup(files, setup)], [wrapperFile, readWrapper()]].map(([path, content]) => ({ path, content, sha256: hashBytes(content) })) }
+}
+
 export async function run(options: Options<'plan'>) {
   if (!options.plan) throw new CommandError('usage-error', [{ code: 'missing-plan', message: '--plan is required.', fix: 'Supply a mise plan following schemas/mise-plan.json.' }])
   const target = await resolveTarget(options, { draftOnly: true })
   const plan = await readPlan(options.plan)
+  if (plan.setup && target.mode !== 'workspace') {
+    throw new CommandError('failed', [{ code: 'setup-workspace-only', path: '$/setup', message: 'The tool setup scripts are rendered only for a new project.', fix: 'Use --workspace on the scratch scaffold, or remove setup from the plan.' }])
+  }
   const resolvedPath = await resolveFilePath(target.root, path)
   const files = await readMiseFiles(target.root)
   const { content, assessment, unchanged } = scaffoldMise(files, plan)
   await requireUnchangedMiseFiles(target.root, files)
+  const setup = plan.setup ? { setup: await scaffoldSetup(target.root, plan.setup) } : {}
   const inputs = { target, plan: options.plan }
-  const rendered = { content, sha256: hashBytes(content), assessment }
+  const rendered = { content, sha256: hashBytes(content), assessment, ...setup }
   if (unchanged || target.mode === 'workspace') {
     return { inputs, data: { outcome: unchanged ? 'unchanged' : 'rendered', path: null, planDigest: null, files: [], diff: unchanged ? '' : exactDiff(path, null, content), ...rendered } } satisfies CommandReturn
   }
