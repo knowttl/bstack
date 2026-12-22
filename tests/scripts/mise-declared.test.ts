@@ -58,7 +58,8 @@ const broken: [string, Record<string, string | null>, string, RegExp][] = [
   ['a template in an extra task', { 'mise.toml': toml(node, '[tasks.docs]\nrun = "node {{ env.HOME }}/docs.mjs"\n') }, 'error outside-profile mise.toml /tasks/docs/run', /Remove \/tasks\/docs\/run/],
   ['an extra task with dependencies', { 'mise.toml': toml(node, '[tasks.docs]\nrun = "npm run docs"\ndepends = ["test"]\n') }, 'error outside-profile mise.toml /tasks/docs/depends', /Remove \/tasks\/docs\/depends/],
   ['another committed mise config', { '.mise.toml': '' }, 'error additional-config .mise.toml -', /git rm --cached \.mise\.toml/],
-  ['a validation command that calls mise', { 'package.json': JSON.stringify({ scripts: { test: 'node --test', docs: 'node docs.mjs', all: 'bin/mise run test' }, validation: { full: 'npm run all' } }) }, 'error native-requires-mise package.json /validation/full', /native command/]
+  ['a validation command that calls mise', { 'package.json': JSON.stringify({ scripts: { test: 'node --test', docs: 'node docs.mjs', all: 'bin/mise run test' }, validation: { full: 'npm run all' } }) }, 'error native-requires-mise package.json /validation/full', /native command/],
+  ['a validation command that runs the bootstrap through a shell', { 'package.json': JSON.stringify({ scripts: { test: 'node --test', docs: 'node docs.mjs', all: 'bash -e bin/mise run test' }, validation: { full: 'npm run all' } }) }, 'error native-requires-mise package.json /validation/full', /native command/]
 ]
 
 for (const [name, changes, expected, fix] of broken) {

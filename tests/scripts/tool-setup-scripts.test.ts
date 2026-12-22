@@ -167,3 +167,61 @@ test('the README section says when to run setup and never asks for it in every w
   for (const text of ['./scripts/setup.sh', './scripts/with-tools.sh --check', '`docker`', 'on a fresh clone, or when a host command fails because a tool or library is missing']) assert.ok(readme.includes(text), text)
   assert.doesNotMatch(readme, /worktree/)
 })
+
+test('mise scaffold rejects every spelling of a quick check that runs setup again', async t => {
+  const packageWith = (all: string) => ({ 'package.json': JSON.stringify({ name: 'fixture', version: '1.0.0', scripts: { test: 'node --test', all } }) })
+  const context = await project(t)
+  const plan = join(context.directory, 'again.json')
+  for (const [quickCheck, files] of [
+    ['scripts/setup.sh'],
+    ['./scripts/setup.sh --again'],
+    ['bash -e scripts/setup.sh'],
+    ['bash -eu -o pipefail scripts/setup.sh'],
+    ['bash -euo pipefail scripts/setup.sh'],
+    ['bash --norc -- scripts/setup.sh'],
+    ['bash scripts/setup.sh -c later'],
+    ['bash < scripts/setup.sh'],
+    ['env FOO=1 bash scripts/setup.sh'],
+    ['env -S "bash -e scripts/setup.sh"'],
+    ['env -C scripts bash setup.sh'],
+    ['FOO="a b" scripts/setup.sh'],
+    ['timeout -k 5 60 nice -n 5 bash -x scripts/setup.sh'],
+    ["bash -ec 'npm test && bash -e scripts/setup.sh'"],
+    ['npm test; bash scripts/setup.sh'],
+    ['npm test || (bash scripts/setup.sh)'],
+    ['if true; then . scripts/setup.sh; fi'],
+    ['source ./scripts/setup.sh'],
+    ['echo "$(bash scripts/setup.sh)"'],
+    ['"$PWD/scripts/setup.sh"'],
+    ['cd scripts && ./setup.sh'],
+    ['scripts/with-tools.sh bash -e scripts/setup.sh'],
+    ['npm run all', packageWith('bash -e scripts/setup.sh')],
+    ['bash bin/mise install']
+  ] as [string, Record<string, string>?][]) {
+    await writeFiles(context.repo, { 'package.json': declaredFiles['package.json'], ...files })
+    await writeFile(plan, JSON.stringify({ schemaVersion: 1, tools: [{ name: 'node' }], tasks: [{ name: 'test', run: 'npm test' }], setup: { ...plain, quickCheck } }))
+    const result = runSkill('foundation', ['mise', 'scaffold', '--workspace', context.repo, '--plan', plan])
+    assert.deepEqual([result.exit, result.problems.map((problem: { code: string }) => problem.code)], [1, ['native-requires-mise']], quickCheck)
+  }
+})
+
+test('mise scaffold accepts a quick check that only resembles the setup script', async t => {
+  const context = await project(t)
+  const plan = join(context.directory, 'similar.json')
+  for (const quickCheck of [
+    'my-scripts/setup.sh',
+    'bash -e my-scripts/setup.sh',
+    'web/scripts/setup.sh',
+    'scripts/setup.sh.test',
+    'bash scripts/check.sh scripts/setup.sh',
+    'bash -c "npm test" scripts/setup.sh',
+    'shellcheck scripts/setup.sh',
+    'echo "bash scripts/setup.sh"',
+    'cd web && scripts/setup.sh',
+    'scripts/with-tools.sh npm test'
+  ]) {
+    await writeFile(plan, JSON.stringify({ schemaVersion: 1, tools: [{ name: 'node' }], tasks: [{ name: 'test', run: 'npm test' }], setup: { ...plain, quickCheck } }))
+    const result = runSkill('foundation', ['mise', 'scaffold', '--workspace', context.repo, '--plan', plan])
+    assert.deepEqual([result.exit, result.problems], [0, []], quickCheck)
+  }
+})

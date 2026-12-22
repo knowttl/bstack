@@ -468,11 +468,18 @@ test('a plan that declines the tool setup cannot include its bootstrap', async t
   assert.deepEqual(execute(context).problems.map((problem: { code: string }) => problem.code), ['tool-setup-conflict'])
 })
 
-test('creation never runs the setup script, because it installs tools', async t => {
-  const context = await withToolSetup(t)
-  context.plan.setupCommands.push({ ...context.plan.journeyCommand, id: 'setup', executable: 'bash', args: ['scripts/setup.sh'] })
-  await save(context)
-  const result = execute(context)
-  assert.deepEqual(result.problems.map((problem: { code: string; path: string }) => [problem.code, problem.path]), [['native-requires-mise', '$/commands/setup']])
-  await assert.rejects(stat(context.destination), { code: 'ENOENT' })
-})
+for (const [name, executable, args, cwd] of [
+  ['directly', 'bash', ['scripts/setup.sh'], '.'],
+  ['behind shell options', 'bash', ['-e', '-o', 'pipefail', 'scripts/setup.sh'], '.'],
+  ['behind env', 'env', ['FOO=a b', 'bash', 'scripts/setup.sh'], '.'],
+  ['from its own folder', 'bash', ['setup.sh'], 'scripts']
+] as [string, string, string[], string][]) {
+  test(`creation never runs the setup script ${name}, because it installs tools`, async t => {
+    const context = await withToolSetup(t)
+    context.plan.setupCommands.push({ ...context.plan.journeyCommand, id: 'setup', executable, args, cwd })
+    await save(context)
+    const result = execute(context)
+    assert.deepEqual(result.problems.map((problem: { code: string; path: string }) => [problem.code, problem.path]), [['native-requires-mise', '$/commands/setup']])
+    await assert.rejects(stat(context.destination), { code: 'ENOENT' })
+  })
+}
