@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
@@ -96,4 +96,29 @@ test('scorecard passes with no rung and a limitation when the repo has no ledger
   assert.equal(result.data.ledger, null)
   assert.deepEqual(result.data.principles.map((row: { rung: string | null; proven: boolean }) => [row.rung, row.proven]), Array(5).fill([null, false]))
   assert.deepEqual(result.data.limitations, ['No constraint ledger at .bstack/constraints.json, so no rung is recorded.'])
+})
+
+test('verification correct mode documents high-precision standing directions and escalation boundaries', async () => {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../skills/verification')
+  const [skill, constraintsRef] = await Promise.all([
+    readFile(join(root, 'SKILL.md'), 'utf8'),
+    readFile(join(root, 'references/constraints.md'), 'utf8')
+  ])
+  assert.match(constraintsRef, /^## Standing directions and high-precision rules$/m)
+  assert.match(constraintsRef, /precision over recall/i)
+  assert.match(constraintsRef, /Escalation boundary/)
+  assert.match(constraintsRef, /Negative counter-example/)
+  assert.match(skill, /standing direction/i)
+  assert.match(skill, /precision over recall/i)
+})
+
+test('fix-root-causes and testing P6 require locking bug and edge-case fixes at the earliest cheap layer', async () => {
+  const skillsRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../skills')
+  const [fixRootCauses, testingRef] = await Promise.all([
+    readFile(join(skillsRoot, 'bstack-mode/references/principles/fix-root-causes.md'), 'utf8'),
+    readFile(join(skillsRoot, 'verification/references/testing.md'), 'utf8')
+  ])
+  assert.match(fixRootCauses, /earliest cheap layer/i)
+  assert.match(fixRootCauses, /fast offline regression test/i)
+  assert.match(testingRef, /earliest cheap layer/i)
 })

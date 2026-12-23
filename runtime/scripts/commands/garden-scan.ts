@@ -8,6 +8,7 @@ import { resolveFilePath } from '../lib/paths.ts'
 import { validateData } from '../lib/schema.ts'
 import schema from '../../schemas/project.schema.json' with { type: 'json' }
 import { buildUnits } from '../lib/garden-units.ts'
+import { isPatchSubject, resolveSince } from '../lib/history-window.ts'
 import { CommandError } from '../lib/result.ts'
 import type { Options } from '../lib/args.ts'
 import type { CommandReturn } from '../lib/result.ts'
@@ -17,12 +18,12 @@ type Finding = { class: string; ref: string; note?: string; source: 'repo' | 'ex
 const routes: Record<string, string> = {
   revert: '/verification correct', workaround: '/verification correct', 'flaky-test': '/verification correct',
   'review-comment': '/verification correct', 'exception-landed': '/verification correct',
-  'god-file': '/architecture', boundary: '/architecture',
+  'god-file': '/architecture', boundary: '/architecture', 'patch-churn': '/architecture',
   'skipped-test': '/maintenance sweep', todo: '/maintenance sweep', 'test-map-gap': '/maintenance sweep',
   'review-limit-hold': '/verification correct', 'retired-local-check-failure': '/maintenance sweep',
   'pr-head-mismatch-race': '/verification correct', 'merge-conflict': '/verification correct'
 }
-const highSeverity = new Set(['revert', 'exception-landed', 'boundary'])
+const highSeverity = new Set(['revert', 'exception-landed', 'boundary', 'patch-churn'])
 const godFileLines = 500
 const evidenceLimit = 10
 const code = /\.(?:[cm]?[jt]sx?|py|go|rb|rs|java|kt|cs|php|swift)$/
@@ -117,16 +118,45 @@ function goHelperSkip(lines: string[], index: number) {
   return blocks.slice(1).some(Boolean)
 }
 
-function repoFindings(root: string, limitations: string[]) {
+function repoFindings(root: string, tracked: Set<string>, generatedFiles: Set<string>, sinceArg: string | null, limitations: string[]) {
   const found: Finding[] = []
   const add = (name: string, ref: string, note: string) => found.push({ class: name, ref, note, source: 'repo' })
-  const log = readGit(root, ['log', '--format=%H%x1f%s'])
+  const log = readGit(root, ['log', '--format=%x00%H%x1f%s%x00', '--name-only', '-z', '--diff-merges=first-parent', ...(sinceArg ? [`--since=${sinceArg}`] : [])])
   if (log.status === 0) {
-    for (const line of log.stdout.split('\n').filter(Boolean)) {
-      const [sha, subject] = line.split('\x1f')
-      if (/^revert\b/i.test(subject)) add('revert', `commit:${sha}`, subject)
+    const patchCounts = new Map<string, { count: number; latestSha: string; latestSubject: string }>()
+    let currentSha = ''
+    let currentSubject = ''
+    let currentIsPatch = false
+    let currentSeen = new Set<string>()
+    for (const token of log.stdout.split('\0')) {
+      if (!token) continue
+      const sep = token.indexOf('\x1f')
+      if (sep >= 0) {
+        const sha = token.slice(0, sep).trim()
+        if (/^[a-f0-9]{40,64}$/u.test(sha)) {
+          currentSha = sha
+          currentSubject = token.slice(sep + 1).replace(/[\r\n]+/g, ' ').trim()
+          currentIsPatch = isPatchSubject(currentSubject)
+          currentSeen = new Set<string>()
+          if (/^revert\b/i.test(currentSubject)) add('revert', `commit:${currentSha}`, currentSubject)
+          continue
+        }
+      }
+      const path = token.replace(/^[\r\n]+/, '')
+      if (!currentIsPatch || !path || currentSeen.has(path)) continue
+      currentSeen.add(path)
+      if (!tracked.has(path) || generatedFiles.has(path) || !code.test(path) || testFile.test(path) || vendored.test(path)) continue
+      const existing = patchCounts.get(path)
+      if (existing) existing.count++
+      else patchCounts.set(path, { count: 1, latestSha: currentSha, latestSubject: currentSubject })
     }
-  } else limitations.push('Git history is unreadable, so reverts were not mined.')
+    const hotspots = [...patchCounts.entries()]
+      .filter(([, info]) => info.count >= 2)
+      .sort(([, a], [, b]) => b.count - a.count)
+    for (const [path, info] of hotspots) {
+      add('patch-churn', `${path}:1`, `${info.count} patch commits (latest: ${info.latestSha.slice(0, 7)} ${info.latestSubject})`)
+    }
+  } else limitations.push('Git history is unreadable, so reverts and patch-churn hotspots were not mined.')
   return found
 }
 
@@ -154,11 +184,12 @@ async function treeFindings(root: string, paths: string[], imports: Awaited<Retu
   const { tested, testedFiles } = imports
   const goTested = new Set(paths.filter(path => path.endsWith('_test.go')).map(path => dirname(path)))
   const godFiles: { ref: string, count: number }[] = []
+  const generatedFiles = new Set<string>()
   for (const path of paths) {
     const bytes = await readFile(join(root, path)).catch(() => null)
     if (!bytes || bytes.length > 2_000_000 || bytes.includes(0)) continue
     const lines = bytes.toString('utf8').split('\n')
-    if (generated.test(lines.slice(0, 3).join('\n'))) continue
+    if (generated.test(lines.slice(0, 3).join('\n'))) { generatedFiles.add(path); continue }
     const isTest = testFile.test(path)
     let open = ''
     const python = path.endsWith('.py')
@@ -184,6 +215,7 @@ async function treeFindings(root: string, paths: string[], imports: Awaited<Retu
     if (!isTest && !goPackageTested && !exempt && tested.size && !tested.has(stem(path)) && !testedFiles.has(path)) add('test-map-gap', `${path}:1`, 'No test file names this module.')
   }
   for (const { ref, count } of godFiles.sort((a, b) => b.count - a.count)) add('god-file', ref, `${count} lines, over ${godFileLines}`)
+  return generatedFiles
 }
 
 async function extraFindings(file: string) {
@@ -199,14 +231,16 @@ async function extraFindings(file: string) {
   })
 }
 
-export async function run(options: Options<'extra-signals'>) {
+export async function run(options: Options<'extra-signals' | 'since'>) {
+  const sinceArg = options.since ? resolveSince(options.since) : null
   const target = await resolveTarget(options)
   const limitations = ['PR review comments, flaky runs and boundary violations are not mined locally; pass them through --extra-signals.']
-  const local = repoFindings(target.root, limitations)
   const listed = readGit(target.root, ['ls-files', '-z'])
   const tracked = listed.status === 0 ? listed.stdout.split('\0').filter(Boolean) : []
   const imports = await testImports(target.root, tracked)
-  await treeFindings(target.root, tracked, imports, local, await loadGardenSettings(target.root))
+  const treeFound: Finding[] = []
+  const generatedFiles = await treeFindings(target.root, tracked, imports, treeFound, await loadGardenSettings(target.root))
+  const local = [...repoFindings(target.root, new Set(tracked), generatedFiles, sinceArg, limitations), ...treeFound]
   const extra = options['extra-signals'] ? await extraFindings(options['extra-signals']) : []
   const seen = new Set<string>()
   const groups = new Map<string, Finding[]>()
@@ -225,6 +259,6 @@ export async function run(options: Options<'extra-signals'>) {
   const belowThreshold = ranked.filter(([, findings]) => findings.length < 2).map(group => ({ ...summary(group), highSeverity: highSeverity.has(group[0]) }))
   return {
     data: { status: clusters.length ? 'action' : 'no-action', root: target.root, clusters, units, belowThreshold, limitations },
-    inputs: { repo: target.root, ...options['extra-signals'] ? { extraSignals: options['extra-signals'] } : {} }
+    inputs: { repo: target.root, ...(options.since ? { since: options.since } : {}), ...options['extra-signals'] ? { extraSignals: options['extra-signals'] } : {} }
   } satisfies CommandReturn
 }

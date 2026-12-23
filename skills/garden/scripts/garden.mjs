@@ -554,6 +554,7 @@ var testStem = (path) => basename(path).replace(/\.[^.]+$/, "").replace(/[._-](?
 var fileOf = (ref) => /^commit:/.test(ref) ? void 0 : ref.replace(/:\d+$/, "");
 var proofs = {
   "god-file": { before: "Record the public exports, the line count and the passing result of every test that names these files.", after: "The same exports and passing tests remain, and no file in scope is over the god-file limit when the scan is rerun." },
+  "patch-churn": { before: "Record the repeated patch commits touching these files, their shared root cause and the passing behaviour tests that pin their public contracts.", after: "The structural boundary, type or invariant prevents the whole patch class, its proof check fails on the old mistake and passes on clean code, and the pinned tests still pass." },
   "skipped-test": { before: "Record each skipped test and the reason it was skipped.", after: "Each skip is either removed with the test passing or deleted with its reason recorded, and the scan no longer lists it." },
   "test-map-gap": { before: "Record that no test file names each file in scope.", after: "A behaviour test names each file and fails when the behaviour changes, and the scan no longer lists the gap." },
   todo: { before: "Record each marker and the behaviour it defers.", after: "Each marker is resolved or tracked outside the code, and the scan no longer lists it." },
@@ -619,6 +620,35 @@ function buildUnits(groups, tracked, manifest, imports) {
   return units;
 }
 
+// runtime/scripts/lib/history-window.ts
+var patchSubject = /^(?:(?:fix|hotfix|bugfix|patch)(?:\([^)]*\))?!?:\s|(?:fix(?:e[ds])?|hotfix|bugfix|patch(?:ed)?|revert(?:ed)?)\b)/i;
+var compactDuration = /^(\d+)([hdwm])$/i;
+var unitNames = { h: "hours", d: "days", w: "weeks", m: "months" };
+function isPatchSubject(subject) {
+  return patchSubject.test(subject.trim());
+}
+function resolveSince(raw) {
+  const value = raw.trim();
+  if (!value || value.startsWith("-") || /[\0\r\n]/.test(value)) {
+    throw new CommandError("usage-error", [{
+      code: "invalid-since",
+      message: "Expected a non-empty date or duration for --since.",
+      fix: 'Use a duration such as --since 7d, --since "1 week ago" or an ISO date such as --since 2026-12-16.'
+    }]);
+  }
+  const match = compactDuration.exec(value);
+  if (!match) return value;
+  const amount = Number(match[1]);
+  if (!Number.isSafeInteger(amount) || amount < 1) {
+    throw new CommandError("usage-error", [{
+      code: "invalid-since",
+      message: "Duration for --since must be a positive integer.",
+      fix: "Use a positive duration such as --since 7d or --since 2w."
+    }]);
+  }
+  return `${amount} ${unitNames[match[2].toLowerCase()]} ago`;
+}
+
 // runtime/scripts/commands/garden-scan.ts
 var routes = {
   revert: "/verification correct",
@@ -628,6 +658,7 @@ var routes = {
   "exception-landed": "/verification correct",
   "god-file": "/architecture",
   boundary: "/architecture",
+  "patch-churn": "/architecture",
   "skipped-test": "/maintenance sweep",
   todo: "/maintenance sweep",
   "test-map-gap": "/maintenance sweep",
@@ -636,7 +667,7 @@ var routes = {
   "pr-head-mismatch-race": "/verification correct",
   "merge-conflict": "/verification correct"
 };
-var highSeverity = /* @__PURE__ */ new Set(["revert", "exception-landed", "boundary"]);
+var highSeverity = /* @__PURE__ */ new Set(["revert", "exception-landed", "boundary", "patch-churn"]);
 var godFileLines = 500;
 var evidenceLimit = 10;
 var code = /\.(?:[cm]?[jt]sx?|py|go|rb|rs|java|kt|cs|php|swift)$/;
@@ -741,16 +772,43 @@ function goHelperSkip(lines, index) {
   }
   return blocks.slice(1).some(Boolean);
 }
-function repoFindings(root, limitations) {
+function repoFindings(root, tracked, generatedFiles, sinceArg, limitations) {
   const found = [];
   const add = (name, ref, note) => found.push({ class: name, ref, note, source: "repo" });
-  const log = readGit(root, ["log", "--format=%H%x1f%s"]);
+  const log = readGit(root, ["log", "--format=%x00%H%x1f%s%x00", "--name-only", "-z", "--diff-merges=first-parent", ...sinceArg ? [`--since=${sinceArg}`] : []]);
   if (log.status === 0) {
-    for (const line of log.stdout.split("\n").filter(Boolean)) {
-      const [sha, subject] = line.split("");
-      if (/^revert\b/i.test(subject)) add("revert", `commit:${sha}`, subject);
+    const patchCounts = /* @__PURE__ */ new Map();
+    let currentSha = "";
+    let currentSubject = "";
+    let currentIsPatch = false;
+    let currentSeen = /* @__PURE__ */ new Set();
+    for (const token of log.stdout.split("\0")) {
+      if (!token) continue;
+      const sep2 = token.indexOf("");
+      if (sep2 >= 0) {
+        const sha = token.slice(0, sep2).trim();
+        if (/^[a-f0-9]{40,64}$/u.test(sha)) {
+          currentSha = sha;
+          currentSubject = token.slice(sep2 + 1).replace(/[\r\n]+/g, " ").trim();
+          currentIsPatch = isPatchSubject(currentSubject);
+          currentSeen = /* @__PURE__ */ new Set();
+          if (/^revert\b/i.test(currentSubject)) add("revert", `commit:${currentSha}`, currentSubject);
+          continue;
+        }
+      }
+      const path = token.replace(/^[\r\n]+/, "");
+      if (!currentIsPatch || !path || currentSeen.has(path)) continue;
+      currentSeen.add(path);
+      if (!tracked.has(path) || generatedFiles.has(path) || !code.test(path) || testFile.test(path) || vendored.test(path)) continue;
+      const existing = patchCounts.get(path);
+      if (existing) existing.count++;
+      else patchCounts.set(path, { count: 1, latestSha: currentSha, latestSubject: currentSubject });
     }
-  } else limitations.push("Git history is unreadable, so reverts were not mined.");
+    const hotspots = [...patchCounts.entries()].filter(([, info]) => info.count >= 2).sort(([, a], [, b]) => b.count - a.count);
+    for (const [path, info] of hotspots) {
+      add("patch-churn", `${path}:1`, `${info.count} patch commits (latest: ${info.latestSha.slice(0, 7)} ${info.latestSubject})`);
+    }
+  } else limitations.push("Git history is unreadable, so reverts and patch-churn hotspots were not mined.");
   return found;
 }
 async function testImports(root, paths) {
@@ -776,11 +834,15 @@ async function treeFindings(root, paths, imports, found, settings) {
   const { tested, testedFiles } = imports;
   const goTested = new Set(paths.filter((path) => path.endsWith("_test.go")).map((path) => dirname3(path)));
   const godFiles = [];
+  const generatedFiles = /* @__PURE__ */ new Set();
   for (const path of paths) {
     const bytes = await readFile(join2(root, path)).catch(() => null);
     if (!bytes || bytes.length > 2e6 || bytes.includes(0)) continue;
     const lines = bytes.toString("utf8").split("\n");
-    if (generated.test(lines.slice(0, 3).join("\n"))) continue;
+    if (generated.test(lines.slice(0, 3).join("\n"))) {
+      generatedFiles.add(path);
+      continue;
+    }
     const isTest = testFile.test(path);
     let open = "";
     const python = path.endsWith(".py");
@@ -806,6 +868,7 @@ async function treeFindings(root, paths, imports, found, settings) {
     if (!isTest && !goPackageTested && !exempt && tested.size && !tested.has(stem(path)) && !testedFiles.has(path)) add("test-map-gap", `${path}:1`, "No test file names this module.");
   }
   for (const { ref, count } of godFiles.sort((a, b) => b.count - a.count)) add("god-file", ref, `${count} lines, over ${godFileLines}`);
+  return generatedFiles;
 }
 async function extraFindings(file) {
   const invalid = (message) => new CommandError("usage-error", [{
@@ -828,13 +891,15 @@ async function extraFindings(file) {
   });
 }
 async function run(options) {
+  const sinceArg = options.since ? resolveSince(options.since) : null;
   const target = await resolveTarget(options);
   const limitations = ["PR review comments, flaky runs and boundary violations are not mined locally; pass them through --extra-signals."];
-  const local = repoFindings(target.root, limitations);
   const listed = readGit(target.root, ["ls-files", "-z"]);
   const tracked = listed.status === 0 ? listed.stdout.split("\0").filter(Boolean) : [];
   const imports = await testImports(target.root, tracked);
-  await treeFindings(target.root, tracked, imports, local, await loadGardenSettings(target.root));
+  const treeFound = [];
+  const generatedFiles = await treeFindings(target.root, tracked, imports, treeFound, await loadGardenSettings(target.root));
+  const local = [...repoFindings(target.root, new Set(tracked), generatedFiles, sinceArg, limitations), ...treeFound];
   const extra = options["extra-signals"] ? await extraFindings(options["extra-signals"]) : [];
   const seen = /* @__PURE__ */ new Set();
   const groups = /* @__PURE__ */ new Map();
@@ -855,13 +920,13 @@ async function run(options) {
   const belowThreshold = ranked.filter(([, findings]) => findings.length < 2).map((group) => ({ ...summary(group), highSeverity: highSeverity.has(group[0]) }));
   return {
     data: { status: clusters.length ? "action" : "no-action", root: target.root, clusters, units, belowThreshold, limitations },
-    inputs: { repo: target.root, ...options["extra-signals"] ? { extraSignals: options["extra-signals"] } : {} }
+    inputs: { repo: target.root, ...options.since ? { since: options.since } : {}, ...options["extra-signals"] ? { extraSignals: options["extra-signals"] } : {} }
   };
 }
 
 // runtime/scripts/runtime/scripts/garden.mjs
 var skillCommands = {
-  "scan": { options: ["extra-signals"], help: 'Mine this repo for recurring weeds and cluster the ones seen twice or more, without writes.\nUsage: garden.mjs scan --repo <path> [--extra-signals <file>] [--json]\nMines revert commits, workaround and to-do comment markers, skipped tests, files over 500 lines and code files no test file names. --extra-signals merges {"findings":[{"class","ref","note"}]} from outside the repo, dropping any class and ref already found locally. Each class seen twice or more becomes a cluster with its count, routing target, up to 10 cited path:line or commit:<sha> refs and a bounded PR unit; the rest are listed below threshold, with reverts, landed exceptions and boundary violations flagged high severity. data.status is no-action when nothing recurs.', run }
+  "scan": { options: ["extra-signals", "since"], help: 'Mine this repo for recurring weeds and cluster the ones seen twice or more, without writes.\nUsage: garden.mjs scan --repo <path> [--since <duration-or-date>] [--extra-signals <file>] [--json]\nMines revert commits, repeated patch-churn code files (two or more fix, hotfix, bugfix, patch or revert commits), workaround and to-do comment markers, skipped tests, files over 500 lines and code files no test file names. --since limits git history mining (reverts and patch-churn) to a time window such as 7d or 2026-12-16. --extra-signals merges {"findings":[{"class","ref","note"}]} from outside the repo, dropping any class and ref already found locally. Each class seen twice or more becomes a cluster with its count, routing target, up to 10 cited path:line or commit:<sha> refs and a bounded PR unit; the rest are listed below threshold, with reverts, patch-churn, landed exceptions and boundary violations flagged high severity. data.status is no-action when nothing recurs.', run }
 };
 async function main(argv = process.argv.slice(2)) {
   await dispatch(argv, "garden", skillCommands);

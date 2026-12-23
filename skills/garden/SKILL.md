@@ -12,7 +12,7 @@ The target is any existing Git repo, passed as `--repo`; garden needs only Git a
 
 Garden finds the weeds a repo keeps growing, plus dead code, needless complexity and polish work on request, and hands each one to the skill that owns the fix as disjoint units that can be fixed in parallel.
 A pattern counts only once it has happened twice; a one-off is not a pattern.
-It fixes nothing itself and writes nothing to the target: `/verification correct` turns a repeated mistake into a proven check, `/architecture` splits god files and enforces boundaries, and `/maintenance sweep` handles drift, skipped tests and test-map hygiene.
+It fixes nothing itself and writes nothing to the target: `/verification correct` turns a repeated mistake or choice into a proven check or standing direction, `/architecture` splits god files, investigates `patch-churn` hotspots and enforces boundaries, and `/maintenance sweep` handles drift, skipped tests and test-map hygiene.
 When nothing recurs, say so and stop: a quiet run is a good result, not a reason to look harder.
 
 ## Checklist
@@ -26,9 +26,9 @@ Copy this checklist and tick a step only when its Done when criterion is met.
 
 ### Step 1: Scan
 
-Run `node scripts/garden.mjs scan --repo <target> --json`.
+Run `node scripts/garden.mjs scan --repo <target> --json` (adding `--since <duration-or-date>`, such as `--since 7d`, when the user asks to inspect a recent window like the past week).
 When the user or a coordinator supplies findings from outside the repo, such as review comments or a cross-task feed, add `--extra-signals <file>`; the command drops any finding the repo already shows.
-When `data.status` is `no-action`, report that nothing recurs, list any `highSeverity` entries from `data.belowThreshold` for the user to read, and stop.
+When `data.status` is `no-action`, report that nothing recurs, list any `highSeverity` entries from `data.belowThreshold` (including reverts, `patch-churn`, landed exceptions and boundary violations) for the user to read, and stop.
 
 The output also holds `data.units`: bounded units whose file scopes never overlap, each with a proof contract, a keep-list and any compatibility blockers.
 
