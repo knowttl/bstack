@@ -48,6 +48,7 @@ Leave those on the calling agent instead.
 | Create or audit a repository's `README.md` for clarity, installation and agent setup | `/readme` | `model` |
 | Interview, research and draft an approved feature or project design document (stories, acceptance cases, non-functional targets, failure modes, build stages) ready for `/plan` | `/design` | `model` |
 | Break an approved design into small, verifiable PR units, or check and update an implementation plan against its design | `/plan` | `model` |
+| Orchestrate multi-task implementation batches via worktree subagents, fresh-context review, live E2E verification, and PR delivery (in-thread or new orchestrator thread) | `/orchestrate` | `model` |
 | Compare 2-3 throwaway design approaches in scratch with real measurements | `/prototype` | `model` |
 | Find what is slow or bottlenecked in a job, service or workload, rank optimization options and report trade-offs read-only | `/optimize-audit` | `user-only` |
 | Make a specific target much faster, more efficient or higher quality ("make this 100x faster and measure it empirically") via profiled scratch-clone experiments and deliver on a new branch, worktree and PR | `/hill-climb` | `user-only` |

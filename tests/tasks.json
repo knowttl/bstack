@@ -21,6 +21,7 @@
   "native-reporter": ["tests/scripts/native-reporter.test.ts"],
   "one-line-skills": ["tests/scripts/one-line-skills.test.ts"],
   "optimize-skills": ["tests/scripts/optimize-skills.test.ts"],
+  "orchestrate": ["tests/scripts/orchestrate.test.ts"],
   "repo-owned-validation": ["tests/scripts/repo-owned-validation.test.ts"],
   "review-standard": ["tests/scripts/review-standard.test.ts"],
   "verification-constraints": ["tests/scripts/verification-constraints.test.ts"],

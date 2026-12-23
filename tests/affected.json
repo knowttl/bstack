@@ -90,6 +90,7 @@
     "how": ["T2.14"],
     "why": ["T2.14"],
     "optimize-audit": ["optimize-skills", "mutation-pruning"],
+    "orchestrate": ["orchestrate"],
     "prototype": ["T2.16"],
     "prune-tests": ["one-line-skills", "mutation-pruning"],
     "readme": ["T2.18"],

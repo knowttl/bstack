@@ -220,11 +220,29 @@
     "assets": [],
     "references": ["mechanics.md", "why-evidence.md", "writing.md"]
   },
+  "orchestrate": {
+    "commands": [],
+    "schemas": [],
+    "assets": [],
+    "references": [
+      "review.md",
+      "principles/attack-the-premise.md",
+      "principles/fix-root-causes.md",
+      "principles/laziness-and-subtraction.md",
+      "principles/boundary-and-type-discipline.md",
+      "principles/experience-first.md",
+      "principles/outcome-oriented-execution.md",
+      "principles/migrate-callers-then-delete-legacy-apis.md",
+      "principles/make-operations-idempotent.md",
+      "principles/separate-before-serializing-shared-state.md"
+    ]
+  },
   "bstack-mode": {
     "commands": [],
     "schemas": [],
     "assets": [],
     "references": [
+      "review.md",
       "principles/attack-the-premise.md",
       "principles/fix-root-causes.md",
       "principles/explain-the-number.md",
