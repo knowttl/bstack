@@ -17,7 +17,7 @@
     ],
     "assets": ["map-coverage.mjs", "mise/setup.sh", "mise/with-tools.sh", "smol-toml-LICENSE.txt"],
     "references": [
-      "agents-pointer.md", "writing.md", "testing.md", "mutation-pruning.md", "mise.md",
+      "apply-workflow.md", "agents-pointer.md", "writing.md", "testing.md", "mutation-pruning.md", "mise.md",
       "principles/attack-the-premise.md",
       "principles/fix-root-causes.md",
       "principles/explain-the-number.md",
@@ -32,7 +32,7 @@
     ],
     "assets": ["vision/review-template.html", "vision/review.css"],
     "references": [
-      "grilling.md", "agents-pointer.md", "writing.md",
+      "apply-workflow.md", "grilling.md", "agents-pointer.md", "writing.md",
       "principles/experience-first.md"
     ]
   },
@@ -43,7 +43,7 @@
       "resume-state.schema.json"
     ],
     "assets": [],
-    "references": ["grilling.md", "agents-pointer.md", "writing.md"]
+    "references": ["apply-workflow.md", "grilling.md", "agents-pointer.md", "writing.md"]
   },
   "architecture": {
     "commands": ["measure", "overlap", "rule-proof", "baseline check", "findings validate", "apply", "state show", "cite-check"],
@@ -53,7 +53,7 @@
     ],
     "assets": [],
     "references": [
-      "grilling.md", "agents-pointer.md", "writing.md", "why-evidence.md",
+      "apply-workflow.md", "grilling.md", "agents-pointer.md", "writing.md", "why-evidence.md",
       "principles/laziness-and-subtraction.md",
       "principles/migrate-callers-then-delete-legacy-apis.md",
       "principles/explain-the-number.md",
@@ -69,7 +69,7 @@
       "project-create.json", "resume-state.schema.json"
     ],
     "assets": ["mise/setup.sh", "mise/with-tools.sh", "smol-toml-LICENSE.txt"],
-    "references": ["grilling.md", "agents-pointer.md", "writing.md", "mise.md"]
+    "references": ["apply-workflow.md", "grilling.md", "agents-pointer.md", "writing.md", "mise.md"]
   },
   "maintenance": {
     "commands": [
@@ -81,13 +81,13 @@
       "probe-record.json", "probe-spec.json", "project.schema.json", "resume-state.schema.json"
     ],
     "assets": ["map-coverage.mjs"],
-    "references": ["agents-pointer.md", "writing.md"]
+    "references": ["apply-workflow.md", "agents-pointer.md", "writing.md"]
   },
   "agents-md": {
     "commands": ["inventory", "instructions measure", "apply", "state show"],
     "schemas": ["change-set.schema.json", "evidence.schema.json", "findings.schema.json", "project.schema.json", "resume-state.schema.json"],
     "assets": ["yaml-LICENSE.txt"],
-    "references": ["agents-pointer.md", "writing.md"]
+    "references": ["apply-workflow.md", "agents-pointer.md", "writing.md"]
   },
   "readme": {
     "commands": ["apply", "state show", "cite-check"],
@@ -95,7 +95,7 @@
       "change-set.schema.json", "evidence.schema.json", "findings.schema.json", "research-report.json", "resume-state.schema.json"
     ],
     "assets": [],
-    "references": ["writing.md"]
+    "references": ["apply-workflow.md", "writing.md"]
   },
   "plan": {
     "commands": ["plan check", "plan render", "prepare-apply", "apply", "state show", "cite-check"],
@@ -105,7 +105,7 @@
     ],
     "assets": [],
     "references": [
-      "grilling.md", "agents-pointer.md", "writing.md",
+      "apply-workflow.md", "grilling.md", "agents-pointer.md", "writing.md",
       "principles/outcome-oriented-execution.md",
       "principles/migrate-callers-then-delete-legacy-apis.md"
     ]
@@ -117,7 +117,7 @@
     ],
     "assets": [],
     "references": [
-      "grilling.md", "agents-pointer.md", "writing.md",
+      "apply-workflow.md", "grilling.md", "agents-pointer.md", "writing.md",
       "principles/laziness-and-subtraction.md",
       "principles/boundary-and-type-discipline.md",
       "principles/experience-first.md"
@@ -132,7 +132,7 @@
     ],
     "assets": ["map-coverage.mjs"],
     "references": [
-      "grilling.md", "writing.md",
+      "apply-workflow.md", "grilling.md", "writing.md",
       "principles/make-operations-idempotent.md",
       "principles/separate-before-serializing-shared-state.md"
     ]

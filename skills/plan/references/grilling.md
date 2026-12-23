@@ -13,7 +13,8 @@ Before the first round of questions, restate the intent in three labelled parts:
 - What the cited repo shows: observed facts, each with a `path:line` citation, or a note that the project has no repo yet.
 - What is inferred: each point neither source states, named as an inference the user can correct.
 
-Ask the first round only after the user has had the chance to correct the restatement, and ask only about what it leaves unresolved.
+Present the three-part restatement and your first round of independent parent questions in the same turn so the user can correct any misread while answering.
+Pause on the restatement alone only when the request contradicts repo evidence or the core goal itself is ambiguous.
 
 ## Decision rounds
 

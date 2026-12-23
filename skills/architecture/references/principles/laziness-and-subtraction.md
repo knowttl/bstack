@@ -1,8 +1,7 @@
 # Laziness and subtraction
 
-When adding behaviour or planning a refactor, first identify dead code, redundant guards and unused layers that the change can safely remove.
-Check callers and supported behaviour before removal, then build on the simpler structure.
+When adding behaviour or planning a refactor, first remove dead code, redundant guards, and shallow pass-through layers that the change can safely eliminate.
+Verify callers and supported behaviour before deletion, then build on the simpler structure.
 
-When choosing the scope of a change, use the smallest design that satisfies the observed contracts.
-Keep each decision with one owner and reuse its result where needed.
-Add a layer only when it takes responsibility for complexity callers would otherwise repeat.
+Prefer the smallest design that satisfies observed contracts: keep one **single source of truth (SSOT)** per decision and reuse its result.
+Add a layer only as a **deep module** that hides complexity callers would otherwise repeat.

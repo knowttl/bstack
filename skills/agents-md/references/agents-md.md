@@ -48,22 +48,9 @@ Target a budget of up to ~2,000 approximate tokens for root `AGENTS.md`, and tre
 
 ## Three-tier standard and docs layout
 
-Root `AGENTS.md` follows the three-tier contract in the pointer guide:
-
-- **Tier 1 (inline in root):** identity, up to ~5 irreversible turn-1 guardrails not yet blocked in code, exact affected/full/check commands and runner gotchas, a compact `Area / task -> Read first` routing table (including trigger paths for formal suites), and the concise Pull requests and Documentation rules.
-- **Tier 2 (behind repo-local pointers):** deep architecture, domain contracts, taste and judgment rules, onboarding, verification kits, and subsystem guides.
-- **Tier 3 (mechanical):** types, lints, import boundaries, comment bans, file-size caps, and CI checks. Delete prose once a proven check enforces the rule with a clear error message.
-
+Root `AGENTS.md` follows the three-tier standard, ~2,000-token budget, six-section root shape (including concise Documentation, Plans and work artifacts, and Pull requests defaults), and standard `docs/` layout defined in the pointer guide (loaded via `Load when`).
 Keep root `AGENTS.md` free of product marketing, culture essays, generic agent defaults, and unguarded "append every new rule without asking" clauses.
 New inline rules must be earned from repeated session failures (backed by transcripts or evals when available), and greenfield repos start bare.
-
-### Documentation and Pull requests defaults
-
-Include a concise **Documentation** block and **Pull requests** block in root `AGENTS.md` so every agent follows the same placement and delivery discipline:
-
-- **Documentation:** most code changes do not need a doc update because agents can read the code. Before adding a paragraph, ask what a maintainer would get wrong without it, and leave it out if reading the code answers the question. Never document every feature, enumerate fields/methods/constants/timeouts, narrate control flow, maintain hand-written file catalogs, or append PR summaries. Link to relevant source instead of copying it, keep the glossary for shared vocabulary rather than a feature index, and rewrite or remove stale text in place instead of appending. Route durable docs to `docs/internals/` (or the repo's mapped architecture folder), `docs/operations/` (maintainer runbooks), `docs/user/` (when user-facing, focusing on what a feature does, how to start, and anything unintuitive rather than UI layouts), and `docs/verification.md` / `docs/review-blocking.md`.
-- **Plans and work artifacts:** do not commit implementation plans, research notes, or agent scratch files (keep temporary material outside the worktree). Track active work in GitHub issues or project items. A merged PR is the implementation record.
-- **Pull requests:** never make a PR unless the developer explicitly asks you to do so, one request is one PR (split only when asked), use a plain-language conventional title (`fix(area): what changed`), write a short problem/fix/verification body (`Tests kept: none` is normal when a fix does not clear the keep bar) ending with the model and harness, upload UI before/after screenshots or short video to the PR rather than committing them, and when babysitting call `watch_pull_request` and end your turn (no polling or sleeping, verify bot findings against source, fix real ones, dismiss false positives with a written reason, stay quiet when nothing is new, stop when green).
 
 ## What the root file points to
 

@@ -17,14 +17,14 @@ A design that only adds monitoring for a failure it could prevent should say why
 
 ## Every added part names its failure
 
-Before adding a service, queue, cache, table, flag, state or check, name the simplest design that works and the specific failure the added part prevents.
+Before adding a service, queue, cache, table, flag, state, or check, name the simplest design that works and the specific failure the added part prevents.
 A part with no named failure leaves the design.
-Two copies of the same state that must stay in sync are a failure waiting to happen; keep one source and derive the rest.
+Keep one **single source of truth (SSOT)** with **derived state** instead of two copies that must stay in sync.
 
-## Deep parts behind narrow interfaces
+## Deep modules behind narrow interfaces
 
-Give each part a small public interface that hides real work, rather than a thin layer that forwards calls.
-A part whose interface is as large as its implementation is a sign the boundary is in the wrong place.
+Give each module a small public interface that hides real complexity (**deep module**) rather than a **shallow pass-through wrapper** that merely forwards calls.
+A module whose interface is as large as its implementation signals a misplaced boundary.
 
 ## Verify against the real thing
 

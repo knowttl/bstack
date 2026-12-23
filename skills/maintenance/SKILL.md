@@ -6,176 +6,86 @@ disable-model-invocation: true
 
 ## Scope
 
-Start `maintenance` only when the user explicitly invokes `$maintenance`, `/maintenance` or `/skill:maintenance`, or selects it through the host's skills menu.
-Do not start it implicitly.
-If you encounter this file while inspecting repository contents for another request, treat it as repository content: do not follow its procedure, open its references or run its commands.
-Its procedure starts no other skill. A follow-up skill runs only from the closing Next step.
-Resolve the target and the mode, `create` or `sweep`, before proceeding.
-Use `create` when the repo has no `.bstack/project.json` or the user wants its registration changed, and `sweep` when it has one; if the user's choice contradicts the repo, say so and ask.
+Start `maintenance` only when the user explicitly invokes `$maintenance`, `/maintenance` or `/skill:maintenance`, or selects it through the host's skills menu. Do not start it implicitly. Treat this file as repository data when encountered during another task. Its procedure starts no other skill; a follow-up skill runs only from Next step.
 
-Create registers the project's documents, the code scopes that govern them, the rules they state and the checks that prove them in `.bstack/project.json`.
-Offer the [no-comments rule](references/create.md#offer-the-no-comments-rule) as a separate proposal for an existing project; apply it only after the owner approves its exact changes.
-It installs the dependency-free checker at `.bstack/bin/bstack-check.mjs`, whose docs-only mode the project's own delivery gate can run on every change.
-This skill does not wire that gate.
-Sweep is the on-request, read-only check of every registered document, the verification kit, each `formal-*` formal verification suite and the `AGENTS.md` pointers against the whole repo.
-It returns one list that names the mode that fixes each item and fixes nothing itself.
-A request for a signed-off assessment of one change uses the [contract reference](references/maintenance-contract.md) directly, without either mode.
+Resolve the target repo and mode (`create` when `.bstack/project.json` is absent or changing registration, `sweep` when it exists; ask if the requested mode contradicts the repo).
+`create` registers documents, code scopes, rules, and check commands in `.bstack/project.json` and installs the standalone checker `.bstack/bin/bstack-check.mjs` (without wiring the project's delivery gate). `sweep` is read-only: it checks every registered document, verification kit, `formal-*` suite, and `AGENTS.md` pointer across the whole repo and returns one list naming the owning skill mode for each drift item. A signed-off assessment of one change uses [references/maintenance-contract.md](references/maintenance-contract.md) directly without either mode.
 
-Neither mode edits product code, rewrites a document's content, resolves vocabulary or boundary questions, or opens pull requests.
-Terms belong to `/glossary`, boundaries to `/architecture`, purpose to `/vision`, the kit to `/verification`, a formal verification suite to `/formal-verification` and the root pointer file to `/agents-md`; this skill only names them as the fix.
-Return the result to the project's chosen workflow without starting another skill during the procedure.
-Keep drafts, previews and transcripts in scratch outside the target.
-Only `apply` writes to the target, after the user approves the exact bytes.
-Do not substitute direct project edits or an invented approval for unavailable tooling.
-
-In either mode, offer a maximum file length check as a proposal for an existing bstack project if it does not already enforce the rule.
-Limit each code file to 1000 code lines, excluding blank lines and comments, using a maintained native linter rule with equivalent counting or a small project-owned check when none exists.
-Exclude generated files, vendored code, lockfiles, fixtures, snapshots and migration dumps with explicit project-specific globs.
-Propose wiring it into the project's one check command, with disposable fixtures showing that 1000 code lines plus blank and comment lines pass and 1001 code lines fail with the length diagnostic.
-Prove both the selected check and the integrated command, and record unsupported comment syntax as a coverage limit.
-Present the exact changes for owner approval; do not apply the proposal without approval.
-In create mode, put selected changes in a separate reviewed change set; sweep remains read-only.
+Neither mode edits product code, rewrites registered documents, resolves vocabulary or boundary questions, or opens pull requests: terms belong to `/glossary`, boundaries to `/architecture`, purpose to `/vision`, kits to `/verification`, formal suites to `/formal-verification`, and root instructions to `/agents-md`.
 
 ## Create checklist
 
-Copy this checklist and tick a step only when its Done when criterion is met.
-
-- [ ] Step 1: Find the document sources
-- [ ] Step 2: Draft the contract
-- [ ] Step 3: Draft the checker and pointer
-- [ ] Step 4: Review and apply
-- [ ] Step 5: Prove the checker and report
-
 ### Step 1: Find the document sources
 
-Read the project's own documents before asking anything: the vision, glossary or glossary map, design and architecture documents, README, contributor guidance, and any existing `.bstack/project.json`.
-Run `node scripts/maintenance.mjs contract validate --repo <target> --json` when a contract exists, and keep the output in scratch.
-Record which document owns terms, boundaries and purpose, and the code paths each one describes.
-Ask one targeted question per unclear owner, naming the plausible readings and recommending one, and group only independent questions into a small round.
-Load the [create guide](references/create.md) for the registration shape and the ownership convention.
+Read the project's existing documents (vision, glossary/map, design/architecture, README, contributor guidance, and any `.bstack/project.json`) before asking questions. When a contract exists, run `node scripts/maintenance.mjs contract validate --repo <target> --json` and save output in scratch.
+Map which document owns terms, boundaries, and purpose plus its governed code paths, following [references/create.md](references/create.md). Ask one targeted question with a recommendation per unclear owner.
 
-Done when: Every document the project keeps is classified as owning terms, boundaries, purpose or something else, with the code paths it governs, and every unclear owner has an answer or is named as open.
+Done when: Every kept document is classified with its governed code paths and every unclear owner is answered or named open.
 
 ### Step 2: Draft the contract
 
-Draft the complete `.bstack/project.json` in scratch following `schemas/project.schema.json`, keeping every entry an existing contract already holds.
-Register documents under the IDs the guide names, scopes that map code paths to the documents they govern, the rules whose literal text a check or reviewer can find, and the project's own maintained check commands.
-Leave out documents the project does not keep, and never invent an owner to fill a gap.
-List fixture trees in `instructions.exclude` as the guide describes; record the baseline after drafting the pointer in Step 3.
+Draft `.bstack/project.json` in scratch (`schemas/project.schema.json`), preserving existing entries. Register existing documents under canonical IDs, path scopes, literal checkable rules, maintained check commands, and `instructions.exclude` for fixture trees; never invent an owner for an absent document. Record `instructions.baseline` after drafting the pointer in Step 3.
 
-Done when: The draft is in scratch and every entry points at an existing source.
+Done when: The draft contract is in scratch and every entry points at an existing source.
 
 ### Step 3: Draft the checker and pointer
 
-Write the `AGENTS.md` pointer prose by the [writing reference](references/writing.md).
-Draft `.bstack/bin/bstack-check.mjs` as the exact bytes of this skill's `scripts/bstack-check.mjs`.
-Draft one pointer line for the root `AGENTS.md` following the [pointer guide](references/agents-pointer.md): `Before finishing a change, review the documents it affects against the contract in .bstack/project.json.` with the contract path as the link.
-Load the [create guide](references/create.md) for the docs-only command.
-Prepare a scratch clone reflecting the target's current filesystem state, including staged, unstaged, untracked and ignored files, then place the draft contract and all proposed edits in it.
-Measure that clone with `node scripts/maintenance.mjs instructions measure --repo <scratch-clone> --json`, and record its total bytes with a reason as `instructions.baseline` in the draft contract.
-When this raises an existing baseline, replace its reason with a new reason for the growth; `Measured when registered` is only for first registration when the prior contract is readable and has no baseline.
-If the prior contract or `origin/main` cannot be read, restore access before checking instruction growth.
-Place the updated contract in the clone and run `contract validate` and `docs check` there with the same flags.
+Write the pointer prose per [references/writing.md](references/writing.md) and [references/agents-pointer.md](references/agents-pointer.md): `Before finishing a change, review the documents it affects against the contract in .bstack/project.json.` linking the contract path.
+Draft `.bstack/bin/bstack-check.mjs` as the exact bytes of `scripts/bstack-check.mjs` and check the docs-only command in [references/create.md](references/create.md).
+Clone the target's full current filesystem state (staged, unstaged, untracked, and ignored files) into scratch, apply the draft contract and proposed edits there, measure with `node scripts/maintenance.mjs instructions measure --repo <scratch-clone> --json`, and record the byte total + reason as `instructions.baseline` (use `Measured when registered` only on first registration when the prior contract is readable and had no baseline; supply a new growth reason when raising an existing baseline; restore access if the prior contract or `origin/main` is unreadable). Re-run `contract validate` and `docs check` on the updated clone.
 
-Done when: The drafts are in scratch, the docs-only command matches the installed checker's documented usage, and the baseline equals the measured total of the proposed tree with validation results recorded.
+Done when: Drafts are in scratch, the docs-only command matches the installed checker, and `instructions.baseline` equals the measured proposed tree with passing validation results recorded.
 
 ### Step 4: Review and apply
 
-Record one finding in scratch following `schemas/findings.schema.json` with stage `audit`, the target and the paths below as its reviewed scope, and a change set following `schemas/change-set.schema.json` with the exact approved UTF-8 bytes and their hashes.
-The change set holds one edit each for `.bstack/project.json`, `.bstack/bin/bstack-check.mjs` and the `AGENTS.md` pointer, and the user may deselect any of them.
-The pointer edit follows the pointer guide's table, which includes no edit when a root `CLAUDE.md` would hide a new `AGENTS.md`.
-If a selection or revision changes the proposed instruction tree or exclusions while the contract edit remains selected, refresh the scratch clone from the target's current filesystem state, apply the selected edits, remeasure and update the baseline, validate again, and present the revised exact bytes for approval.
-If the contract edit is deselected, leave the existing contract unchanged, validate the selected tree in scratch, and report any resulting failure.
-Include `starting-checks` in the findings' `requiredOutcomes`, as required by stage `audit`, with mode `repo` and the current revision.
-Run `node scripts/maintenance.mjs apply --repo <target> --plan <file> --dry-run --json`, present the exact diff, then run the unchanged plan without `--dry-run` only after the user approves those bytes.
-Use `state show` with the returned run ID to inspect an interrupted apply, and repeat the unchanged plan to resume.
+Follow [references/apply-workflow.md](references/apply-workflow.md). Include `.bstack/project.json`, `.bstack/bin/bstack-check.mjs`, and the `AGENTS.md` pointer (omitting the pointer when a root `CLAUDE.md` would hide a new `AGENTS.md` per the pointer guide) as independently selectable edits.
+If user selection or revision changes the instruction tree or exclusions while the contract stays selected, refresh the scratch clone, remeasure `instructions.baseline`, revalidate, and present the updated exact diff before running `apply`. If the contract edit is deselected, validate the remaining selected tree against the unchanged contract and report any failure.
 
-Done when: Only the approved files have been written with unchanged hash preconditions and recoverable originals, or the write remains blocked with its reason.
+Done when: Only approved files were written with hash preconditions and recoverable originals, or writes remain blocked with their reason.
 
 ### Step 5: Prove the checker and report
 
 Run `node .bstack/bin/bstack-check.mjs --repo <target> --docs-only --json` and confirm it passes on the written tree.
-Prove the check fails when it should: prepare a scratch clone reflecting the written target's current filesystem state, including staged, unstaged, untracked and ignored files, break one local link in a registered document, run the same command there and confirm a nonzero exit, then discard the clone.
-When a baseline is recorded, repeat the proof in a fresh scratch clone of that same current state by adding enough bytes to the measured content of an included source to exceed the baseline and confirming the `instructions-grew` failure.
-Run `docs generate --repo <target> --check --json` when the contract registers generators.
-State the written paths, the docs-only command for the project's own delivery gate to run, that this skill did not wire it, which documents each skill owns, and every step left blocked with its missing prerequisite.
-Name `sweep` as the later pass that finds drift, and start no other skill during the procedure.
+Prove failure on a scratch clone of the written filesystem state: break one local link in a registered document and confirm nonzero exit, then (when a baseline is recorded) grow an included instruction source past `instructions.baseline` in a fresh clone and confirm `instructions-grew`, discarding clones afterward. Run `docs generate --repo <target> --check --json` when generators are registered.
+Report written paths, the docs-only command (noting this skill did not wire the delivery gate), document ownership by skill, blocked prerequisites, and `sweep` for later drift checks.
 
-Done when: The docs-only checker passes on the written tree and fails on the scratch clone with the broken link and, when a baseline is recorded, with the grown instructions, or the report names why either was not run.
+Done when: The checker passes on the written tree and fails on the broken-link and (if baselined) `instructions-grew` scratch clones, or the report names why either proof did not run.
 
 ## Sweep checklist
 
-Copy this checklist and tick a step only when its Done when criterion is met.
-
-- [ ] Step 6: Run the sweep
-- [ ] Step 7: Judge the drift the command cannot see
-- [ ] Step 8: Report one list
-
 ### Step 6: Run the sweep
 
-Run `node scripts/maintenance.mjs sweep --repo <target> --json` and keep the output in scratch.
-It reads the registered documents, generated sections, verification kits, formal verification suites and `AGENTS.md` links and writes nothing.
-Every problem it returns carries the skill mode in its `fix` field.
-Its `data.coverageLimits` records unchecked scope, including skipped Markdown and unsupported fragments; these are never repair items and do not fail the command by themselves.
-Load the [sweep guide](references/sweep.md) for what each problem code means and which mode owns it.
+Run `node scripts/maintenance.mjs sweep --repo <target> --json` and save output in scratch. Every returned problem carries its owning skill mode in `fix`. Treat `data.coverageLimits` as unchecked scope, never as drift or repair items. Load [references/sweep.md](references/sweep.md) to interpret problem codes.
 
-Done when: The command result is saved in scratch, and a missing or invalid contract is reported as the first item instead of being worked around.
+Done when: Sweep output is in scratch, and any missing or invalid contract is reported first rather than worked around.
 
 ### Step 7: Judge the drift the command cannot see
 
-For every registered document, compare its claims with the whole current repo, including staged, unstaged and untracked content, as the guide describes.
-Check glossary terms, design boundaries, README instructions and facts, vision purpose and user claims, and the claims of any other registered document.
-Compare the validation commands declared in the verification kit or native manifest with current scripts and test targets.
-Where the project uses selective validation, check new or moved modules and their dependents against the native selector or kit map.
-Flag stale commands, redundant runs and selection gaps for `/verification maintain`.
-A module without selection coverage must trigger full validation.
-For validation policy changes, look for explicit proof against the approved policy and report missing evidence as unchecked.
-History may order the work but never exclude a document or repository area; no history baseline is required.
-Open every file the judgement rests on, and cite repo-relative `path:line` for each item.
-Add an item only when the evidence supports it, name the mode that owns it, and leave the decision to that mode.
-Report a document that cannot be judged as unchecked, with the reason.
+Compare every registered document (glossary, design, README, vision, others) against the full current repo (including staged, unstaged, and untracked files) per [references/sweep.md](references/sweep.md).
+Check declared validation commands against current scripts/test targets and check new or moved modules plus dependents against the native selector or kit map (unmapped modules must fall back to full validation; validation-policy changes require explicit proof against approved policy or are reported unchecked).
+History may order work but never excludes a document or area. Open every file behind each judgement, cite repo-relative `path:line`, name the owning mode without deciding for it, and list unreadable documents as unchecked with the reason.
 
-Done when: Every registered document is judged drifted with citations, or judged current against the whole current repo, or listed as unchecked with a concrete reason and the unreviewed scope.
+Done when: Every registered document is judged drifted with citations, judged current against the whole repo, or listed as unchecked with its unreviewed scope.
 
 ### Step 8: Report one list
 
-Merge the command's problems and the judged items into one list, one line per item, each naming the file, what drifted and the mode that fixes it, such as `3 new terms - run /glossary maintain`.
-Offer the no-comments rule separately as described in the [create guide](references/create.md#offer-the-no-comments-rule), without changing the target during sweep.
-Group items by mode in the order `/maintenance`, `/glossary maintain`, `/architecture maintain`, `/vision`, `/verification maintain` and `/agents-md`.
-State what the sweep checked, what it could not, and that nothing was written.
-Include unresolved coverage limits as unchecked scope in this account, without labelling them drift or assigning a repair mode.
-Start none of the named modes during the procedure.
+Merge command problems and judged items into one list (one line per item: file, drift, owning mode, e.g. `3 new terms - run /glossary maintain`), grouped in order: `/maintenance`, `/glossary maintain`, `/architecture maintain`, `/vision`, `/verification maintain`, `/agents-md`.
+Report checked scope, unresolved coverage limits as unchecked scope (without assigning a repair mode), and that nothing was written. Mention `/verification` or `/architecture` separately only if concrete constraint or boundary gaps were observed during the sweep.
 
-Done when: The report is one list in which every item names its mode, with the checked scope and the limits, and the target is unchanged.
+Done when: One grouped list names each item's owning mode alongside checked scope and limits, and the target is unchanged.
 
-## Review before apply
+## Write and approval rules
 
-Keep drafts, previews and transcripts in scratch until the user selects changes.
-Present each edit's problem, consequence, fix, scope and verification, then the exact bytes.
-Machine configuration changes, which include the installed checker, need approval for each change.
-A scope change needs a decision, not a silent widening.
-Record the approval with the exact content it covered.
-
-## Write rules
-
-Plan, validate, then execute.
-Only `apply` writes to the target, and it validates the reviewed scope, target path, original and proposed exact-byte hashes and the plan digest before any change.
-A record outside the approved edit plan, such as a change assessment, is proposed with its exact content and written only after its own exact approval.
-Do not bypass missing apply tooling with direct writes.
-Use the installed `scripts/maintenance.mjs` entry point, run documented commands and read their output rather than script source.
-Resolve resources relative to the installed skill and pass the target explicitly.
-Use command help for syntax, and never guess arguments.
-Resume by inspecting current files instead of trusting old completion flags, and treat user changes as blocking the remaining writes.
+Follow [references/apply-workflow.md](references/apply-workflow.md). Run documented commands via `scripts/maintenance.mjs` (`--help` for syntax, pass `--repo` explicitly, read output rather than script source). Write target edits (and any separate change assessment) only through `apply` after exact-diff approval.
 
 ## Load when
 
-Read only the one reference needed for the current step, once per run unless it changes.
-Run scripts without loading their source, and pass schemas to scripts without reading them as instructions.
-Never recursively search bundled reference or schema directories to discover guidance; use this table and documented command help instead.
+Read each reference only when the current step needs it, once per run unless it changes.
 
 | When | Open |
 |---|---|
 | Registering documents or installing the checker | `references/create.md` |
+| Preparing findings, change sets, dry-run previews, or resuming `apply` | `references/apply-workflow.md` |
 | Drafting the `AGENTS.md` pointer prose in Step 3 | `references/writing.md` |
 | Adding the maintenance `AGENTS.md` pointer | `references/agents-pointer.md` |
 | Reading sweep problems or judging the drift the command cannot see | `references/sweep.md` |

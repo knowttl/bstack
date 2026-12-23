@@ -7,7 +7,7 @@ Start from the project's requirements, approved design and observed risks; these
 
 - [Principles P1-P10](#principles-p1-p10)
 - [The four-question gate](#the-four-question-gate)
-- [Law-based and relational tests](#law-based-and-relational-tests)
+- [Property-based and differential tests](#property-based-and-differential-tests)
 - [Expect and fixture tests](#expect-and-fixture-tests)
 - [Offline by default](#offline-by-default)
 - [Outside the codebase](#outside-the-codebase)
@@ -23,19 +23,16 @@ Start from the project's requirements, approved design and observed risks; these
 - **P1** A change is done when its affected user journeys work on the real product, with captured evidence.
 - **P2** Every project keeps one verification kit: a stable driver plus a feature map of how a user reaches each feature.
 - **P3** Add a test only if it passes the four-question gate; otherwise verify by driving and add nothing.
-- **P4** Test through the interface a user or caller touches, at the lowest level that still sees the behaviour; never private internals.
-- **P5** Assert the exact result the user sees; a test that would still pass if the code under test returned nothing is rewritten or deleted.
-- **P6** A bug fix reproduces the failure first, as close to the user as possible, and locks the regression at the earliest cheap layer that still catches it (type, schema or static check when easily prevented structurally, otherwise a fast offline test at the lowest public boundary per P4), reserving slow suites for failures only the full stack can see. A new feature may add its tests alongside or after the code, under the four-question gate.
-- **P7** The default test command is offline, deterministic and fast; live network is blocked by configuration in every repo where the runner supports it.
-- **P8** Anything outside the codebase is proven by a small live probe before and after the change; mocks only at true boundaries, sanitized, testing the failures the product handles differently.
+- **P4** Write black-box tests through the public interface a user or caller touches, at the lowest level that still sees the behaviour; never test private internals.
+- **P5** Assert an exact observable outcome (behavioural oracle); rewrite or delete any oracle-free assertion that would still pass if the code under test returned nothing.
+- **P6** A bug fix reproduces the failure close to the user first, then locks the regression at the earliest cheap layer that catches it (type, schema, or static check when preventable structurally, otherwise a fast offline test at the lowest public boundary per P4), reserving slow suites for full-stack-only failures. A new feature may add tests alongside or after the code under the four-question gate.
+- **P7** The default test command is offline, deterministic, and fast; block live network by configuration wherever the runner supports it.
+- **P8** Prove external-system assumptions with a small live probe before and after the change; restrict test doubles to contract-verified, sanitized stubs at true external boundaries covering handled failure modes.
 - **P9** One paved path: one runner, one fixture builder, one command that runs everything; new tests extend it.
-- **P10** Every repeated correction follows the [Correct checklist](../SKILL.md#correct-checklist); wasteful tests are flagged with evidence and removed only when the owner selects them.
+- **P10** Every repeated correction follows the [Correct checklist](../SKILL.md#correct-checklist); flag wasteful tests with evidence and remove them only when the owner selects them.
 
-Where principles seem to conflict, the axis is public versus private: a unit test through a public interface that sees the behaviour is valid, a test of private internals is not, and mocked coverage alone never establishes a live journey.
-Test order follows one split.
-A bug fix starts with a reproduction close to the user, then locks the regression permanently at the cheapest early layer that catches it (type or static check when easily prevented structurally, otherwise a fast offline test through the lowest public seam that fails before the fix and passes after it, before expensive suites run).
-A new feature may write its tests alongside or after the code; every kept test, in either case, still passes the gate.
-Mocks keep the default suite fast; truth about vendors comes from live probes, never from the mock.
+Where principles seem to conflict, the axis is public versus private: a black-box unit test through a public interface is valid, a white-box test of private internals is not, and mocked coverage alone never establishes a live journey.
+Test doubles keep the default suite fast; vendor truth comes from live probes, never from mocks.
 
 ## The four-question gate
 
@@ -50,18 +47,13 @@ Any no means no new test.
 Name the acceptance source and the journey or public boundary a proposed test protects, and propose the fewest checks that would fail if that outcome broke.
 Do not propose tests that assert private implementation or copy expected values from current behaviour without an approved source.
 
-## Law-based and relational tests
+## Property-based and differential tests
 
-Use these tests when the domain has an agreed law or a relationship between runs and the four-question gate passes.
-Compare results at the public boundary.
+Use property-based or differential tests at the public boundary when the domain has an agreed law or cross-run relation and the four-question gate passes.
 
-- **Algebraic and normalisation laws.** Check idempotence with `f(f(x)) == f(x)` or canonical form stability with `norm(norm(x)) == norm(x)`.
-  For merges and reducers, check any promised associativity, commutativity or identity.
-  For an encoder and parser, check the promised round trip, such as `parse(encode(value)) == value`.
-- **Differential and incremental equivalence.** Check `incremental(state, delta) == recompute(apply(state, delta))` for the observable result.
-  Compare an alternate representation with the baseline on the same public operations and check both against the agreed contract.
-- **Two-run properties.** For determinism, repeat the same inputs and compare observable outputs.
-  For noninterference or tenant isolation, vary only a secret or another tenant's state and check that outputs and error channels visible to the caller stay equal.
+- **Algebraic & normalisation laws (property-based):** Check idempotence (`f(f(x)) == f(x)`), canonical-form stability (`norm(norm(x)) == norm(x)`), associativity/commutativity/identity for reducers, and round-trip invertibility (`parse(encode(v)) == v`).
+- **Differential & incremental equivalence:** Check `incremental(state, delta) == recompute(apply(state, delta))` or compare an alternate implementation against a reference oracle on the same public operations.
+- **Hyperproperties (two-run):** Verify determinism (identical inputs produce identical outputs) and noninterference / tenant isolation (varying another tenant's state or a secret leaves visible outputs and error channels identical).
 
 ## Expect and fixture tests
 
@@ -103,11 +95,11 @@ Similar inputs alone do not establish duplicate coverage: different boundaries m
 | Expensive setup repeated per file when cleanup is proven | Share the setup per worker once the tests demonstrably clean up after themselves, following the reusing-setup section of the fast-feedback reference; keep per-file setup where cleanup is unproven. |
 | No per-test timeout | Give every test a timeout sized from measured times so a hang fails loudly, following the timeouts section of the fast-feedback reference. |
 | Cold rebuilds that build a binary per test | Reuse a binary built for the current source inputs across tests; rebuild only when a case changes build inputs or tests the build itself. |
-| Tautological tests that assert their own setup, cannot fail, or copy the expected value from the current output (bug-locking) | Assert production outcomes against independent expectations; do not add assertions that only confirm test setup or cannot fail when production behaviour breaks. |
-| Tests of impossible scenarios no production path can reach, including states that types, schemas or database constraints already rule out | Use inputs and states reachable through supported production paths, including invalid external input at real boundaries; do not fabricate states that production cannot create. |
-| Mocking fiction: mock payloads no real dependency can return, mocks of in-process code or the application's own database, or tests that only assert how a mock was configured or called | Mock only true external boundaries (third-party services outside this repo's control) with schema-valid or recorded payloads; test the application's own database against a real local or ephemeral instance; test the product's handling of the response; delete mock-configuration checks unless that interaction is the requirement. |
-| Private implementation spying: tests that reach private helpers, internal state or internal call counts | Test through the public interface at the lowest level that still sees the behaviour (P4). |
-| Trivial assertions: assertions that only check existence, type, a constant or "does not throw", or tests whose only failure mode is a compile or import error | Assert the exact result the caller sees (P5), or delete the test. |
+| Change-detector / tautological tests (asserting setup, unable to fail, or bug-locking current output) | Assert production outcomes against independent oracles; reject assertions that mirror current output without an agreed source. |
+| Impossible-state tests already ruled out by types, schemas, or DB constraints | Test reachable production paths and invalid external input at real validation boundaries; drop fabricated impossible states. |
+| Unverified test doubles & interaction-based mock assertions (mocking in-process code or the app's own DB, schema-invalid payloads, or mock-setup checks) | Restrict test doubles to contract-verified or recorded stubs at true external boundaries; test persistence against a real local or ephemeral DB; delete interaction-only mock checks unless the side effect is the contract. |
+| White-box / implementation-coupled tests (reaching private helpers, internal state, or internal call counts) | Test black-box through the public interface at the lowest level that observes the behaviour (P4). |
+| Oracle-free / tautological assertions (`toBeDefined()`, type-only, constant-only, `not.toThrow()`, or compile-only checks) | Assert the exact observable outcome (P5), or delete the test. |
 
 For each existing instance, cite the tests, production callers, overlapping protection or repeated work, and the smallest change that preserves the acceptance criteria.
 Do not infer runtime savings from source inspection; distinguish observed timings from expected savings.
