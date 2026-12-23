@@ -95,11 +95,11 @@ Similar inputs alone do not establish duplicate coverage: different boundaries m
 | Expensive setup repeated per file when cleanup is proven | Share the setup per worker once the tests demonstrably clean up after themselves, following the reusing-setup section of the fast-feedback reference; keep per-file setup where cleanup is unproven. |
 | No per-test timeout | Give every test a timeout sized from measured times so a hang fails loudly, following the timeouts section of the fast-feedback reference. |
 | Cold rebuilds that build a binary per test | Reuse a binary built for the current source inputs across tests; rebuild only when a case changes build inputs or tests the build itself. |
-| Change-detector / tautological tests (asserting setup, unable to fail, or bug-locking current output) | Assert production outcomes against independent oracles; reject assertions that mirror current output without an agreed source. |
+| Tautological / bug-locking tests (asserting own setup, unable to fail, or copying current output without an independent oracle) | Assert production outcomes against independent oracles; reject assertions that mirror current output without an agreed source. |
 | Impossible-state tests already ruled out by types, schemas, or DB constraints | Test reachable production paths and invalid external input at real validation boundaries; drop fabricated impossible states. |
 | Unverified test doubles & interaction-based mock assertions (mocking in-process code or the app's own DB, schema-invalid payloads, or mock-setup checks) | Restrict test doubles to contract-verified or recorded stubs at true external boundaries; test persistence against a real local or ephemeral DB; delete interaction-only mock checks unless the side effect is the contract. |
-| White-box / implementation-coupled tests (reaching private helpers, internal state, or internal call counts) | Test black-box through the public interface at the lowest level that observes the behaviour (P4). |
-| Oracle-free / tautological assertions (`toBeDefined()`, type-only, constant-only, `not.toThrow()`, or compile-only checks) | Assert the exact observable outcome (P5), or delete the test. |
+| White-box / change-detector tests (reaching private helpers, internal state, or internal call counts) | Test black-box through the public interface at the lowest level that observes the behaviour (P4). |
+| Oracle-free / trivial assertions (`toBeDefined()`, type-only, constant-only, `not.toThrow()`, or compile-only checks) | Assert the exact observable outcome (P5), or delete the test. |
 
 For each existing instance, cite the tests, production callers, overlapping protection or repeated work, and the smallest change that preserves the acceptance criteria.
 Do not infer runtime savings from source inspection; distinguish observed timings from expected savings.

@@ -43,7 +43,7 @@ Done when: Every finding is answered, defaulted in the draft, or recorded as an 
 
 Follow [references/apply-workflow.md](references/apply-workflow.md). Set `Status: Approved (YYYY-MM-DD)` only after explicit user approval of the design and with zero items in Open decisions (otherwise keep `Draft`; to revise an approved design, revert to `Status: Draft` and rerun Steps 3-6).
 Run `node scripts/design.mjs design check --repo <target> --design <scratch-path> --require-approved --json` (omit `--require-approved` for a Draft). Propose one optional root `AGENTS.md` pointer per [references/agents-pointer.md](references/agents-pointer.md): `Use the design in docs/designs/<slug>.md as the approved input for /plan.` (linking the real path).
-Run `prepare-apply`, show a compact decision summary (path, settled decisions with reasons, open spikes, builder latitude, out of scope), preview with `apply --dry-run`, present the exact diff, and apply unchanged bytes only after explicit approval of both the design and the exact diff.
+Run `node scripts/design.mjs prepare-apply --repo <target> --file <design-path> --from <scratch-draft> [--pointer "<pointer-line>"] --out <scratch-dir> --json` (`--workspace` for a new idea), show a compact decision summary (path, settled decisions with reasons, open spikes, builder latitude, out of scope), preview with `apply --dry-run`, present the exact diff, and apply unchanged bytes only after explicit approval of both the design and the exact diff.
 
 Done when: Only the approved design and selected pointer were written with hash preconditions and recoverable originals, or writes remain blocked with their reason.
 

@@ -106,8 +106,8 @@ Follow the constraint ladder first:
 
 ### Optimise for precision over recall
 
-Every deterministic rule or standing direction that skips work, filters findings, or makes an automatic decision without asking the owner must optimise for **precision over recall** so every skip is high-confidence.
-A **false negative** (silently skipping a decision the owner wanted to make) is worse than a **false positive** (asking the owner on a borderline case).
+Every deterministic rule or standing direction that skips work, filters findings, or makes an automatic decision without asking the owner must optimise for **precision over recall** (treating a skip/auto-decision as the positive class) so every skip is high-confidence.
+A **false positive** (silently skipping a decision the owner wanted to make) is worse than a **false negative** (asking the owner on a borderline case).
 
 Every proposed high-precision rule or standing direction must record five items before owner approval:
 

@@ -15,13 +15,13 @@ Use this reference when preparing findings, change sets, dry-run previews, and r
 - Exclude blocked decisions and dependent proposals from the apply findings record without marking them resolved; keep the full audit findings in the scratch audit report.
 - Consolidate all selected changes to the same resolved file into one complete edit in `schemas/change-set.schema.json` (`create` for a new file, `replace-file` for updates, `delete` for removals), carrying exact reviewed UTF-8 bytes and SHA-256 hashes.
 - For skills with `prepare-apply` (`design`, `plan`), run `prepare-apply` to generate `findings.json` and `change-set.json` with canonical-JSON SHA-256 digests.
-- For edits integrating checks into package scripts or CI, declare `checkIntegration` command paths resolving to fail-fast top-level `&&` chains with literal `continue-on-error: false` / `allow_failure: false` when present.
+- For edits integrating checks into package scripts or CI, declare `checkIntegration` command paths resolving to fail-fast top-level `&&` chains with literal `continue-on-error: false` / `allow_failure: false` when present (marked `.yml`/`.yaml` CI files must use the JSON subset).
 
 ## Preview, apply, and resume
 
 1. Preview with `node scripts/<skill>.mjs apply --repo <target> --plan <change-set> --dry-run --json` (or `--workspace` for a non-Git workspace).
 2. Present the exact diff and any compatibility limits.
-3. Run the unchanged plan without `--dry-run` only after the user explicitly approves those exact bytes.
+3. Run the unchanged plan without `--dry-run` only after the user explicitly approves those exact bytes (passing `--approved-fingerprint <planDigest>` when required for separate assessment writes).
 4. `apply` enforces optimistic concurrency via SHA-256 hash preconditions, plan digests, backup rollback of original bytes, and a resumable journal.
 5. Never bypass missing or failing `apply` tooling with direct project edits or an invented approval.
-6. On interruption, inspect current files and `node scripts/<skill>.mjs state show --run <id> --json`, then repeat the unchanged plan to resume. Unrelated user edits block remaining writes.
+6. On interruption, inspect current files (and for skills that ship `state show`, run `node scripts/<skill>.mjs state show --repo <target> --run <id> --json`, or `--workspace <target>` for a non-Git workspace; for `foundation`, inspect retained journals), then repeat the unchanged plan to resume. Unrelated user edits block remaining writes.
