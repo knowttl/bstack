@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "evalSetVersion": "1.5.0",
+  "evalSetVersion": "1.6.0",
   "labellerModel": "gpt-6.1-sol",
   "labellerModelFamily": "openai",
   "labels": [
@@ -1633,6 +1633,36 @@
       "id": "hd-114",
       "label": "prune-tests",
       "reason": "Cutting test count aggressively without skips or nightly moves while keeping compliance tests intact matches prune-tests."
+    },
+    {
+      "id": "rt-230",
+      "label": "orchestrate",
+      "reason": "Orchestrating parallel worktree subagents with independent review, live E2E verification and PR merges matches orchestrate."
+    },
+    {
+      "id": "rt-231",
+      "label": "orchestrate",
+      "reason": "Spinning up a separate orchestrator thread with role-routed implementer and reviewer models matches orchestrate."
+    },
+    {
+      "id": "rt-232",
+      "label": "orchestrate",
+      "reason": "Delegating and shipping approved plan units in parallel worktrees with fresh-context review and live E2E checks matches orchestrate."
+    },
+    {
+      "id": "rt-233",
+      "label": "orchestrate",
+      "reason": "Acting strictly as coordinator for multiple tasks with delegated implementers, reviewers and separate PRs matches orchestrate."
+    },
+    {
+      "id": "hd-115",
+      "label": "orchestrate",
+      "reason": "Fanning out ready tickets to worktree implementers with fresh-context review, real CLI E2E checks and auto-merge matches orchestrate."
+    },
+    {
+      "id": "hd-116",
+      "label": "orchestrate",
+      "reason": "Starting a dedicated orchestrator thread with per-role model routing across independent feature PRs matches orchestrate."
     }
   ],
   "resolutions": [
