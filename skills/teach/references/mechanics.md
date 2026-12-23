@@ -3,15 +3,12 @@
 Use this reference when a claim says how code works: what runs, in what order, on what data and with what result.
 Read the project, cite each claim at the file and line it came from, and label every claim with no source as an inference.
 
-## Read from the outside in
+## Trace the execution path
 
-1. Start at the entry point the question names: a command, route, exported function, event handler or configuration key.
-   Find it from the project's own documents and tests before searching the code.
-2. Follow the path one call at a time, and record each step as a file and line citation with what that step does to the data.
-3. Read the tests that exercise the path.
-   A test shows the behaviour its author expected, and the code shows the behaviour that exists, so cite both and say when they differ.
-4. Note where the path crosses a boundary: another module, a process, a file, the network or a configuration value.
-   Cite the contract on each side, and stop following the path at a boundary the question does not reach.
+1. Locate the entry point the question names (command, route, exported function, event handler, or configuration key) from project docs, tests, or code.
+2. Explore in whatever order converges fastest (outside-in, tests-first, or sink-to-source), then trace the complete path from entry point to effect, recording each step's `path:line` citation and data transformation.
+3. Read the tests covering the path. A test shows expected behaviour and the code shows actual behaviour; cite both and flag mismatches.
+4. Mark every boundary crossed (module, process, file, network, config), citing the contract on each side and stopping at boundaries the question does not reach.
 
 ## Separate what you read from what you infer
 

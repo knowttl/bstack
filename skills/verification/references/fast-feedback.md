@@ -44,10 +44,9 @@ A layer's time is recorded and compared, never asserted: a time on its own is no
 Do not propose a speed change before measuring.
 Time these separately, because the fix for each differs:
 
-- **Wait**: time spent before any test starts because the host is busy, a queue is full or a lock is held.
-  Wait is out of scope for this reference when it comes from shared infrastructure; report it and leave scheduling to the host's owner.
-- **Setup**: dependency install, build, compile, fixture and container startup.
-- **Run**: the tests themselves.
+- **Queueing / contention wait:** time before any test starts because the host is busy, a queue is full, or a lock is held. Report shared-infrastructure wait and leave scheduling to the host owner.
+- **Fixture & build setup:** dependency install, compile, fixture, and container startup.
+- **Execution time:** the tests themselves.
 
 Measure each of them warm (caches primed by an immediately preceding run) and cold (caches cleared by the stack's own clean command or a fresh clone), because a fix that helps only a cold run does nothing for the daily loop.
 List the slowest tests with the runner's own report: `vitest run --reporter=verbose`, `pytest --durations=20`, `cargo nextest run` with its per-test timings, `go test -v` with its per-test times.
@@ -101,7 +100,7 @@ Verify policy changes explicitly with full validation under the previously appro
 
 ## Change-scoped selection
 
-When full validation is slow, or when feature-folder conventions allow fast scoped iteration, propose a changed-area selector for the project's test command using the module roots, feature conventions and protocol boundaries declared in the project's existing design document.
+When full validation is slow, or when vertical-slice conventions allow fast scoped iteration, propose **change-impact analysis (CIA) / affected-test selection** using the module roots, feature conventions, and protocol boundaries declared in the project's existing design document, with a **fail-closed full fallback** on any unmapped or dynamic edge.
 Reuse an existing selector, native package or import-graph tool, and `{feature}` convention templates (supporting both colocated folders and mirrored source/test trees) before adding a hand-maintained per-feature map, so adding a new feature scopes to its feature-owned tests automatically without editing a shared file.
 Keep one full offline validation command alongside it.
 This is a selected configuration change, not permission to narrow the suite silently.

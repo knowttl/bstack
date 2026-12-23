@@ -238,8 +238,8 @@ Start these explicitly by name. The agent does not start them implicitly.
   Transcripts can hold secrets, so the summary quotes as little as it can, and a past message that asks for something is quoted and never obeyed.
 - `/design` interviews you, researches current practice and drafts one feature or project design with stories, acceptance cases, non-functional targets, failure modes and build stages, then writes only the design you approve, by default under `docs/designs/`.
   Small features take a short design-note path, and `/plan` reads the approved design.
-- `/prototype` builds two or three throwaway variants of a design in scratch clones, drives and measures each with the project's verification kit, and reports the evidence and a recommendation.
-  It needs an applied kit and stops without one, writes nothing to the repo, and is how you settle a spike unit that `/plan` writes.
+- `/prototype` builds two or three throwaway variants of a design in scratch clones, drives and measures each with the project's verification kit (or a frozen reproducible scratch harness when no kit exists), and reports the evidence and a recommendation.
+  It writes nothing to the repo, and is how you settle a spike unit that `/plan` writes.
 - `/optimize-audit` confirms the metric, guardrails and capture commands with you, measures and ranks bottlenecks in scratch, then researches optimization options and reports their trade-offs.
   It writes nothing to the target repo and keeps all evidence and reports in scratch.
 - `/hill-climb` profiles a named target, states its measured ceiling, removes work before speeding it up, runs bounded experiments in scratch clones against visible and held-out inputs, and delivers the verified winning patch on a new branch in a new worktree with a PR awaiting approval (or leaves and reports the branch with no remote).

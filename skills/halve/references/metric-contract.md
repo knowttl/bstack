@@ -41,26 +41,20 @@ Keep the extraction and comparison code fixed, too.
 
 ## Calibration and interleaving
 
-Before candidate work, run identical baseline code in two equally prepared clones, labelled A1 and A2.
-Take paired samples in alternating order, A1/A2 then A2/A1.
-Use at least three pairs for a noisy metric and the same repetition count in candidate comparisons.
-A deterministic capture can use fewer pairs after checking that its metric is repeatable.
-Run serially, apply the same cache or reset policy on each side, and keep all samples, including failed runs.
-Wait for comparable machine conditions and record any drift.
-If calibration shows persistent order bias or instability, repair the run setup and recalibrate before attempting candidates.
+Before candidate work, run **A/A calibration** on identical baseline code in two equally prepared clones (`A1`, `A2`) using an **AB/BA interleaved crossover** (`A1/A2`, then `A2/A1`).
+Take at least three pairs for a noisy metric and keep the same repetition count in candidate comparisons (deterministic captures may use fewer pairs after verifying repeatability).
+Run serially with identical cache/reset policy, retain all samples including failures, and repair setup before starting candidates if calibration shows order bias or instability.
 
-Choose the statistic and promotion rule before seeing any candidate results.
-One conservative rule is to take the largest absolute paired A/A difference as the noise floor and require the median directional paired gain to strictly exceed both that floor and the stated minimum useful gain.
-Keep the measured floor, units and underlying samples in the journal.
-Alternate best/candidate and candidate/best with the same reset and sampling procedure.
-If conditions drift outside the contract, mark the affected series invalid and stop or recalibrate before comparing new results.
-Retain every value and label any failed or repeated capture with the reason.
+Fix the statistic and promotion rule before seeing candidate results.
+One conservative rule sets the **noise floor** to the largest absolute paired A/A difference and requires the median directional paired gain to strictly exceed both the noise floor and the stated **minimum effect size** (practical significance).
+Keep the measured floor, units, and underlying samples in the journal, and run candidates in interleaved **AB/BA crossover** (best/candidate, candidate/best).
+If conditions drift outside the contract, invalidate the series and recalibrate before comparing new results.
 
 ## Differential check and anti-gaming
 
 Run the correctness commands before measurement.
 Compare the candidate to the original baseline on the same frozen normal, edge and held-out cases to avoid accumulating accepted output drift across rounds.
-Keep held-out inputs outside the implementer's clone and prompt context so the implementer cannot overfit or branch on them.
+Keep **blind holdout inputs** outside the implementer's clone and prompt context to prevent benchmark overfitting or reward hacking.
 Capture complete, parseable outputs via a kit step's declared `artifacts` path under `{evidenceDir}` or a frozen wrapper command writing the full stream to scratch, and archive `{evidenceDir}` proof records and artifacts into the external scratch evidence directory before resetting or deleting a disposable clone.
 Use a complete, parseable artifact for metric extraction and for differential comparisons that apply normalization or tolerance.
 A SHA-256 digest alone supports only exact differential equality.
