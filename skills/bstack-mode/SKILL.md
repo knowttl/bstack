@@ -36,11 +36,11 @@ Leave those on the calling agent instead.
 | First look at a repo, "what should I set up next?", lock-down scorecard | `/repo-audit` | `model` |
 | Draft, revise or stress-test a repository's `VISION.md` (purpose, users, non-goals, not feature designs or marketing blurbs) | `/vision` | `model` |
 | Define domain terms or fix inconsistent naming in `GLOSSARY.md` | `/glossary` | `model` |
-| Design or audit module boundaries, dependencies, shared edit targets or ADRs (not feature specs or user stories) | `/architecture` | `model` |
+| Design or audit module boundaries, dependencies, shared edit targets, ADRs or recent patch hotspots with structural before-vs-after SVG proposals (not feature specs or user stories) | `/architecture` | `model` |
 | Scaffold a brand-new empty project or first working version for an approved idea (pick stack, layout and setup commands) | `/foundation` | `user-only` |
 | Create or maintain a real-product verification kit, define the validation contract, prove test selection conforms, audit redundant, slow, flaky or mocked tests and coverage gaps, or add comment/slop checks | `/verification` (`create` or `maintain`) | `model` |
-| Turn a repeated mistake from commits, PRs or transcripts into a proven check | `/verification correct` | `model` |
-| Garden the repo: find weeds that recur twice or more across its history and code (reverts, workaround markers, skipped tests, god files, test-map gaps) and route each to its owner, or stop with no action | `/garden` | `model` |
+| Turn a repeated mistake or recurring owner choice from commits, PRs, reviews or transcripts into a proven check or high-precision standing direction | `/verification correct` | `model` |
+| Garden the repo: find weeds that recur twice or more across its history and code (reverts, patch-churn hotspots, workaround markers, skipped tests, god files, test-map gaps) and route each to its owner, or stop with no action | `/garden` | `model` |
 | Plain improvement requests: improve this repo, prune dead code, simplify, cut complexity or polish the product, as read-only disjoint units that can be fixed in parallel | `/garden` | `model` |
 | Prove a high-stakes concurrency, retry, lock or state-machine property with a model checker, maintain a formal suite, or chart a TLA+ counterexample trace | `/formal-verification` | `user-only` |
 | Register docs and code scopes, set up doc-drift checks, or sweep the whole repo for stale docs, validation commands and test-selection coverage | `/maintenance` (`create` or `sweep`) | `user-only` |

@@ -123,8 +123,8 @@ export const commands: Record<string, { module: string; options: string[]; help:
   },
   measure: {
     module: './commands/measure.ts',
-    options: ['range', 'exclusions'],
-    help: 'Collect endpoint file sizes, line counts and current-lifetime history signals without writes.\nUsage: {entry} measure --repo <path> --range <base>..<head>|<head> [--exclusions <file>] [--json]\nA single revision selects its reachable history. Only files present at the endpoint are measured, following renames back to their addition. Exclusions follow schemas/measure-exclusions.json. A commit that changes more than 100 measured paths adds no co-change pairs and is named in the limitations. Signals do not establish violations or merge conflicts.'
+    options: ['range', 'since', 'exclusions'],
+    help: 'Collect endpoint file sizes, line counts, current-lifetime history signals and repeated patch hotspots without writes.\nUsage: {entry} measure --repo <path> [--range <base>..<head>|<head>] [--since <duration-or-date>] [--exclusions <file>] [--json]\nRequires --range, --since or both; --since without --range defaults to HEAD and accepts compact durations such as 7d, 2w or 24h as well as Git date expressions. Only files present at the endpoint are measured, following renames back to their addition. patchHotspots and patchAreas rank files and directories with two or more patch commits (fix, hotfix, bugfix, patch or revert prefixes). Exclusions follow schemas/measure-exclusions.json. A commit that changes more than 100 measured paths adds no co-change pairs and is named in the limitations. Signals do not establish violations or merge conflicts.'
   },
   overlap: {
     module: './commands/overlap.ts',
@@ -138,8 +138,8 @@ export const commands: Record<string, { module: string; options: string[]; help:
   },
   scan: {
     module: './commands/garden-scan.ts',
-    options: ['extra-signals'],
-    help: 'Mine this repo for recurring weeds and cluster the ones seen twice or more, without writes.\nUsage: {entry} scan --repo <path> [--extra-signals <file>] [--json]\nMines revert commits, workaround and to-do comment markers, skipped tests, files over 500 lines and code files no test file names. --extra-signals merges {"findings":[{"class","ref","note"}]} from outside the repo, dropping any class and ref already found locally. Each class seen twice or more becomes a cluster with its count, routing target, up to 10 cited path:line or commit:<sha> refs and a bounded PR unit; the rest are listed below threshold, with reverts, landed exceptions and boundary violations flagged high severity. data.status is no-action when nothing recurs.'
+    options: ['extra-signals', 'since'],
+    help: 'Mine this repo for recurring weeds and cluster the ones seen twice or more, without writes.\nUsage: {entry} scan --repo <path> [--since <duration-or-date>] [--extra-signals <file>] [--json]\nMines revert commits, repeated patch-churn code files (two or more fix, hotfix, bugfix, patch or revert commits), workaround and to-do comment markers, skipped tests, files over 500 lines and code files no test file names. --since limits git history mining (reverts and patch-churn) to a time window such as 7d or 2026-12-16. --extra-signals merges {"findings":[{"class","ref","note"}]} from outside the repo, dropping any class and ref already found locally. Each class seen twice or more becomes a cluster with its count, routing target, up to 10 cited path:line or commit:<sha> refs and a bounded PR unit; the rest are listed below threshold, with reverts, patch-churn, landed exceptions and boundary violations flagged high severity. data.status is no-action when nothing recurs.'
   },
   transcripts: {
     module: './commands/transcripts.ts',

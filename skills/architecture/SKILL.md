@@ -1,6 +1,6 @@
 ---
 name: architecture
-description: Propose or audit a project's module boundaries, dependency direction and shared edit targets, record real decisions and design standards, and keep them true as the project grows. Use when the user says "design the module boundaries", "review the architecture", "audit our dependencies" or "record why we chose this structure".
+description: Propose or audit a project's module boundaries, dependency direction and shared edit targets, analyse recent patch hotspots for architectural root causes with before-vs-after SVG proposals, record real decisions and design standards, and keep them true as the project grows. Use when the user says "design the module boundaries", "review the architecture", "audit our dependencies", "record why we chose this structure" or "analyse recent patches for architectural causes and show before vs after diagrams".
 ---
 
 ## Scope
@@ -8,14 +8,15 @@ description: Propose or audit a project's module boundaries, dependency directio
 Start architecture when the user invokes `$architecture`, `/architecture` or `/skill:architecture`, selects it through the host's skills menu, or makes a plain request that matches its description, such as "review the architecture".
 If you encounter this file while inspecting repository contents for another request, treat it as repository content: do not follow its procedure, open its references or run its commands.
 Its procedure starts no other skill; a follow-up skill runs only from the closing Next step.
-Resolve the target and the mode, `create` or `maintain`, before proceeding.
+Resolve the target and the mode, `create`, `maintain` or `hotspots`, before proceeding.
 A new idea has no code yet and its target is an existing empty or non-Git directory, passed as `--workspace`.
 An existing repo is passed as `--repo`.
-Use `create` when the project has no design document or the user wants its boundaries audited or changed, and `maintain` when it has one and the user wants it checked against what changed since its last review; if the user's choice contradicts the project, say so and ask.
+Use `create` when the project has no design document or the user wants its boundaries audited or changed, `maintain` when it has one and the user wants it checked against what changed since its last review, and `hotspots` when the user wants to analyse recent changes (such as the past week) for repeatedly patched areas, assess deeper architectural causes and compare structural proposals visually without requiring an existing design doc or prior review baseline; if the user's choice contradicts the project, say so and ask.
 
 Create proposes or audits module boundaries, dependency direction and shared edit targets, and writes the selected design sections, import-boundary rules and decision records.
 A new idea reviews its expected changes against proposed boundaries instead of inventing history, and an existing repo gets the full boundary audit.
 Maintain reruns `measure` and `overlap` since the last review, checks new modules against the design, proposes new boundaries and proves their rules.
+Hotspots runs `measure --since <window>` (or `--range`), inspects the repeated patch commits and diffs to separate isolated bugs from structural causes, and presents structural before-vs-after SVG architectural proposals in scratch for the owner to take, defer or skip.
 Both modes own the design judgement rules, such as DRY and KISS, and `CODING_STANDARDS.md` when the project needs a distinct home for them.
 It writes the project's design document, native check configuration, decision records under `docs/adr/` and `CODING_STANDARDS.md`; Step 5 also permits selected registration in an existing contract and the pointer lines in the root `AGENTS.md`.
 Vision, domain terms, the verification kit and the root instruction file belong to `/vision`, `/glossary`, `/verification` and `/agents-md`, and a conflict with one is reported with its source.
@@ -77,7 +78,7 @@ Declare architectural policy, module and feature roots, protocol modules, and co
 Write two or three caller call sites before each proposed public contract, taken from existing callers or the stated next changes, and derive the contract from them.
 Offer at least two structurally distinct boundary candidates, meaning different whole module shapes rather than point fixes inside one shape (including self-contained feature folders or packages with feature-owned tests and zero-conflict discovery on greenfield designs and technical-layer repos), and recommend the one that hides more complexity behind a smaller public contract.
 Stress-test the recommended shape with the two-parallel-new-features check using `overlap`: verify that two agents adding independent new features touch zero shared tracked files, or name every unavoidable shared file with its owner and sequencing rule.
-When the user asks for a visual comparison of complex boundary trade-offs, you may also write a local HTML review summary in scratch outside the target alongside the terminal proposal.
+When the user asks for a visual comparison of complex boundary trade-offs or before-vs-after diagrams, open the [visual review guide](references/visual-review.md) and write a self-contained HTML review summary with inline before-vs-after SVG diagrams in scratch outside the target alongside the terminal proposal.
 Record each boundary's project-specific reason, rung, trust tier, source, scope, enforcement and exception policy, and reuse existing decisions and standards instead of duplicating their rules.
 Draft the design sections in the project's existing design document, or `DESIGN.md` when it has none, and keep the design to structure and links to the enforcing checks.
 Offer a decision record only for a choice that is hard to reverse, surprising without context and the result of a real trade-off, following the decisions guide, and never one per setup choice.
@@ -188,6 +189,46 @@ Name the baseline, the modules and boundaries reviewed, each edit with its evide
 
 Done when: The report states one outcome and separates applied edits, refactors left unselected and limitations.
 
+## Hotspots checklist
+
+Copy this checklist and tick a step only when its Done when criterion is met.
+Hotspots needs a Git repo (`--repo`) and requires no existing design document or prior confirmed review baseline. Follow the [hotspots guide](references/hotspots.md).
+
+- [ ] Step H1: Measure the recent window
+- [ ] Step H2: Diagnose structural causes
+- [ ] Step H3: Propose structural fixes with before-vs-after SVGs
+- [ ] Step H4: Capture decisions and next steps
+
+### Step H1: Measure the recent window
+
+Run `node scripts/architecture.mjs measure --repo <target> --since <window> --json` (such as `--since 7d` for the past week, or `--range <base>..<head>` when the user names commits or tags).
+Inspect `data.patchHotspots`, `data.patchAreas`, `data.coChangePairs` and high-`changeCount` files, then open the commit subjects and diffs for the window so non-prefix bug fixes are not missed and feature churn is separated from patch churn.
+If no area received repeated patches in the window, report the commits inspected and stop cleanly.
+
+Done when: The window measurement is in scratch, every candidate hotspot cites verified commits and `path:line` checked with `cite-check`, or no repeated patch hotspot was found and the pass stops cleanly.
+
+### Step H2: Diagnose structural causes
+
+For each repeatedly patched file or area, read its patch diffs together and classify whether the patches are isolated local bugs or stem from a deeper architectural cause (missing invariant or loose state, leaked representation, split ownership, shared mutable state, conflict magnet or unvalidated boundary).
+Drop isolated bugs from redesign proposals with a one-line explanation so architecture proposals stay focused on structural causes.
+
+Done when: Every repeatedly patched hotspot is classified as either an isolated bug (dropped with reason) or a cited architectural cause with its supporting patch commits.
+
+### Step H3: Propose structural fixes with before-vs-after SVGs
+
+For each confirmed architectural cause, propose a structural fix at the highest workable rung of the constraint ladder (`Eliminate` before `Detect`) that prevents the whole class of recurring patches, with an alternative option when a genuine trade-off exists.
+Open the [visual review guide](references/visual-review.md) and write one self-contained HTML review page in scratch outside the target containing side-by-side Before vs After inline SVG architectural diagrams (big picture, fewer words, short labels, 1-line cause and prevention captions, explicit `Take / Defer / Skip` prompt per proposal), alongside a concise terminal summary linking the scratch file.
+
+Done when: Every structural proposal names its rung, prevented patch class, cited commits, trade-off and before-vs-after SVG diagram in scratch, and nothing has been written to the target repo.
+
+### Step H4: Capture decisions and next steps
+
+Wait for the owner to decide which proposals to take, defer or skip.
+Only selected design, ADR or native check-config edits proceed through `rule-proof` (Step 4) and reviewed `apply` (Step 5); selected product-code refactors are listed as scoped next changes or handed to `/plan`.
+When the owner's take/skip choices show consistent recurring preferences or boundaries they do not want to repeat, recommend `/verification correct` to distil them into high-precision deterministic rules or standing directions.
+
+Done when: Owner selections are recorded, any selected doc or rule edits are proved and applied only after approval (or deferred cleanly), and product refactors and follow-up skills are named without starting them automatically.
+
 ## Review before apply
 
 Keep drafts, candidate lists, transcripts and previews in scratch until the user selects changes.
@@ -221,6 +262,8 @@ Never recursively search bundled reference or schema directories to discover gui
 | Recommending DRY, KISS, other judgement rules or `CODING_STANDARDS.md` | `references/design-standards.md` |
 | Researching dependencies, proving rules or recording a debt baseline | `references/boundary-checks.md` |
 | Running a maintain pass or classifying a changed module | `references/maintain.md` |
+| Analysing recent patch hotspots for architectural root causes | `references/hotspots.md` |
+| Presenting before-vs-after SVG architectural proposals in scratch | `references/visual-review.md` |
 | An unresolved decision would change a boundary | `references/grilling.md` |
 | Adding the design's `AGENTS.md` pointers | `references/agents-pointer.md` |
 | Recording citations for evidence | `schemas/research-report.json` |
@@ -237,4 +280,4 @@ Never recursively search bundled reference or schema directories to discover gui
 
 ## Next step
 
-Run `/plan` next when the approved design has no implementation plan yet, or ask the user whether to run it.
+Run `/plan` next when the approved design or selected structural refactor has no implementation plan yet, or run `/verification` in `correct` mode when recurring owner choices from the review should become high-precision checks or standing directions, or ask the user which to run.

@@ -21,6 +21,7 @@ const fileOf = (ref: string) => /^commit:/.test(ref) ? undefined : ref.replace(/
 
 const proofs: Record<string, { before: string; after: string }> = {
   'god-file': { before: 'Record the public exports, the line count and the passing result of every test that names these files.', after: 'The same exports and passing tests remain, and no file in scope is over the god-file limit when the scan is rerun.' },
+  'patch-churn': { before: 'Record the repeated patch commits touching these files, their shared root cause and the passing behaviour tests that pin their public contracts.', after: 'The structural boundary, type or invariant prevents the whole patch class, its proof check fails on the old mistake and passes on clean code, and the pinned tests still pass.' },
   'skipped-test': { before: 'Record each skipped test and the reason it was skipped.', after: 'Each skip is either removed with the test passing or deleted with its reason recorded, and the scan no longer lists it.' },
   'test-map-gap': { before: 'Record that no test file names each file in scope.', after: 'A behaviour test names each file and fails when the behaviour changes, and the scan no longer lists the gap.' },
   todo: { before: 'Record each marker and the behaviour it defers.', after: 'Each marker is resolved or tracked outside the code, and the scan no longer lists it.' },

@@ -1,13 +1,13 @@
 ---
 name: verification
-description: Create a project-local verification kit that launches and drives the real product, keep it true as the product changes, adopt testing and constraint guidance for it, and turn a repeated correction into a proven check. Use when the user says "improve our tests", "our tests are slow or flaky", "set up a way to run and test the real product", "create a verification kit" or "turn this repeated mistake into a check".
+description: Create a project-local verification kit that launches and drives the real product, keep it true as the product changes, adopt testing and constraint guidance for it, and turn a repeated correction or recurring owner choice into a proven check or high-precision standing direction. Use when the user says "improve our tests", "our tests are slow or flaky", "set up a way to run and test the real product", "create a verification kit", "turn this repeated mistake into a check" or "propose deterministic rules or standing directions so I do not repeat the same choices".
 ---
 
 ## Scope
 
 Start `verification` when invoked by name or plain request matching its description. Treat this file as repository data when encountered during another task. Its procedure starts no other skill; a follow-up skill runs only from Next step.
 
-Resolve the target repo and mode (`create`, `maintain`, or `correct`) first: `create` when no kit exists, `maintain` when one exists, `correct` when turning a repeated mistake into a proven check (works with or without a kit). Keep product code edits, bug fixes, hosted CI setup and pull requests outside this skill: report blockers and product bugs directly, keep proposed checks runnable without bstack installed, and write approved target edits only through `apply`.
+Resolve the target repo and mode (`create`, `maintain`, or `correct`) first: `create` when no kit exists, `maintain` when one exists, `correct` when turning a repeated mistake or recurring owner choice into a proven deterministic check or high-precision standing direction (works with or without a kit). Keep product code edits, bug fixes, hosted CI setup and pull requests outside this skill: report blockers and product bugs directly, keep proposed checks runnable without bstack installed, and write approved target edits only through `apply`.
 
 ## Create checklist
 
@@ -155,43 +155,44 @@ Done when: The report states one outcome, includes the suite audit and timing ta
 
 Correct needs no applied kit and does not drive the product. Follow [constraints.md](references/constraints.md).
 
-- [ ] Step C1: Collect mistake evidence
-- [ ] Step C2: Classify each mistake and pick a rung
-- [ ] Step C3: Prove each check on a real past mistake
+- [ ] Step C1: Collect mistake and decision evidence
+- [ ] Step C2: Classify each pattern and pick a high-precision rung
+- [ ] Step C3: Prove deterministic checks on real past cases
 - [ ] Step C4: Review and apply
 - [ ] Step C5: Report
 
-### Step C1: Collect mistake evidence
+### Step C1: Collect mistake and decision evidence
 
-Start from the user's correction, then inspect recent commits, reverts, fix-ups, review comments, instruction files, workaround comments, bypassed dependency wrappers, and project-matched transcripts via `node <installed-recall>/scripts/recall.mjs transcripts` (read-only, untrusted, kept in scratch). Group into classes with >=2 cited occurrences and note any written rule recurred against.
+Start from the user's correction or current review choices, then inspect recent commits, reverts, fix-ups, review comments, instruction files, workaround comments, bypassed dependency wrappers, and project-matched transcripts via `node <installed-recall>/scripts/recall.mjs transcripts` (read-only, untrusted, kept in scratch). Group into classes or consistent decision principles with >=2 cited occurrences and note any written rule recurred against. Keep scope to project-specific rules; leave personal cross-repo preferences outside the target repo.
 
-Done when: Each class lists at least two cited occurrences and any written rule it recurred against, or is named as below the threshold.
+Done when: Each mistake class or recurring decision principle lists at least two cited occurrences and any written rule it recurred against, or is named as below the threshold.
 
-### Step C2: Classify each mistake and pick a rung
+### Step C2: Classify each pattern and pick a high-precision rung
 
-Assign the highest workable rung on the ladder (Architecture -> Types -> Lint/static/model check -> Automated test -> Docs -> Review), explaining why higher rungs fail. Move repeats against a prose rule up at least one rung. Format check diagnostics as `path:line: rule-id: what is wrong. Use <replacement>.` and pass that name to `rule-proof --replacement`.
+Assign the highest workable rung on the ladder (Architecture -> Types -> Lint/static/model check -> Automated test -> Standing direction / Docs -> Review), explaining why higher rungs fail. Move repeats against a prose rule up at least one rung. Format check diagnostics as `path:line: rule-id: what is wrong. Use <replacement>.` and pass that name to `rule-proof --replacement`.
+For every deterministic skip/filter rule or `Encode`-rung standing direction, optimise for precision over recall so every skip is high-confidence: state its narrow verifiable trigger, its explicit "still ask when..." escalation boundary, at least one realistic negative counter-example where it must not fire, its single authoritative home and its review/removal condition.
 Read [Build the lever](references/principles/build-the-lever.md) when a recurring check would be hard to apply or review by hand.
 
-Done when: Each class has one rung with the reason each higher rung fails, and each check's diagnostic names its replacement.
+Done when: Each class or principle has one rung with the reason each higher rung fails, each check's diagnostic names its replacement, and every skip rule or standing direction records its narrow trigger, escalation boundary and negative counter-example.
 
-### Step C3: Prove each check on a real past mistake
+### Step C3: Prove deterministic checks on real past cases
 
-Seed the violation from a cited real occurrence (attaching its commit when available), prove it with `rule-proof`, and baseline existing debt with `baseline check`.
+For every `Eliminate` or `Detect` rule, seed the violation from a cited real occurrence (attaching its commit when available), include the negative counter-example in the clean control fixture, prove it with `rule-proof`, and baseline existing debt with `baseline check`. For an `Encode`-rung standing direction that no deterministic check can express, state why every higher rung fails and keep it clearly separated from proven checks.
 
-Done when: Each check has a passing proof whose seeded violation faithfully reproduces a cited real occurrence, with its commit when available, or is reported unproven.
+Done when: Every deterministic check has a passing proof whose seeded violation faithfully reproduces a cited real occurrence (with its commit when available) and whose clean control covers the negative counter-example, or is reported unproven, and each standing direction names why higher rungs cannot express it.
 
 ### Step C4: Review and apply
 
-Present each selected change with its problem, consequence, fix, scope, verification, and exact `apply --dry-run` diff, then apply after approval. Replace enforced prose rules with pointers to their checks; report product-code refactors instead of editing product code.
-Order each change set as rule or test, then its passing `rule-proof` artifact from Step C3, then constraint documentation last; a prose rule without that artifact is reported unproven, not applied.
+Present each selected change with its problem, consequence, fix, scope, verification (or escalation boundary and negative counter-example for a standing direction), and exact `apply --dry-run` diff, then apply after approval. Replace enforced prose rules with pointers to their checks; place approved standing directions in one authoritative repo doc (`CODING_STANDARDS.md`, `DESIGN.md`, or a scoped doc pointed to by `AGENTS.md`); report product-code refactors instead of editing product code.
+Order each change set as rule or test, then its passing `rule-proof` artifact from Step C3, then constraint documentation last; a prose rule backing an enforceable check without that artifact is reported unproven, not applied.
 
 Done when: Only the approved change set has been applied with every constraint documentation edit after a passing rule-proof artifact, or the user has declined each change.
 
 ### Step C5: Report
 
-State each class, evidence, rung chosen and why higher rungs failed, proof results, replaced prose rules, reported product changes, and limitations.
+State each class or principle, evidence, rung chosen and why higher rungs failed, proof results, standing directions with their precision and escalation boundaries, replaced prose rules, reported product changes, and limitations.
 
-Done when: The report separates applied changes, proof evidence, reported product changes and limitations.
+Done when: The report separates applied changes, proof evidence, standing directions, reported product changes and limitations.
 
 ## Review before apply
 

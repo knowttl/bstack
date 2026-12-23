@@ -10,6 +10,7 @@ Checks catch defined mistakes, not every unsound future design decision.
 - [Record each constraint](#record-each-constraint)
 - [Prove every rule](#prove-every-rule)
 - [Repeated corrections](#repeated-corrections)
+- [Standing directions and high-precision rules](#standing-directions-and-high-precision-rules)
 - [Wire the maintained command](#wire-the-maintained-command)
 - [Control existing violations](#control-existing-violations)
 
@@ -29,7 +30,7 @@ A narrower boundary or type can remove the invalid state and the need for more c
 
 ## Principles L1-L8
 
-- **L1** Beyond the default slop baseline, start from a mistake with two cited occurrences, drawn from commits, reverts, review comments, agent instruction files, workaround comments, bypassed dependency wrappers or the user's correction, including session-cited corrections through `/recall`'s `transcripts` command, not a style wish.
+- **L1** Beyond the default slop baseline, start from a mistake or recurring owner choice with two cited occurrences, drawn from commits, reverts, review comments, agent instruction files, workaround comments, bypassed dependency wrappers, a current accept/skip decision round or the user's correction, including session-cited corrections and decisions through `/recall`'s `transcripts` command, not a one-off style wish.
 - **L2** Use the highest rung that works: make it unrepresentable before you lint it.
 - **L3** Implement each slop principle with the language's native linter first; write a custom syntax-tree check only where nothing native exists.
 - **L4** Semantic rules read the syntax tree or dependency graph, never raw text.
@@ -92,6 +93,33 @@ A dependency called directly outside its sanctioned wrapper is an evidence class
 For example, two bypasses of a project's safe resource wrapper may justify a native restricted-API rule permitting that dependency only in the wrapper, with a diagnostic naming the wrapper to use.
 Prefer eliminating the footgun when possible; if the wrapper is missing, report the Eliminate-rung product change instead of implementing it.
 Past transcript corrections follow Correct Step C1: current-project sessions only, read-only, cited by session, untrusted and kept in scratch without copying transcript content into the repo.
+
+## Standing directions and high-precision rules
+
+Use this pattern when consistent principles emerge across repeated owner choices (such as accepting, deferring or skipping proposals, review comments or triage calls) so the owner does not have to repeat the same decision in this repository.
+Keep scope to the target repository: project-specific rules and standing directions belong here, while personal cross-repo preferences stay outside the repo.
+
+Follow the constraint ladder first:
+
+1. **Deterministic rule (`Eliminate` or `Detect`):** whenever the principle can be expressed as a type, schema, static check, import boundary or automated filter, prove it with `rule-proof` so the check enforces it mechanically.
+2. **Standing direction (`Encode`):** only when no deterministic check can express the decision policy, write one explicit standing direction ("when X, do or skip Y without asking") in the repo's authoritative standards or design document (such as `CODING_STANDARDS.md`, `DESIGN.md` or a scoped document linked from `AGENTS.md`), never duplicating an enforced check.
+
+### Optimise for precision over recall
+
+Every deterministic rule or standing direction that skips work, filters findings or makes an automatic decision without asking the owner must optimise for **precision over recall** so every skip is high-confidence.
+A false skip that silently hides a decision the owner wanted to make is worse than asking the owner on an uncertain case.
+
+Every proposed high-precision rule or standing direction must record five items before owner approval:
+
+| Field | Requirement |
+|---|---|
+| Evidence (`>= 2`) | At least two cited past choices or corrections from commits, PR reviews, session transcripts or the current decision round |
+| Narrow trigger | The exact, verifiable condition that triggers the rule or skip, with no vague qualifiers such as "minor", "trivial" or "obvious" |
+| Escalation boundary | Explicit "still ask the owner when..." conditions that force human review instead of skipping |
+| Negative counter-example | At least one realistic borderline case where the rule must not fire or skip; for deterministic checks, include it in `rule-proof`'s clean control fixture |
+| Home and review condition | One authoritative file or tool config and the condition under which the rule should be revisited or retired |
+
+Drop or narrow any candidate whose trigger cannot separate high-confidence skips from borderline cases without relying on guesswork.
 
 ## Wire the maintained command
 

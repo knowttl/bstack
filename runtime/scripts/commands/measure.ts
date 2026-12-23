@@ -1,8 +1,10 @@
 import { readFile } from 'node:fs/promises'
+import { posix } from 'node:path'
 import { resolveTarget } from '../lib/repo.ts'
 import { excludedDirectories, readGit, readGitBuffer } from '../lib/discovery.ts'
 import { validateData } from '../lib/schema.ts'
 import { pathGlob, matchesPath } from '../lib/glob.ts'
+import { isGeneratedHeader, isPatchSubject, resolveSince } from '../lib/history-window.ts'
 import { CommandError } from '../lib/result.ts'
 import type { Options } from '../lib/args.ts'
 import type { CommandReturn } from '../lib/result.ts'
@@ -13,22 +15,26 @@ const mechanicalCommitPathLimit = 100
 
 type Change = { oldMode: string; newMode: string; status: string; path: string; originalPath?: string }
 
-type GitRecord = { commit: string; parents: string[] } | ({ commit?: undefined } & Change)
+type GitRecord = { commit: string; parents: string[]; subject: string } | ({ commit?: undefined } & Change)
 
-type CommitRecord = { commit: string; parents: string[]; changes: Change[] }
+type CommitRecord = { commit: string; parents: string[]; subject: string; changes: Change[] }
 
 function gitRecords(output: string) {
   const records: GitRecord[] = []
   const tokens = output.split('\0')
   for (let index = 0; index < tokens.length; index++) {
-    const token = tokens[index].trim()
-    if (!token) continue
-    if (/^[a-f0-9]{40,64}(?: [a-f0-9]{40,64})*$/u.test(token)) {
-      const [commit, ...parents] = token.split(' ')
-      records.push({ commit, parents })
+    const raw = tokens[index]
+    const trimmed = raw.trim()
+    if (!trimmed) continue
+    const sep = raw.indexOf('\x1f')
+    const header = (sep >= 0 ? raw.slice(0, sep) : raw).trim()
+    if (/^[a-f0-9]{40,64}(?: [a-f0-9]{40,64})*$/u.test(header)) {
+      const [commit, ...parents] = header.split(' ')
+      const subject = sep >= 0 ? raw.slice(sep + 1).replace(/[\r\n]+/g, ' ').trim() : ''
+      records.push({ commit, parents, subject })
       continue
     }
-    const [oldMode, newMode, , , status] = token.slice(1).split(' ')
+    const [oldMode, newMode, , , status] = trimmed.slice(1).split(' ')
     const originalPath = tokens[++index]
     const renamed = status.startsWith('R')
     const path = renamed ? tokens[++index] : originalPath
@@ -51,9 +57,9 @@ function countLines(content: Buffer): number | null {
   return content[content.length - 1] === 0x0a ? newlines : newlines + 1
 }
 
-function blobLineCounts(root: string, hashes: string[]): Map<string, number | null> {
-  const counts = new Map<string, number | null>()
-  if (!hashes.length) return counts
+function inspectBlobs(root: string, hashes: string[]): Map<string, { lines: number | null; generated: boolean }> {
+  const details = new Map<string, { lines: number | null; generated: boolean }>()
+  if (!hashes.length) return details
   const unique = [...new Set(hashes)]
   const result = readGitBuffer(root, ['cat-file', '--batch'], `${unique.join('\n')}\n`)
   if (result.error || result.status !== 0) {
@@ -68,18 +74,23 @@ function blobLineCounts(root: string, hashes: string[]): Map<string, number | nu
     const [, type, sizeText] = header.split(' ')
     offset = lineEnd + 1
     if (type === 'missing') {
-      counts.set(expected, null)
+      details.set(expected, { lines: null, generated: false })
       continue
     }
     const size = Number(sizeText)
-    counts.set(expected, countLines(output.subarray(offset, offset + size)))
+    const content = output.subarray(offset, offset + size)
+    const lines = countLines(content)
+    const generated = lines !== null && isGeneratedHeader(content.subarray(0, Math.min(content.length, 512)).toString('utf8'))
+    details.set(expected, { lines, generated })
     offset += size + 1
   }
-  return counts
+  return details
 }
 
-export async function run(options: Options<'range' | 'exclusions'>) {
-  if (!options.range) throw new CommandError('usage-error', [{ code: 'missing-range', message: '--range is required.', fix: 'Supply --range <base>..<head> or --range <head> for all reachable history.' }])
+export async function run(options: Options<'range' | 'since' | 'exclusions'>) {
+  if (!options.range && !options.since) throw new CommandError('usage-error', [{ code: 'missing-range', message: '--range or --since is required.', fix: 'Supply --range <base>..<head>, --range <head> or --since <duration-or-date>.' }])
+  const sinceArg = options.since ? resolveSince(options.since) : null
+  const requestedRange = options.range ?? 'HEAD'
   const target = await resolveTarget(options)
   function git(args: string[]) {
     const result = readGit(target.root, args)
@@ -90,7 +101,7 @@ export async function run(options: Options<'range' | 'exclusions'>) {
     if (!value || value.startsWith('-') || value.includes('..') || value.includes('\0')) throw new CommandError('usage-error', [{ code: 'invalid-range', message: 'Expected a commit or a two-dot commit range.', fix: 'Use --range <base>..<head> or --range <head>.' }])
     return git(['rev-parse', '--verify', '--end-of-options', `${value}^{commit}`]).trim()
   }
-  const parts = options.range.split('..')
+  const parts = requestedRange.split('..')
   if (parts.length > 2 || parts.some(part => !part || part.startsWith('.') || part.startsWith('-'))) throw new CommandError('usage-error', [{ code: 'invalid-range', message: 'Only single revisions and two-dot ranges are supported.', fix: 'Use --range <base>..<head> or --range <head>.' }])
   const base = parts.length === 2 ? commit(parts[0]) : null
   const head = commit(parts.at(-1))
@@ -127,9 +138,14 @@ export async function run(options: Options<'range' | 'exclusions'>) {
     blobHashes.set(path, hash)
     headNames.set(path, new Set([path]))
   }
-  const lineCounts = blobLineCounts(target.root, [...blobHashes.values()])
-  for (const [path, hash] of blobHashes) files.get(path).lines = lineCounts.get(hash) ?? null
-  const log = git(['log', '--format=%x00%H %P%x00', '--raw', '-r', '-z', '--root', '--find-renames=50%', '--diff-merges=first-parent', '--topo-order', range, '--'])
+  const blobInfo = inspectBlobs(target.root, [...blobHashes.values()])
+  const generatedPaths = new Set<string>()
+  for (const [path, hash] of blobHashes) {
+    const info = blobInfo.get(hash)
+    files.get(path).lines = info?.lines ?? null
+    if (info?.generated) generatedPaths.add(path)
+  }
+  const log = git(['log', '--format=%x00%H %P%x1f%s%x00', '--raw', '-r', '-z', '--root', '--find-renames=50%', '--diff-merges=first-parent', '--topo-order', ...(sinceArg ? [`--since=${sinceArg}`] : []), range, '--'])
   const commits: CommitRecord[] = []
   let record: CommitRecord | undefined
   for (const entry of gitRecords(log)) {
@@ -142,8 +158,10 @@ export async function run(options: Options<'range' | 'exclusions'>) {
   const pairs = new Map()
   const renames = []
   const pairSkips = []
+  const filePatches = new Map<string, { commit: string; subject: string }[]>()
+  const areaPatches = new Map<string, { files: Set<string>; commits: Map<string, string> }>()
   for (const record of commits) {
-    const names = lineage.get(record.commit)!
+    const names = lineage.get(record.commit) ?? headNames
     const touched = new Map()
     for (const change of record.changes) {
       const canonicalPaths = [...(names.get(change.path) ?? [])].sort()
@@ -158,7 +176,19 @@ export async function run(options: Options<'range' | 'exclusions'>) {
       }
     }
     const paths = [...touched.keys()].sort()
-    for (const path of paths) files.get(path).commits.push(record.commit)
+    const isPatch = isPatchSubject(record.subject)
+    for (const path of paths) {
+      files.get(path).commits.push(record.commit)
+      if (!isPatch || generatedPaths.has(path)) continue
+      const list = filePatches.get(path) ?? []
+      list.push({ commit: record.commit, subject: record.subject })
+      filePatches.set(path, list)
+      const area = posix.dirname(path)
+      const bucket = areaPatches.get(area) ?? { files: new Set<string>(), commits: new Map<string, string>() }
+      bucket.files.add(path)
+      bucket.commits.set(record.commit, record.subject)
+      areaPatches.set(area, bucket)
+    }
     if (paths.length > mechanicalCommitPathLimit) pairSkips.push(`${record.commit} (${paths.length} paths)`)
     else for (let a = 0; a < paths.length; a++) for (let b = a + 1; b < paths.length; b++) {
       const sources = touched.get(paths[b])
@@ -182,14 +212,29 @@ export async function run(options: Options<'range' | 'exclusions'>) {
     }
     lineage.delete(record.commit)
   }
-  return { inputs: { repo: target.root, range: options.range, exclusions: options.exclusions ?? null }, data: {
-    range: { requested: options.range, base, head, resolved: range },
+  const patchHotspots = [...filePatches.entries()]
+    .filter(([, list]) => list.length >= 2)
+    .map(([path, list]) => ({ path, patchCount: list.length, changeCount: files.get(path).commits.length, commits: list }))
+    .sort((a, b) => b.patchCount - a.patchCount || b.changeCount - a.changeCount || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+  const patchAreas = [...areaPatches.entries()]
+    .filter(([, bucket]) => bucket.commits.size >= 2)
+    .map(([area, bucket]) => ({
+      area,
+      patchCount: bucket.commits.size,
+      files: [...bucket.files].sort(),
+      commits: [...bucket.commits.entries()].map(([sha, subject]) => ({ commit: sha, subject }))
+    }))
+    .sort((a, b) => b.patchCount - a.patchCount || (a.area < b.area ? -1 : a.area > b.area ? 1 : 0))
+  return { inputs: { repo: target.root, range: requestedRange, ...(options.since ? { since: options.since } : {}), exclusions: options.exclusions ?? null }, data: {
+    range: { requested: requestedRange, base, head, resolved: range, ...(options.since ? { since: options.since } : {}) },
     shallow,
     renameHandling: 'Git 50% similarity detection, endpoint files followed through commit ancestry within their current lifetime in the range', renames,
     exclusions: { rules: rules.map(({ reason, pattern }) => ({ reason, pattern })), files: [...excluded.values()].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0), formattingCommits: [...formatting].sort() },
     files: [...files.values()].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0).map(file => ({ ...file, changeCount: file.commits.length })),
     coChangePairs: [...pairs.values()].map(pair => ({ ...pair, changeCount: pair.commits.length })),
-    limitations: ['Only eligible blob files present at the resolved head are measured, with byte sizes and line counts (null for binary blobs) from that revision. Detected lineage follows renames and stops at addition or blob/gitlink type boundaries. Deleted paths do not create rows; working-tree edits are not measured.', 'History and co-change are advisory evidence, never violations, import analysis or observed merge conflicts. Formatting exclusions are explicitly declared, not inferred from commit messages.', 'Merge signals use their first-parent diff; lineage follows every selected parent edge. Shared ancestry may support multiple surviving names, without inferring co-change from one historical path. Rename lineage is bounded by the selected range. Shallow history may omit ancestors.', 'If a path is deleted on one line of history and reused by an unrelated file, then merged with a branch that edited the old file, old-lifetime commits, rename evidence and co-change pairs can be attributed to the new file. This limitation does not change what counts as a file change.',
+    patchHotspots,
+    patchAreas,
+    limitations: ['Only eligible blob files present at the resolved head are measured, with byte sizes and line counts (null for binary blobs) from that revision. Detected lineage follows renames and stops at addition or blob/gitlink type boundaries. Deleted paths do not create rows; working-tree edits are not measured.', 'History and co-change are advisory evidence, never violations, import analysis or observed merge conflicts. Formatting exclusions are explicitly declared, not inferred from commit messages.', 'Patch hotspots and patch areas classify commits by subject prefix (fix, hotfix, bugfix, patch, revert), skip files carrying a generated-file header in their first three lines, and list files or directories touched by at least two patch commits; patches without those prefixes are not counted automatically and should be checked directly in commit logs.', 'Merge signals use their first-parent diff; lineage follows every selected parent edge. Shared ancestry may support multiple surviving names, without inferring co-change from one historical path. Rename lineage is bounded by the selected range. Shallow history may omit ancestors.', 'If a path is deleted on one line of history and reused by an unrelated file, then merged with a branch that edited the old file, old-lifetime commits, rename evidence and co-change pairs can be attributed to the new file. This limitation does not change what counts as a file change.',
       ...(pairSkips.length ? [`Co-change pairs skip ${pairSkips.length} commits that each changed more than ${mechanicalCommitPathLimit} measured paths, which still count toward each file's change frequency: ${pairSkips.join(', ')}. Declare a mechanical one in formattingCommits, or its generated paths in generatedPaths, to exclude it entirely.`] : [])]
   } } satisfies CommandReturn
 }

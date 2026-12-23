@@ -168,3 +168,19 @@ test('architecture bundles boundary-and-type-discipline and separate-before-seri
   assert.match(typePrinciple, /^# Boundary and type discipline$/m)
   assert.match(sharedStatePrinciple, /^# Separate before serializing shared state$/m)
 })
+
+test('architecture documents hotspots mode and before-vs-after SVG visual review references', async () => {
+  const skillRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../skills/architecture')
+  const [skill, hotspotsRef, visualRef] = await Promise.all([
+    readFile(join(skillRoot, 'SKILL.md'), 'utf8'),
+    readFile(join(skillRoot, 'references/hotspots.md'), 'utf8'),
+    readFile(join(skillRoot, 'references/visual-review.md'), 'utf8')
+  ])
+  assert.match(skill, /^## Hotspots checklist$/m)
+  assert.ok(skill.includes('`references/hotspots.md`'))
+  assert.ok(skill.includes('`references/visual-review.md`'))
+  assert.match(hotspotsRef, /patchHotspots/)
+  assert.match(hotspotsRef, /patchAreas/)
+  assert.match(visualRef, /Before vs After inline SVGs/)
+  assert.match(visualRef, /Take \/ Defer \/ Skip/)
+})
