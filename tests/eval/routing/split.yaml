@@ -1,5 +1,5 @@
 schemaVersion: 1
-evalSetVersion: 1.8.0
+evalSetVersion: 1.7.0
 seed: bstack-routing-v1-2026-12-06
 heldOutRatio: 0.35
 stratifiedBy:
@@ -402,14 +402,12 @@ appended:
     items:
       - hd-117
       - hd-118
+      - hd-119
+      - hd-120
       - rt-234
       - rt-235
       - rt-236
       - rt-237
-  - evalSetVersion: 1.8.0
-    items:
-      - hd-119
-      - hd-120
       - rt-238
       - rt-239
       - rt-240

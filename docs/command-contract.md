@@ -581,7 +581,8 @@ Name families accept hyphens, underscores or spaces between words where shown be
 
 | Kind | Names |
 |---|---|
-| vision | vision, goals, purpose, product requirements, requirements, prd |
+| vision | vision, purpose, product requirements, requirements, prd |
+| goals | goals |
 | design | design, architecture, technical design, principles |
 | glossary | glossary, vocabulary, domain language, domain vocabulary, terms |
 | context-map | context map, contexts |

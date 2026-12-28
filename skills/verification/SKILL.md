@@ -113,7 +113,7 @@ Done when: Only the approved change set has been applied, `kit check` passes and
 
 ### Step M6: Mine repeated mistakes
 
-Run Steps C1-C2 over Git history and review comments without applying changes. Check which adopted constraint rules fired (reporting never-fired rules as pruning candidates only when full history and check output were read), and include observed rework rate and per-task token/cost trends when recorded (mark unavailable if absent). When written project principles or `Encode`-rung standing directions are in place, note that owners can run `/vision eval` to test whether those written rules produce the intended call on settled past decisions.
+Run Steps C1-C2 over Git history and review comments without applying changes. Check which adopted constraint rules fired (reporting never-fired rules as pruning candidates only when full history and check output were read), and include observed rework rate and per-task token/cost trends when recorded (mark unavailable if absent). Point owners to `/vision eval` when testing written principles or `Encode`-rung standing directions against settled decisions.
 
 Done when: Each repeated mistake has a proposed rung and evidence (or none found, with history and comments read named), and each adopted rule is reported as fired, never fired, unknown, or unproven with missing evidence named.
 
@@ -163,7 +163,7 @@ Done when: Only the approved change set has been applied with every constraint d
 
 ### Step C5: Report
 
-State each class or principle, evidence, rung chosen and why higher rungs failed, proof results, standing directions with their precision and escalation boundaries, replaced prose rules, reported product changes, and limitations. When new or updated `Encode`-rung standing directions are reported, note that owners can run `/vision eval` to test whether the project's written principles and standing directions produce the intended call on settled past decisions.
+State each class or principle, evidence, rung chosen and why higher rungs failed, proof results, standing directions with their precision and escalation boundaries, replaced prose rules, reported product changes, and limitations (noting `/vision eval` when new `Encode`-rung standing directions were added).
 
 Done when: The report separates applied changes, proof evidence, standing directions, reported product changes, and limitations.
 

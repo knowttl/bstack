@@ -18,7 +18,7 @@ Neither mode edits product code, rewrites registered documents, resolves vocabul
 ### Step 1: Find the document sources
 
 Read the project's existing documents (vision, goals, glossary/map, design/architecture, README, contributor guidance, and any `.bstack/project.json`) before asking questions. When a contract exists, run `node scripts/maintenance.mjs contract validate --repo <target> --json` and save output in scratch.
-Map which document owns terms, boundaries, and purpose plus its governed code paths, following [references/create.md](references/create.md). Ask one targeted question with a recommendation per unclear owner.
+Map which document owns terms, boundaries, purpose, and goals plus its governed code paths, following [references/create.md](references/create.md). Ask one targeted question with a recommendation per unclear owner.
 
 Done when: Every kept document is classified with its governed code paths and every unclear owner is answered or named open.
 

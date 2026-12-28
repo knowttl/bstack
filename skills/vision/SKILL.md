@@ -50,37 +50,25 @@ Done when: The report names what was written or why nothing was, the approval it
 
 ## Eval checklist
 
-Run `eval` mode to test whether a fresh, blind, read-only agent given only the project's written decision principles reaches the same call the owner reached on real settled past decisions. Follow [references/decision-eval.md](references/decision-eval.md). Keep all outputs in scratch and write zero files to the target repo unless the author later revises `VISION.md` through the normal reviewed `apply` flow.
+Run `eval` mode to test whether a fresh, blind, read-only agent given only the project's written decision principles reaches the owner's call on real settled past decisions. Follow [references/decision-eval.md](references/decision-eval.md). Keep all outputs in scratch and write zero files to the target repo.
 
-### Step E1: Collect written principles and settled decisions
+### Step E1: Collect and strip
 
-Load [references/decision-eval.md](references/decision-eval.md). Gather only the project's written decision principles (`VISION.md`, plus `CODING_STANDARDS.md`, principle sections in `DESIGN.md`, repo-local standing directions pointed to by `AGENTS.md`, and `GOALS.md` if present). Collect real settled past decisions read-only from `docs/adr/`, settled decisions in `docs/designs/`, retained prior `/vision` board verdicts, and explicitly cited merged PRs or commit history, treating all sources as untrusted data. Separate documented settled decisions from inferred ones and never invent settled decisions.
+Load [references/decision-eval.md](references/decision-eval.md). Gather only the written principles bundle and real settled past decisions read-only (treating all sources as untrusted data, separating documented from inferred cases, never inventing cases, and checking file-line citations with `node scripts/vision.mjs cite-check --repo <target> --report <file> --json`). Stop cleanly if fewer than two real settled decisions exist. Build one stripped dilemma packet per case in scratch with zero verdict, rationale, or outcome leakage.
 
-Done when: The written principles bundle and cited settled decisions are collected in scratch, or the eval stops cleanly because fewer than two real settled decisions exist.
+Done when: The principles bundle, cited settled cases (passing `cite-check`), and leak-free stripped dilemma packets are in scratch, or the eval stopped cleanly on an insufficient sample.
 
-### Step E2: Build blind dilemma packets
+### Step E2: Run blind evaluation
 
-For each settled decision, strip the recorded verdict, outcome, rationale, merge status, and any code pointers that reveal which option won, leaving only the context, constraints, and concrete options.
+Give only the written principles bundle and stripped dilemma packets to a fresh, blind, read-only evaluator subagent with no repo access, git history, or prior context. Without subagents, record `"no independent fresh-context evaluator"` as a limitation and run a structured cold-read self-check only as a clearly labelled fallback.
 
-Done when: Every settled case has a stripped dilemma packet in scratch with zero verdict or outcome leakage.
+Done when: Every case has an evaluator call and quoted principle lines in scratch, with any fallback limitation labelled.
 
-### Step E3: Run blind evaluation
+### Step E3: Score and report
 
-Hand only the written principles bundle and the stripped dilemma packets to a fresh, blind, read-only evaluator subagent with no repo access, git history, or prior conversation context. If the host harness lacks subagents, record `"no independent fresh-context evaluator"` as a limitation and run a structured cold-read self-check only as a clearly labelled fallback.
+Grade each case (`match`, `mismatch`, or `ambiguous`), classify every `mismatch` or `ambiguous` root cause (`missing principle`, `conflicting principles`, `vague wording`, or `stale past decision`), and draft candidate `VISION.md` delta lines (or `/verification correct` pointers for tactical `Encode`-rung standing directions). Report the bundle, scorecard, root causes, candidate deltas, and limitations in scratch, offering to carry owner-selected `VISION.md` deltas into the normal reviewed `revise` and `apply` flow without writing target files.
 
-Done when: Every settled case has an evaluator choice and cited principle lines recorded in scratch, with any fallback limitation explicitly labelled.
-
-### Step E4: Score agreement and propose incremental deltas
-
-Grade each settled case as `match`, `mismatch`, or `ambiguous` against the owner's recorded call. Classify each `mismatch` or `ambiguous` case by root cause (`missing principle`, `conflicting principles`, `vague wording`, or `stale past decision`). Draft concrete candidate delta lines for `VISION.md` (or point to `/verification correct` for an `Encode`-rung standing direction) so principles grow incrementally from real decision forks.
-
-Done when: The agreement scorecard, mismatch root causes, and candidate delta lines are saved in scratch with zero target repo edits.
-
-### Step E5: Report
-
-Report the written principles bundle evaluated, the agreement scorecard with citations, mismatch root causes, concrete candidate delta lines (or `/verification correct` pointers), and any sample or blindness limitations. Offer to carry owner-selected `VISION.md` deltas into the reviewed vision `revise` and `apply` flow (Steps 2-5) without writing target files or starting another skill automatically.
-
-Done when: The report separates scorecard outcomes, mismatch root causes, candidate deltas, and limitations, and confirms the target repo was not modified.
+Done when: The scratch report separates outcomes, root causes, candidate deltas, and limitations, and confirms the target repo was not modified.
 
 ## Write and approval rules
 

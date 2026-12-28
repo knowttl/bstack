@@ -94,11 +94,7 @@ An ended review without approval remains incomplete.
 
 ## Incremental principle capture and decision-eval
 
-Strong decision principles grow incrementally from real forks and observed mismatches rather than from speculative rules invented upfront.
-Keep the initial `VISION.md` concise around confirmed purpose, commitments, and non-goals instead of padding it with generic virtues.
-As the repository accumulates real settled decisions, run `/vision eval` (following `decision-eval.md`, loaded from `SKILL.md`) to test whether a fresh blind evaluator given only the project's written principles reaches the same calls the owner made.
-When mismatches reveal a missing principle, conflicting principles, or vague wording, fold the proposed candidate delta lines into `VISION.md` through the normal reviewed revision and `apply` flow.
-When a fork is a narrow tactical auto-decision or skip policy rather than a product-level commitment, route it to `/verification correct` as an `Encode`-rung standing direction instead of bloating `VISION.md`.
+Grow principles incrementally from real forks rather than speculative upfront lists: run `/vision eval` (via `decision-eval.md` in `SKILL.md`) to test written principles blindly against settled decisions, feeding product-level gaps into reviewed `VISION.md` deltas and narrow tactical policies to `/verification correct`.
 
 ## Finish and existing companion files
 

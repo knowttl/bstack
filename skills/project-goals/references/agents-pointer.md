@@ -14,7 +14,7 @@ Keep the root file compact (budget up to ~2,000 approximate tokens, review trigg
 
 Organise the root `AGENTS.md` into up to six short sections (omit any section that does not apply, and start bare on greenfield repos until real failures earn a line):
 
-1. **Identity** (1 to 2 lines): what the project is, with links to `VISION.md` and `GLOSSARY.md` when present.
+1. **Identity** (1 to 2 lines): what the project is, with links to `VISION.md`, `GOALS.md`, and `GLOSSARY.md` when present.
 2. **Ways to hurt yourself** (max ~5 bullets): irreversible operational, security, live-session, or host-destructive traps not yet blocked in code.
 3. **Commands and verification**: exact build, affected-test, full-suite/gate commands ("run once before the gate"), non-obvious runner gotchas, and links to `verify-<app>` and `docs/verification.md`.
 4. **Documentation and area routing**: a compact `Area / task -> Read first` table (including trigger paths for formal suites) plus the Documentation rules: most code changes do not need a doc update because agents can read the code, ask what a maintainer would get wrong without a paragraph before adding one, never document every feature or enumerate fields/methods/constants/timeouts or maintain file catalogs or append PR summaries, link to source instead of copying it, rewrite or remove stale text in place, keep the glossary for shared vocabulary rather than a feature index, and follow the standard `docs/` layout below.
@@ -30,7 +30,7 @@ Create a folder only when the project needs it:
 
 | Location | Owns | Never put here |
 |---|---|---|
-| Root (`/`) | `README.md`, `AGENTS.md`, `CLAUDE.md` (`@AGENTS.md` stub), `VISION.md`, `GLOSSARY.md` | Implementation plans, runbooks, scratch notes |
+| Root (`/`) | `README.md`, `AGENTS.md`, `CLAUDE.md` (`@AGENTS.md` stub), `VISION.md`, `GOALS.md`, `GLOSSARY.md` | Implementation plans, runbooks, scratch notes |
 | `docs/internals/` (or existing mapped architecture folder) | Durable architectural decisions and their reasons, cross-component contracts, and traps code cannot show | Feature catalogs, field/method lists, control-flow narration, PR summaries |
 | `docs/operations/` | Maintainer setup, deployment, live-stack safety, release, and debugging runbooks | End-user guides or architecture essays |
 | `docs/user/` | End-user guides in the product's voice (omit if `README.md` covers it) | Contributor tooling or UI layout descriptions |

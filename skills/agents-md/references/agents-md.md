@@ -60,6 +60,7 @@ Find each in the source that already owns it instead of restating it.
 | Subject | Usual source |
 |---|---|
 | Purpose and non-goals | `VISION.md` |
+| Project and subsystem goals | `GOALS.md` |
 | Domain terms | `GLOSSARY.md`, or `GLOSSARY-MAP.md` for several contexts |
 | Design and boundaries | The design or architecture document |
 | Review standards | `CODING_STANDARDS.md` or `CONTRIBUTING.md` |
