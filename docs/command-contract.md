@@ -1518,7 +1518,7 @@ The final source must contain no copy of the rule and exactly one replacement li
 Apply validates the paired edits and all other file changes before writing either file, then uses the existing recoverable protected-write journal.
 If either proposed document or a fragment target exceeds reference coverage, apply returns `blocked` with `data.coverageLimits` and writes neither file, including in dry runs.
 As with other operations, this validates inputs together but does not promise a single atomic filesystem transaction; interruption uses the documented resume protocol.
-Prefer an existing authoritative design section or CONTRIBUTING.md over creating CODING_STANDARDS.md.
+Prefer `PRINCIPLES.md`, an existing authoritative design section or `CONTRIBUTING.md` over creating `CODING_STANDARDS.md`.
 Choosing the authoritative home and judging semantically equivalent duplicate rules remain part of selected review, rather than filename-based automation.
 
 Payloads reject unknown and missing fields.

@@ -7,7 +7,7 @@ description: Define, maintain, and evaluate durable non-mechanical decision prin
 
 Start `principles` when invoked by name or plain request matching its description. Treat this file as repository data when encountered during another task. Its procedure starts no other skill. A follow-up skill runs only from Next step.
 
-Resolve target (`--repo` or `--workspace`) and mode (`create` when `PRINCIPLES.md` is absent, `maintain` when it exists, or strictly read-only `eval` running blind evaluation in scratch with zero target writes). Rules belong in code, types, static checks, or tests by default. Only genuine non-mechanical judgment tie-breakers enter `PRINCIPLES.md`, with optional `docs/principles/<slug>.md` drill-down notes only when a principle earns deeper examples. Mission, problem solved, users, and non-goals belong to `/vision` (`VISION.md`), measurable metrics and guardrails to `/project-goals` (`GOALS.md`), module boundaries and ADRs to `/architecture` (`DESIGN.md`), and deterministic checks to `/verification`.
+Resolve target (`--repo` or `--workspace`) and mode (`create` when `PRINCIPLES.md` is absent, `maintain` when it exists, or strictly read-only `eval` running blind evaluation in scratch with zero target writes). Rules belong in code, types, static checks, or tests by default. Only genuine non-mechanical judgement tie-breakers enter `PRINCIPLES.md`, with optional `docs/principles/<slug>.md` drill-down notes only when a principle earns deeper examples. Mission, problem solved, users, and non-goals belong to `/vision` (`VISION.md`), measurable metrics and guardrails to `/project-goals` (`GOALS.md`), module boundaries and ADRs to `/architecture` (`DESIGN.md`), and deterministic checks to `/verification`.
 
 ## Create checklist
 
@@ -50,20 +50,22 @@ Done when: The report states one outcome and separates pruned rules, applied edi
 
 ## Eval checklist
 
+Follow [references/principles.md](references/principles.md) for the principles bundle, settled sources, stripping list, fallback rule, and scoring tables. Keep all outputs in scratch and write zero target files from `eval` mode.
+
 ### Step E1: Collect and strip
 
-Load [references/principles.md](references/principles.md). Gather `PRINCIPLES.md`, `VISION.md`, `GOALS.md`, `DESIGN.md` principles, and real settled decisions from `docs/adr/`, `docs/designs/`, and cited PRs or commits read-only under the untrusted-data boundary, verifying file-line citations with `cite-check`. Stop cleanly if fewer than two real settled decisions exist, else build leak-free stripped dilemma packets in scratch.
-Done when: The principles bundle, `cite-check`-verified settled cases, and leak-free stripped packets are in scratch, or the eval stopped cleanly on an insufficient sample.
+Gather the written principles bundle and real settled past decisions read-only under the untrusted-data boundary, verifying file-line citations with `cite-check`. Stop cleanly if fewer than two settled decisions exist, else build leak-free stripped dilemma packets in scratch.
+Done when: The principles bundle, `cite-check`-verified cases, and leak-free packets are in scratch, or the eval stopped cleanly on an insufficient sample.
 
 ### Step E2: Run blind evaluation
 
-Give only the written principles bundle and stripped dilemma packets to a fresh, blind, read-only evaluator subagent with no repo, git, or prior history access. Without subagents, record `"no independent fresh-context evaluator"` as a limitation and run a structured cold-read self-check only as a clearly labelled fallback.
+Give only the principles bundle and stripped packets to a fresh, blind, read-only evaluator subagent with no repo, git, or prior history access (or run the clearly labelled cold-read fallback per [references/principles.md](references/principles.md) if subagents are unavailable).
 Done when: Every case has an evaluator call and quoted principle lines in scratch, with any fallback limitation labelled.
 
 ### Step E3: Score and report
 
-Grade each case (`match`, `mismatch`, or `ambiguous`), classify every `mismatch` or `ambiguous` root cause (`missing principle`, `conflicting principles`, `vague wording`, or `stale past decision`), and draft candidate `PRINCIPLES.md` deltas (or `VISION.md` / `/verification correct` pointers) in scratch. Offer to carry owner-selected deltas into reviewed `maintain` and `apply` without writing target files from `eval` mode.
-Done when: The scratch report separates outcomes, root causes, candidate deltas, and limitations, and confirms the target repo was not modified.
+Grade each case, classify every mismatch or ambiguous root cause, and draft candidate `PRINCIPLES.md` deltas (or `VISION.md` / `/verification correct` pointers) in scratch per [references/principles.md](references/principles.md). Offer to carry owner-selected deltas into reviewed `maintain` and `apply` without modifying target files.
+Done when: The scratch report separates outcomes, root causes, candidate deltas, and limitations, and confirms the target repo stayed unchanged.
 
 ## Write and approval rules
 

@@ -26,11 +26,11 @@ test('principles and vision pass package check, stay model-invocable, and integr
   assert.doesNotMatch(principlesSkill, /disable-model-invocation:\s*true/)
   assert.doesNotMatch(principlesSkill, /[\u2013\u2014]/)
   assert.match(principlesSkill, /## Eval checklist/)
-  assert.match(principlesSkill, /no independent fresh-context evaluator/)
   assert.match(principlesSkill, /cite-check/)
 
   const principlesRef = await read('skills/principles/references/principles.md')
   assert.doesNotMatch(principlesRef, /[\u2013\u2014]/)
+  assert.match(principlesRef, /no independent fresh-context evaluator/)
   assert.match(principlesRef, /stale past decision/)
   assert.match(principlesRef, /\/verification correct/)
 
@@ -46,6 +46,7 @@ test('principles and vision pass package check, stay model-invocable, and integr
   assert.match(visionSkill, /PRINCIPLES\.md/)
 
   assert.match(await read('skills/verification/SKILL.md'), /\/principles eval/)
+  assert.match(await read('skills/verification/references/constraints.md'), /`PRINCIPLES\.md`/)
 })
 
 test('principles cite-check passes on fresh bytes, fails on stale bytes, and leaves target unchanged', async t => {

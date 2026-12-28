@@ -7,7 +7,7 @@ Keep mission and non-goals in `VISION.md`, measurable targets in `GOALS.md`, mod
 
 Use plain UTF-8 Markdown with one sentence per line and plain hyphens.
 Number each principle (`P1`, `P2`, ...) and record three fields per entry:
-- `Rule`: one concrete judgment tie-breaker in declarative present tense, never a generic virtue.
+- `Rule`: one concrete judgement tie-breaker in declarative present tense, never a generic virtue.
 - `Accept`: observable shape of changes that follow the principle.
 - `Resist`: tempting shape or shortcut reviewers should push back on.
 
@@ -15,10 +15,10 @@ Add `docs/principles/<slug>.md` only when a single principle earns deeper worked
 
 ## Determinism gate and retiring legacy standards
 
-Before adding or keeping any principle, walk the constraint ladder: architecture, types, static or lint check, automated test, then prose.
+Before adding or keeping any principle, walk the constraint ladder (`Eliminate` -> `Detect` -> `Encode` -> `Review`: architecture, types, static or lint check, automated test, then prose).
 If a mechanical check can enforce the rule with a clear fix message, reject it from `PRINCIPLES.md` and route it to `/verification` or `/architecture`.
 During `maintain`, delete any `P#` once a proven check enforces it so prose never duplicates code.
-When a repo carries a legacy `CODING_STANDARDS.md`, split its contents: graduate enforceable style and safety rules to code checks, keep only genuine judgment tie-breakers in `PRINCIPLES.md`, and propose retiring or shrinking the legacy file as a selected edit.
+When a repo carries a legacy `CODING_STANDARDS.md`, split its contents: graduate enforceable style and safety rules to code checks, keep only genuine judgement tie-breakers in `PRINCIPLES.md`, and offer retiring or shrinking the legacy file as an optional, owner-selected edit.
 
 ## Contract registration
 
