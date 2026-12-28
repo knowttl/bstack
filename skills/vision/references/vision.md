@@ -11,6 +11,7 @@ Keep a backlog and implementation plan separate from the vision.
 - Draft an acceptance policy
 - Stress-test real fault lines
 - Revise from author verdicts
+- Incremental principle capture and decision-eval
 - Finish and existing companion files
 
 ## Evidence and scope
@@ -90,6 +91,14 @@ Approval of interview goals or a stack does not approve generated VISION.md.
 Silence and interrupted sessions never count as approval.
 Do not approve on the author's behalf or soften proposals to please them.
 An ended review without approval remains incomplete.
+
+## Incremental principle capture and decision-eval
+
+Strong decision principles grow incrementally from real forks and observed mismatches rather than from speculative rules invented upfront.
+Keep the initial `VISION.md` concise around confirmed purpose, commitments, and non-goals instead of padding it with generic virtues.
+As the repository accumulates real settled decisions, run `/vision eval` (following `decision-eval.md`, loaded from `SKILL.md`) to test whether a fresh blind evaluator given only the project's written principles reaches the same calls the owner made.
+When mismatches reveal a missing principle, conflicting principles, or vague wording, fold the proposed candidate delta lines into `VISION.md` through the normal reviewed revision and `apply` flow.
+When a fork is a narrow tactical auto-decision or skip policy rather than a product-level commitment, route it to `/verification correct` as an `Encode`-rung standing direction instead of bloating `VISION.md`.
 
 ## Finish and existing companion files
 

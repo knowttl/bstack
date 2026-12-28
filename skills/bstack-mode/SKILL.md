@@ -46,6 +46,7 @@ Leave those on the calling agent instead.
 | Register docs and code scopes, set up doc-drift checks, or sweep the whole repo for stale docs, validation commands and test-selection coverage | `/maintenance` (`create` or `sweep`) | `user-only` |
 | Create, slim down or audit `AGENTS.md` / `CLAUDE.md` pointers | `/agents-md` | `model` |
 | Create or audit a repository's `README.md` for clarity, installation and agent setup | `/readme` | `model` |
+| Vet a rough idea read-only against project principles, goals, existing project-local skills and small scratch probes before designing (not a full design doc, multi-variant prototype comparison or performance audit) | `/empirical-research` | `model` |
 | Interview, research and draft an approved feature or project design document (stories, acceptance cases, non-functional targets, failure modes, build stages) ready for `/plan` | `/design` | `model` |
 | Break an approved design into small, verifiable PR units, or check and update an implementation plan against its design | `/plan` | `model` |
 | Orchestrate multi-task implementation batches via worktree subagents, fresh-context review, live E2E verification, and PR delivery (in-thread or new orchestrator thread) | `/orchestrate` | `model` |

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "evalSetVersion": "1.6.0",
+  "evalSetVersion": "1.7.0",
   "labellerModel": "gpt-6.1-sol",
   "labellerModelFamily": "openai",
   "labels": [
@@ -1663,6 +1663,36 @@
       "id": "hd-116",
       "label": "orchestrate",
       "reason": "Starting a dedicated orchestrator thread with per-role model routing across independent feature PRs matches orchestrate."
+    },
+    {
+      "id": "rt-234",
+      "label": "empirical-research",
+      "reason": "Checking a rough idea against VISION.md non-goals and project skills with a small scratch probe before designing matches empirical-research."
+    },
+    {
+      "id": "rt-235",
+      "label": "empirical-research",
+      "reason": "Checking an ask against project principles and project-local skills with quick read-only scratch checks matches empirical-research."
+    },
+    {
+      "id": "rt-236",
+      "label": "empirical-research",
+      "reason": "Vetting a feature proposal against goals, standards and .agents/skills with a tiny scratch script before /design matches empirical-research."
+    },
+    {
+      "id": "rt-237",
+      "label": "empirical-research",
+      "reason": "Testing one assumption in scratch and checking repo skill constraints without multi-variant prototyping matches empirical-research."
+    },
+    {
+      "id": "hd-117",
+      "label": "empirical-research",
+      "reason": "Auditing a rough idea read-only against project principles and all local skills with a minimal falsifiable scratch probe and verdict matches empirical-research."
+    },
+    {
+      "id": "hd-118",
+      "label": "empirical-research",
+      "reason": "Running read-only principle and skill checks plus a kit-free falsifiable scratch probe without a full performance audit matches empirical-research."
     }
   ],
   "resolutions": [

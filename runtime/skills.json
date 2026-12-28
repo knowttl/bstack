@@ -110,6 +110,12 @@
       "principles/migrate-callers-then-delete-legacy-apis.md"
     ]
   },
+  "empirical-research": {
+    "commands": ["cite-check"],
+    "schemas": ["research-report.json"],
+    "assets": [],
+    "references": ["writing.md", "principles/explain-the-number.md", "principles/attack-the-premise.md"]
+  },
   "design": {
     "commands": ["design check", "prepare-apply", "cite-check", "apply", "state show"],
     "schemas": [

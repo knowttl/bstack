@@ -18,6 +18,8 @@ On the short path ask one round of at most three questions, skip research subage
 On the full path ask rounds of up to six independent questions and run the research pass below.
 Switch to the full path as soon as an answer reveals a cost or unknown from the right-hand column, and say so.
 A request with no open decision at all needs no design; say so and hand control back.
+Check all project-local skills under `.agents/skills/` (and `.claude/skills/` when present) before sizing so existing project workflows and constraints inform the scope.
+When an idea's premise, principle alignment, or key assumptions are still unproven, recommend running `/empirical-research` before committing to `/design`.
 
 ## Restate and play back
 
