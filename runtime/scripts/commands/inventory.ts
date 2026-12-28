@@ -7,7 +7,8 @@ import type { Options } from '../lib/args.ts'
 import type { CommandReturn } from '../lib/result.ts'
 
 const documentNames = {
-  vision: /^(?:vision|goals|purpose|product[-_ ]?requirements|requirements|prd)$/i,
+  vision: /^(?:vision|purpose|product[-_ ]?requirements|requirements|prd)$/i,
+  goals: /^goals$/i,
   design: /^(?:design|architecture|technical[-_ ]?design|principles)$/i,
   glossary: /^(?:glossary|vocabulary|domain[-_ ]?(?:language|vocabulary)|terms)$/i,
   'context-map': /^(?:context[-_ ]?map|contexts)$/i,

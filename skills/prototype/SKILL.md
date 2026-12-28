@@ -13,7 +13,7 @@ The target is an existing repo (`--repo`). `prototype` settles an empirical desi
 
 ### Step 1: Settle the question and the measure
 
-Take the question from the user's message or named plan spike. Read [Explain the number](references/principles/explain-the-number.md) before picking a quantitative measure (and [Experience first](references/principles/experience-first.md) when interface behaviour or UX is affected).
+Take the question from the user's message or named plan spike. Read `GOALS.md` when present to inherit declared subsystem metrics and guardrails before inventing new ones. Read [Explain the number](references/principles/explain-the-number.md) before picking a quantitative measure (and [Experience first](references/principles/experience-first.md) when interface behaviour or UX is affected).
 State the question, observable measure, decision it feeds, falsifiable hypothesis per approach family, and known lower bounds (state, synchronisation, I/O, complexity, memory) to distinguish implementation flaws from fundamental limits. Stop if no measurable observation answers the question (mechanics/motive belong to `/how` or `/why`). Ask one targeted question with a recommendation if the measure or features are unclear.
 
 Done when: Question, observable measure, features/harness to drive, decision, falsifiable hypotheses, and known lower bounds are stated, or the run stopped as non-empirical.

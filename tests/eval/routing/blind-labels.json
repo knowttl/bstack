@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "evalSetVersion": "1.6.0",
+  "evalSetVersion": "1.7.0",
   "labellerModel": "gpt-6.1-sol",
   "labellerModelFamily": "openai",
   "labels": [
@@ -1663,6 +1663,66 @@
       "id": "hd-116",
       "label": "orchestrate",
       "reason": "Starting a dedicated orchestrator thread with per-role model routing across independent feature PRs matches orchestrate."
+    },
+    {
+      "id": "rt-234",
+      "label": "empirical-research",
+      "reason": "Checking a rough idea against VISION.md non-goals and project skills with a small scratch probe before designing matches empirical-research."
+    },
+    {
+      "id": "rt-235",
+      "label": "empirical-research",
+      "reason": "Checking an ask against project principles and project-local skills with quick read-only scratch checks matches empirical-research."
+    },
+    {
+      "id": "rt-236",
+      "label": "empirical-research",
+      "reason": "Vetting a feature proposal against goals, standards and .agents/skills with a tiny scratch script before /design matches empirical-research."
+    },
+    {
+      "id": "rt-237",
+      "label": "empirical-research",
+      "reason": "Testing one assumption in scratch and checking repo skill constraints without multi-variant prototyping matches empirical-research."
+    },
+    {
+      "id": "hd-117",
+      "label": "empirical-research",
+      "reason": "Auditing a rough idea read-only against project principles and all local skills with a minimal falsifiable scratch probe and verdict matches empirical-research."
+    },
+    {
+      "id": "hd-118",
+      "label": "empirical-research",
+      "reason": "Running read-only principle and skill checks plus a kit-free falsifiable scratch probe without a full performance audit matches empirical-research."
+    },
+    {
+      "id": "rt-238",
+      "label": "project-goals",
+      "reason": "Defining measurable project and subsystem goals, guardrails and rejected vanity metrics in GOALS.md matches project-goals."
+    },
+    {
+      "id": "rt-239",
+      "label": "project-goals",
+      "reason": "Establishing project and subsystem success measures in GOALS.md with scratch-proved commands matches project-goals."
+    },
+    {
+      "id": "rt-240",
+      "label": "project-goals",
+      "reason": "Setting up living subsystem metrics and guardrails in GOALS.md registered under id goals separate from VISION.md matches project-goals."
+    },
+    {
+      "id": "rt-241",
+      "label": "project-goals",
+      "reason": "Re-running GOALS.md commands in scratch and checking new DESIGN.md subsystems for missing goals matches project-goals."
+    },
+    {
+      "id": "hd-119",
+      "label": "project-goals",
+      "reason": "Creating a durable 1-2 page GOALS.md with project and subsystem targets, guardrails, uninstrumented tags and rejected vanity metrics matches project-goals."
+    },
+    {
+      "id": "hd-120",
+      "label": "project-goals",
+      "reason": "Maintaining GOALS.md by re-measuring commands in scratch, reporting regressions without loosening targets and promoting uninstrumented goals matches project-goals."
     }
   ],
   "resolutions": [

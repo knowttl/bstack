@@ -36,6 +36,19 @@
       "principles/experience-first.md"
     ]
   },
+  "project-goals": {
+    "commands": ["docs check", "apply", "state show", "cite-check"],
+    "schemas": [
+      "change-set.schema.json", "evidence.schema.json", "findings.schema.json", "project.schema.json", "research-report.json",
+      "resume-state.schema.json"
+    ],
+    "assets": [],
+    "references": [
+      "apply-workflow.md", "grilling.md", "agents-pointer.md", "writing.md",
+      "principles/explain-the-number.md",
+      "principles/attack-the-premise.md"
+    ]
+  },
   "glossary": {
     "commands": ["docs check", "apply", "state show", "cite-check"],
     "schemas": [
@@ -109,6 +122,12 @@
       "principles/outcome-oriented-execution.md",
       "principles/migrate-callers-then-delete-legacy-apis.md"
     ]
+  },
+  "empirical-research": {
+    "commands": ["cite-check"],
+    "schemas": ["research-report.json"],
+    "assets": [],
+    "references": ["writing.md", "principles/explain-the-number.md", "principles/attack-the-premise.md"]
   },
   "design": {
     "commands": ["design check", "prepare-apply", "cite-check", "apply", "state show"],

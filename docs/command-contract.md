@@ -415,7 +415,7 @@ When source-pointer problems exist, sweep skips `docs check` and `docs generate 
 Verification kits, formal suites and `AGENTS.md` links are still checked.
 Skipped Markdown and unsupported link fragments in registered content or `AGENTS.md` are reported as unchecked scope in `data.coverageLimits`, with a `path` and `reason`.
 Coverage limits are never problems or repair items and never fail sweep by themselves; `passed` means no drift was demonstrated in the checked scope.
-A broken link or invalid glossary entry in a document is fixed by that document's owner: `/glossary maintain` for a registered glossary, `/architecture maintain` for the document with ID `design`, `/vision` for the one with ID `vision`, and by hand for any other.
+A broken link or invalid glossary entry in a document is fixed by that document's owner: `/glossary maintain` for a registered glossary, `/architecture maintain` for the document with ID `design`, `/vision` for the one with ID `vision`, `/project-goals maintain` for the one with ID `goals`, and by hand for any other.
 A stale generated section is fixed by running `docs generate` in `/maintenance`.
 The document registered with the ID `plan` is read as a plan: `plan-finished` is reported when the repo-relative path in its line ``Remove this plan when `<path>` exists.`` (in the "How to read this" section) exists.
 `plan-orphaned` is reported when a `path:line` citation in backticks on a `Design:` line names a missing or unresolvable path, or when "How to read this" has no readable removal condition or its condition path cannot be resolved.
@@ -581,7 +581,8 @@ Name families accept hyphens, underscores or spaces between words where shown be
 
 | Kind | Names |
 |---|---|
-| vision | vision, goals, purpose, product requirements, requirements, prd |
+| vision | vision, purpose, product requirements, requirements, prd |
+| goals | goals |
 | design | design, architecture, technical design, principles |
 | glossary | glossary, vocabulary, domain language, domain vocabulary, terms |
 | context-map | context map, contexts |

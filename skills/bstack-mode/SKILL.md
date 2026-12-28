@@ -34,7 +34,8 @@ Leave those on the calling agent instead.
 | User intent | Skill | Start |
 |---|---|---|
 | First look at a repo, "what should I set up next?", lock-down scorecard | `/repo-audit` | `model` |
-| Draft, revise or stress-test a repository's `VISION.md` (purpose, users, non-goals, not feature designs or marketing blurbs) | `/vision` | `model` |
+| Draft, revise, stress-test or evaluate a repository's `VISION.md` principles against settled decisions (purpose, users, non-goals, not feature designs or marketing blurbs) | `/vision` | `model` |
+| Define or maintain measurable project and subsystem success goals, guardrails and rejected vanity metrics in `GOALS.md` | `/project-goals` | `model` |
 | Define domain terms or fix inconsistent naming in `GLOSSARY.md` | `/glossary` | `model` |
 | Design or audit module boundaries, dependencies, shared edit targets, ADRs or recent patch hotspots with structural before-vs-after SVG proposals (not feature specs or user stories) | `/architecture` | `model` |
 | Scaffold a brand-new empty project or first working version for an approved idea (pick stack, layout and setup commands) | `/foundation` | `user-only` |
@@ -46,6 +47,7 @@ Leave those on the calling agent instead.
 | Register docs and code scopes, set up doc-drift checks, or sweep the whole repo for stale docs, validation commands and test-selection coverage | `/maintenance` (`create` or `sweep`) | `user-only` |
 | Create, slim down or audit `AGENTS.md` / `CLAUDE.md` pointers | `/agents-md` | `model` |
 | Create or audit a repository's `README.md` for clarity, installation and agent setup | `/readme` | `model` |
+| Vet a rough idea read-only against project principles, goals, existing project-local skills and small scratch probes before designing (not a full design doc, multi-variant prototype comparison or performance audit) | `/empirical-research` | `model` |
 | Interview, research and draft an approved feature or project design document (stories, acceptance cases, non-functional targets, failure modes, build stages) ready for `/plan` | `/design` | `model` |
 | Break an approved design into small, verifiable PR units, or check and update an implementation plan against its design | `/plan` | `model` |
 | Orchestrate multi-task implementation batches via worktree subagents, fresh-context review, live E2E verification, and PR delivery (in-thread or new orchestrator thread) | `/orchestrate` | `model` |

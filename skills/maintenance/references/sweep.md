@@ -14,7 +14,7 @@ These are unchecked scope, never problems or repair items, and never fail the co
 |---|---|---|
 | `contract-missing` | No `.bstack/project.json` | `/maintenance create` |
 | `unknown-id`, `missing-path`, `invalid-pointer`, other contract codes | A registration points at something that is gone or invalid | `/maintenance create` |
-| `broken-local-link`, `invalid-glossary`, `duplicate-term` in a registered document | Broken link, empty glossary or repeated term | The document's owner: `/glossary maintain` for a glossary, `/architecture maintain` for `design`, `/vision` for `vision` |
+| `broken-local-link`, `invalid-glossary`, `duplicate-term` in a registered document | Broken link, empty glossary or repeated term | The document's owner: `/glossary maintain` for a glossary, `/architecture maintain` for `design`, `/vision` for `vision`, `/project-goals maintain` for `goals` |
 | `stale-generated-section`, other generator codes | A generator's output differs from the section in its document | `/maintenance` with its `docs generate` command and a selected change set |
 | Kit codes such as `file-drift`, `file-missing`, `orphan-feature-file`, `pointer-missing`, `source-path-missing` | A verification kit no longer matches its plan or the repo | `/verification maintain` |
 | Suite codes such as `file-drift`, `table-drift`, `source-paths-missing`, `orphan-property-file`, `step-code-missing`, `tool-hash-mismatch` in a `formal-*` folder | A formal verification suite no longer matches its plan, the repo or its pinned tool | `/formal-verification maintain` |
@@ -43,6 +43,7 @@ The claims of every registered document are judged by reading the whole current 
 3. For each registered design document, read current modules for responsibilities, interfaces or dependency directions the document no longer describes.
 4. For each registered README, check its instructions and factual claims against current commands, configuration and behaviour.
    For each registered vision, compare its purpose, users and non-goals with current behaviour and approved intent; report mismatches for `/vision` without deciding a new purpose.
+   For each registered goals document (`id: "goals"`), check whether declared subsystems match current `DESIGN.md` and whether referenced measurement commands still exist, reporting mismatches for `/project-goals maintain`.
    For every other registered document, compare its claims with their current repository evidence and name its owning mode or manual correction when no skill owns it.
 5. Check `docs/` against the standard layout in the pointer guide and flag committed PR-only screenshots/assets (such as `docs/evidence/`), one-off scratch analyses, or hand-written file/field catalogs for manual cleanup.
 6. Cite document and repository `path:line` evidence for every drift item, and word it as a count and a mode, for example `3 new terms in packages/billing - run /glossary maintain`.
