@@ -1,6 +1,6 @@
 # Design standards
 
-Use this reference when recommending design judgement rules, or deciding where a design rule or a standards document should live.
+Use this reference when recommending design judgement rules, or deciding where a mechanical rule or a non-lintable design tie-breaker should live.
 Start from the project's requirements, approved design and observed risks.
 These rules are candidates, not defaults, and a check catches defined mistakes, not every unsound future design decision.
 
@@ -9,7 +9,7 @@ These rules are candidates, not defaults, and a check catches defined mistakes, 
 - [Judgement rules](#judgement-rules)
 - [One authoritative source per rule](#one-authoritative-source-per-rule)
 - [Register the design document](#register-the-design-document)
-- [CODING_STANDARDS.md](#coding_standardsmd)
+- [Where judgement rules belong](#where-judgement-rules-belong)
 
 ## Judgement rules
 
@@ -44,9 +44,9 @@ The one sanctioned limit is the 1000-code-line file maximum (with a per-file hig
 
 ## One authoritative source per rule
 
-Preserve an existing standards source that already serves reviewers.
-Tool configurations own formatting values and executable constraints, so standards link to those checks instead of copying settings.
-When a proven check replaces a written rule in `DESIGN.md` or `CODING_STANDARDS.md`, delete the duplicated prose and replace it with a link to the enforcing check configuration.
+Preserve an existing legacy `CODING_STANDARDS.md` if a repo already relies on it without forcing deletion.
+Tool configurations own formatting values and executable constraints, so written docs link to those checks instead of copying settings.
+When a proven check replaces a written rule in `DESIGN.md`, `PRINCIPLES.md`, or a legacy `CODING_STANDARDS.md`, delete the duplicated prose and replace it with a link to the enforcing check configuration.
 Design documents explain the structural decision without maintaining a second copy of a standard.
 If a selected edit moves a review rule, replace its old text with a link to the new authority.
 Read the relevant existing decisions before proposing a conflicting rule.
@@ -60,11 +60,12 @@ Only propose registration when the project already has a contract, independently
 Consolidate it with any other selected changes to that file into one `replace-file` edit with its complete reviewed content.
 A project without a contract gets no new one from this skill, because registering documents and checks belongs to `/maintenance`.
 
-## CODING_STANDARDS.md
+## Where judgement rules belong
 
-A missing `CODING_STANDARDS.md` is not a readiness failure, and an existing design section can suffice for a small project.
-Propose the file only when non-mechanical judgement rules need a distinct maintained home and no existing source, such as `CONTRIBUTING.md` or a design section, already serves reviewers.
-Keep each standard actionable and scoped, with a reason, an example and an exception policy where needed, and link to the design rationale and the enforcing check instead of copying them.
-Never record in it a rule that a native config already enforces.
+Do not propose or create `CODING_STANDARDS.md` as a default file.
+Put mechanical rules into linters, types, and tests so code enforces them directly.
+Route non-lintable repo-wide design judgement tie-breakers to `PRINCIPLES.md` via `/principles` rather than inventing a separate standards file.
+Keep `DESIGN.md` purely for structural boundaries and contracts, with hard-to-reverse architectural trade-offs in `docs/adr/`.
+If a repo already has a `CODING_STANDARDS.md` or `CONTRIBUTING.md` that serves reviewers, preserve it without forcing deletion, and never record in it a rule that a native check already enforces.
 
-Done when: Every recommended standard has a reason, scope, source, enforcement method and exception policy, each has exactly one authoritative home, and no unselected project write was made.
+Done when: Every mechanical rule targets a linter, type, or test, every non-lintable repo-wide judgement tie-breaker routes to `PRINCIPLES.md` via `/principles`, `DESIGN.md` stays structural, each rule has one authoritative home, and no unselected project write was made.

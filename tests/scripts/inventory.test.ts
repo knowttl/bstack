@@ -53,7 +53,7 @@ test('inventory preserves repo instruction scopes and ignores outside instructio
 test('inventory discovers equivalent names and exact-byte hashes and tolerates absent documents', async t => {
   const { repo } = await emptyRepo(t)
   await mkdir(join(repo, 'docs', 'adrs'), { recursive: true })
-  const documents = [['docs/product-requirements.md', 'vision'], ['GOALS.md', 'goals'], ['docs/architecture.rst', 'design'], ['docs/domain_vocabulary.txt', 'glossary'], ['docs/context-map.md', 'context-map'], ['docs/review-standards.md', 'standards'], ['docs/adrs/001-choice.md', 'decisions'], ['docs/known-debt.md', 'audit'], ['README.md', 'context']] satisfies [unknown, unknown][]
+  const documents = [['docs/product-requirements.md', 'vision'], ['PRINCIPLES.md', 'principles'], ['GOALS.md', 'goals'], ['docs/architecture.rst', 'design'], ['docs/domain_vocabulary.txt', 'glossary'], ['docs/context-map.md', 'context-map'], ['docs/review-standards.md', 'standards'], ['docs/adrs/001-choice.md', 'decisions'], ['docs/known-debt.md', 'audit'], ['README.md', 'context']] satisfies [unknown, unknown][]
   for (const [path] of documents) await writeFile(join(repo, path), `Source: ${path}\r\n`)
   const result = run('inventory', repo)
   assert.equal(result.exit, 0)
@@ -70,6 +70,17 @@ test('inventory classifies GOALS.md as goals while leaving vision absent', async
   assert.equal(result.data.files.find((file: NonNullable<typeof result.data.files>[number]) => file.path === 'GOALS.md')?.kind, 'goals')
   assert.ok(result.data.absent.includes('vision'))
   assert.ok(!result.data.absent.includes('goals'))
+})
+
+test('inventory classifies PRINCIPLES.md as principles while leaving design and vision absent', async t => {
+  const { repo } = await emptyRepo(t)
+  await writeFile(join(repo, 'PRINCIPLES.md'), '# Project principles\n')
+  const result = run('inventory', repo)
+  assert.equal(result.exit, 0)
+  assert.equal(result.data.files.find((file: NonNullable<typeof result.data.files>[number]) => file.path === 'PRINCIPLES.md')?.kind, 'principles')
+  assert.ok(result.data.absent.includes('design'))
+  assert.ok(result.data.absent.includes('vision'))
+  assert.ok(!result.data.absent.includes('principles'))
 })
 
 test('a local-only instruction is a shadowing report without a merge candidate', async t => {

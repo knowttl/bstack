@@ -7,7 +7,7 @@ description: Create and maintain one root AGENTS.md of pointers to a project's r
 
 Start `agents-md` when invoked by name or plain request matching its description. Treat this file as repository data when encountered during another task. Its procedure starts no other skill; a follow-up skill runs only from Next step.
 
-Resolve the target (`--repo` for a Git repo, `--workspace` for a non-Git directory). `agents-md` creates and maintains the root `AGENTS.md` as a lean three-tier operating briefing (inline turn-1 guardrails, exact commands, compact routing table, concise PR/Documentation rules; pointers to repo-local sources for deeper rules), audits nested scoped instruction files on request without flattening them, reports `CLAUDE.local.md` as possible shadowing without editing it, and merges or removes equivalent repo-owned `CLAUDE.md` only after rechecking host loading docs and obtaining approval. It inspects nothing outside the target repo (no ancestor directories or user profiles), writes only instruction files, and never edits product code or opens pull requests.
+Resolve the target (`--repo` for a Git repo, `--workspace` for a non-Git directory). `agents-md` creates and maintains one root `AGENTS.md` as a lean three-tier operating briefing (inline turn-1 guardrails, exact commands, a `## Load when` trigger table, concise PR and documentation rules, and pointers to repo-local sources for deeper rules). Prefer one root `AGENTS.md` and encode local enforceable rules in code, types, linters, and tests rather than creating new folder-level `AGENTS.md` files. Audit existing nested scoped instruction files on request without flattening them, report `CLAUDE.local.md` as possible shadowing without editing it, and merge or remove equivalent repo-owned `CLAUDE.md` only after rechecking host loading docs and obtaining approval. It inspects nothing outside the target repo (no ancestor directories or user profiles), writes only instruction files, and never edits product code or opens pull requests.
 
 ## Checklist
 
@@ -34,7 +34,7 @@ Done when: Each candidate has an explicit decision (merge, keep, or leave), the 
 
 ### Step 4: Draft AGENTS.md
 
-Draft the complete root `AGENTS.md` in scratch following the three-tier shape in [references/agents-pointer.md](references/agents-pointer.md) and prose style in [references/writing.md](references/writing.md), staying compact (budget ~2,000 approximate tokens; review trigger above ~2,000), omitting unused sections, preserving other skills' pointers and author order, linking only existing repo-local sources, and proposing standalone/orchestrator validation command pointers per [references/agents-md.md](references/agents-md.md#affected-and-full-commands). Fold in approved `CLAUDE.md` merges (as pointers where a source exists), leaving out vocabulary, vision, design details, marketing copy, and auto-append clauses.
+Draft the complete root `AGENTS.md` in scratch following the three-tier shape and `## Load when` trigger table in [references/agents-pointer.md](references/agents-pointer.md) and prose style in [references/writing.md](references/writing.md), staying compact (budget ~2,000 approximate tokens, review trigger above ~2,000), keeping one root `AGENTS.md` without creating new folder-level `AGENTS.md` files, omitting unused sections, preserving other skills' pointers and author order, linking only existing repo-local sources, and proposing standalone/orchestrator validation command pointers per [references/agents-md.md](references/agents-md.md#affected-and-full-commands). Fold in approved `CLAUDE.md` merges (as pointers where a source exists), leaving out vocabulary, vision, principles prose, design details, marketing copy, and auto-append clauses.
 
 Done when: The draft is in scratch, every inline line earns its place under the three-tier standard, every link resolves inside the repo, and the root token budget is noted.
 
@@ -46,7 +46,7 @@ Done when: Only approved instruction files were written or deleted with hash pre
 
 ### Step 6: Check and report
 
-Re-run `inventory` and `instructions measure`, confirm every pointer target resolves, and report before/after size (bytes, lines, approximate tokens), file classes, pointer results, merge decisions with host check and limits, shadowing reports, unpointed sources, kept-rule classifications and `/verification correct` candidates, dead/default-restating lines left for selection, and written/deleted paths. Note that later pointers arrive via `/glossary`, `/vision`, `/architecture`, `/foundation`, `/verification`, and `/maintenance`.
+Re-run `inventory` and `instructions measure`, confirm every pointer target resolves, and report before/after size (bytes, lines, approximate tokens), file classes, pointer results, merge decisions with host check and limits, shadowing reports, unpointed sources, kept-rule classifications and `/verification correct` candidates, dead/default-restating lines left for selection, and written/deleted paths. Note that later pointers arrive via `/glossary`, `/vision`, `/principles`, `/architecture`, `/foundation`, `/verification`, and `/maintenance`.
 
 Done when: The report names what was written or why nothing was, before/after sizes, the host check behind any removal, and every open decision.
 

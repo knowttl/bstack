@@ -178,7 +178,7 @@ test('an approved design that passes design check passes plan check when units c
   assert.deepEqual(JSON.parse(result.stdout).data.order, ['U1', 'U2'])
 })
 
-test('principles resolve from --principles, then BSTACK_DESIGN_PRINCIPLES, then CODING_STANDARDS.md or AGENTS.md, then built-in defaults', async t => {
+test('principles resolve from --principles, then BSTACK_DESIGN_PRINCIPLES, then PRINCIPLES.md, CODING_STANDARDS.md or AGENTS.md, then built-in defaults', async t => {
   const target = await workspace(t, { '.bstack/design.json': '{"principles":["docs/team.md"]}\n', 'docs/team.md': '# Team principles\n', 'docs/env.md': '# Env principles\n' })
   const principles = (extra: readonly string[] = [], env: NodeJS.ProcessEnv = {}) => {
     const result = designCheck('--workspace', target, ['--design', full, ...extra], env)
@@ -190,6 +190,8 @@ test('principles resolve from --principles, then BSTACK_DESIGN_PRINCIPLES, then 
   assert.deepEqual(principles(), { source: 'target', path: 'AGENTS.md' })
   await writeFile(join(target, 'CODING_STANDARDS.md'), '# Standards\n')
   assert.deepEqual(principles(), { source: 'target', path: 'CODING_STANDARDS.md' })
+  await writeFile(join(target, 'PRINCIPLES.md'), '# Principles\n')
+  assert.deepEqual(principles(), { source: 'target', path: 'PRINCIPLES.md' })
   assert.deepEqual(principles([], { BSTACK_DESIGN_PRINCIPLES: join(target, 'docs/env.md') }), { source: 'environment', path: 'docs/env.md' })
   assert.deepEqual(principles(['--principles', 'docs/team.md'], { BSTACK_DESIGN_PRINCIPLES: join(target, 'docs/env.md') }), { source: 'option', path: 'docs/team.md' })
   await assert.rejects(access(join(root, 'runtime/schemas/design-config.schema.json')))

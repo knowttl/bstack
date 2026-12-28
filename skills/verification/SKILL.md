@@ -113,7 +113,7 @@ Done when: Only the approved change set has been applied, `kit check` passes and
 
 ### Step M6: Mine repeated mistakes
 
-Run Steps C1-C2 over Git history and review comments without applying changes. Check which adopted constraint rules fired (reporting never-fired rules as pruning candidates only when full history and check output were read), and include observed rework rate and per-task token/cost trends when recorded (mark unavailable if absent). Point owners to `/vision eval` when testing written principles or `Encode`-rung standing directions against settled decisions.
+Run Steps C1-C2 over Git history and review comments without applying changes. Check which adopted constraint rules fired (reporting never-fired rules as pruning candidates only when full history and check output were read), and include observed rework rate and per-task token/cost trends when recorded (mark unavailable if absent). Point owners to `/principles eval` when testing written principles or `Encode`-rung standing directions against settled decisions.
 
 Done when: Each repeated mistake has a proposed rung and evidence (or none found, with history and comments read named), and each adopted rule is reported as fired, never fired, unknown, or unproven with missing evidence named.
 
@@ -156,14 +156,14 @@ Done when: Every deterministic check has a passing proof whose seeded violation 
 
 ### Step C4: Review and apply
 
-Follow [apply-workflow.md](references/apply-workflow.md). Present each selected change with its problem, consequence, fix, scope, verification (or escalation boundary and negative counter-example for a standing direction), and exact `apply --dry-run` diff, then apply after approval. Replace enforced prose rules with pointers to their checks; place approved standing directions in one authoritative repo doc (`CODING_STANDARDS.md`, `DESIGN.md`, or a scoped doc pointed to by `AGENTS.md`); report product-code refactors instead of editing product code.
+Follow [apply-workflow.md](references/apply-workflow.md). Present each selected change with its problem, consequence, fix, scope, verification (or escalation boundary and negative counter-example for a standing direction), and exact `apply --dry-run` diff, then apply after approval. Replace enforced prose rules with pointers to their checks. Only when code, types, linters, and tests truly cannot enforce a rule, place an approved `Encode`-rung standing direction in `PRINCIPLES.md` (if durable judgement) or in the single root `AGENTS.md` with an explicit removal condition (if a temporary trap), rather than `CODING_STANDARDS.md` or scattered folder-level `AGENTS.md` files. Report product-code refactors instead of editing product code.
 Order each change set as rule or test, then its passing `rule-proof` artifact from Step C3, then constraint documentation last; a prose rule backing an enforceable check without that artifact is reported unproven, not applied.
 
 Done when: Only the approved change set has been applied with every constraint documentation edit after a passing rule-proof artifact, or the user has declined each change.
 
 ### Step C5: Report
 
-State each class or principle, evidence, rung chosen and why higher rungs failed, proof results, standing directions with their precision and escalation boundaries, replaced prose rules, reported product changes, and limitations (noting `/vision eval` when new `Encode`-rung standing directions were added).
+State each class or principle, evidence, rung chosen and why higher rungs failed, proof results, standing directions with their precision and escalation boundaries, replaced prose rules, reported product changes, and limitations (noting `/principles eval` when new `Encode`-rung standing directions were added).
 
 Done when: The report separates applied changes, proof evidence, standing directions, reported product changes, and limitations.
 

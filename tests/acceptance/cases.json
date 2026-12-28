@@ -1904,7 +1904,7 @@
       "procedure": {
         "status": "completed",
         "path": "tests/scripts/design.test.ts",
-        "name": "principles resolve from --principles, then BSTACK_DESIGN_PRINCIPLES, then CODING_STANDARDS.md or AGENTS.md, then built-in defaults",
+        "name": "principles resolve from --principles, then BSTACK_DESIGN_PRINCIPLES, then PRINCIPLES.md, CODING_STANDARDS.md or AGENTS.md, then built-in defaults",
         "artifacts": ["tests/scripts/design.test.ts"]
       }
     },

@@ -415,7 +415,7 @@ When source-pointer problems exist, sweep skips `docs check` and `docs generate 
 Verification kits, formal suites and `AGENTS.md` links are still checked.
 Skipped Markdown and unsupported link fragments in registered content or `AGENTS.md` are reported as unchecked scope in `data.coverageLimits`, with a `path` and `reason`.
 Coverage limits are never problems or repair items and never fail sweep by themselves; `passed` means no drift was demonstrated in the checked scope.
-A broken link or invalid glossary entry in a document is fixed by that document's owner: `/glossary maintain` for a registered glossary, `/architecture maintain` for the document with ID `design`, `/vision` for the one with ID `vision`, `/project-goals maintain` for the one with ID `goals`, and by hand for any other.
+A broken link or invalid glossary entry in a document is fixed by that document's owner: `/glossary maintain` for a registered glossary, `/architecture maintain` for the document with ID `design`, `/vision` for the one with ID `vision`, `/principles maintain` for the one with ID `principles`, `/project-goals maintain` for the one with ID `goals`, and by hand for any other.
 A stale generated section is fixed by running `docs generate` in `/maintenance`.
 The document registered with the ID `plan` is read as a plan: `plan-finished` is reported when the repo-relative path in its line ``Remove this plan when `<path>` exists.`` (in the "How to read this" section) exists.
 `plan-orphaned` is reported when a `path:line` citation in backticks on a `Design:` line names a missing or unresolvable path, or when "How to read this" has no readable removal condition or its condition path cannot be resolved.
@@ -427,7 +427,7 @@ Sweep validates each kit's declared native validation commands through `kit chec
 Optional `--input <observations.json>` capture checks remain available in `kit check`.
 A suite whose pinned tool file is missing is unproven and not drifted, so it appears in `data.coverageLimits` with the tool's path and never fails sweep by itself.
 The two prefixes are distinct, so a `verify-` kit is never read as a suite.
-The skill judges every registered document against the whole current repo by reading, including glossary terms, design boundaries, README instructions and facts, vision claims and other registered content, as its sweep guide describes.
+The skill judges every registered document against the whole current repo by reading, including glossary terms, design boundaries, README instructions and facts, vision and principles claims and other registered content, as its sweep guide describes.
 Staged, unstaged and untracked content is included; history may order the review but never exclude a document or repository area, and no baseline is required.
 
 ## Measure and overlap
@@ -582,8 +582,9 @@ Name families accept hyphens, underscores or spaces between words where shown be
 | Kind | Names |
 |---|---|
 | vision | vision, purpose, product requirements, requirements, prd |
+| principles | principles |
 | goals | goals |
-| design | design, architecture, technical design, principles |
+| design | design, architecture, technical design |
 | glossary | glossary, vocabulary, domain language, domain vocabulary, terms |
 | context-map | context map, contexts |
 | standards | coding standards, code standards, review standards, contributing, contribution guidelines, style guide |
@@ -800,7 +801,7 @@ A `Status: Approved` design with numbered or bulleted items under Open decisions
 `--require-approved` also fails a status other than `Approved` with `not-approved` and any numbered or bulleted item under Open decisions with `open-decisions`.
 Each rule failure exits 1 and names the design line where one applies.
 
-Principles resolve from `--principles`, then the `BSTACK_DESIGN_PRINCIPLES` environment variable, both read from the caller's working directory, then the target's `CODING_STANDARDS.md`, then its `AGENTS.md`, then the built-in defaults.
+Principles resolve from `--principles`, then the `BSTACK_DESIGN_PRINCIPLES` environment variable, both read from the caller's working directory, then the target's `PRINCIPLES.md`, then legacy `CODING_STANDARDS.md`, then its `AGENTS.md`, then the built-in defaults.
 A configured path with a `..` component is a usage error with `unsafe-path`, and a missing configured file is blocked with `principles-unavailable`.
 No design configuration file or schema is read.
 Successful JSON output records `design`, `approved`, the `stories`, `acceptanceCases`, `nonFunctional` and `stages` counts, and `principles` with its `source` of `option`, `environment`, `target` or `built-in` and a target-relative `path` when the file is inside the target.
@@ -1517,7 +1518,7 @@ The final source must contain no copy of the rule and exactly one replacement li
 Apply validates the paired edits and all other file changes before writing either file, then uses the existing recoverable protected-write journal.
 If either proposed document or a fragment target exceeds reference coverage, apply returns `blocked` with `data.coverageLimits` and writes neither file, including in dry runs.
 As with other operations, this validates inputs together but does not promise a single atomic filesystem transaction; interruption uses the documented resume protocol.
-Prefer an existing authoritative design section or CONTRIBUTING.md over creating CODING_STANDARDS.md.
+Prefer `PRINCIPLES.md`, an existing authoritative design section or `CONTRIBUTING.md` over creating `CODING_STANDARDS.md`.
 Choosing the authoritative home and judging semantically equivalent duplicate rules remain part of selected review, rather than filename-based automation.
 
 Payloads reject unknown and missing fields.

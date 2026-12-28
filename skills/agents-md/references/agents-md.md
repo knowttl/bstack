@@ -18,8 +18,8 @@ It follows no file or directory symlinks and inspects nothing outside the target
 
 | Class | Files | Treatment |
 |---|---|---|
-| Root | `AGENTS.md` in scope `.` | The file this skill owns |
-| Scoped | Any instruction file with a scope other than `.` | Keeps its own scope, and is never flattened into the root file |
+| Root | `AGENTS.md` in scope `.` | The single root file this skill owns |
+| Scoped | Any instruction file with a scope other than `.` | Existing nested files keep their scope and are never flattened into the root file, and this skill does not propose creating new folder-level `AGENTS.md` files |
 | Repo-owned `CLAUDE.md` | `CLAUDE.md` or `.claude/CLAUDE.md` | A merge candidate only when its content is equivalent to the `AGENTS.md` in its scope |
 | Local variant | `CLAUDE.local.md` | Reported as possible shadowing, preserved and never edited |
 
@@ -48,22 +48,23 @@ Target a budget of up to ~2,000 approximate tokens for root `AGENTS.md`, and tre
 
 ## Three-tier standard and docs layout
 
-Root `AGENTS.md` follows the three-tier standard, ~2,000-token budget, six-section root shape (including concise Documentation, Plans and work artifacts, and Pull requests defaults), and standard `docs/` layout defined in the pointer guide (loaded via `Load when`).
+Root `AGENTS.md` follows the three-tier standard, ~2,000-token budget, six-section root shape with a `## Load when` trigger table (plus concise Documentation, Plans and work artifacts, and Pull requests defaults), and standard `docs/` layout defined in the pointer guide (loaded via `Load when`).
+Prefer one root `AGENTS.md` and encode local enforceable rules in code, types, linters, and tests rather than creating new folder-level `AGENTS.md` files.
 Keep root `AGENTS.md` free of product marketing, culture essays, generic agent defaults, and unguarded "append every new rule without asking" clauses.
 New inline rules must be earned from repeated session failures (backed by transcripts or evals when available), and greenfield repos start bare.
 
 ## What the root file points to
 
-Pointers cover the project's rules, evidence requirements and maintained check commands.
+Pointers route agents on demand via the `## Load when` trigger table and cover the project's living docs, evidence requirements, and maintained check commands.
 Find each in the source that already owns it instead of restating it.
 
 | Subject | Usual source |
 |---|---|
-| Purpose and non-goals | `VISION.md` |
+| Mission, scope, and non-goals | `VISION.md` |
+| Decision and judgement tie-breakers | `PRINCIPLES.md` (with legacy `CONTRIBUTING.md` pointed to only if already present) |
 | Project and subsystem goals | `GOALS.md` |
+| Module boundaries and contracts | `DESIGN.md` (or the repo's existing architecture document) |
 | Domain terms | `GLOSSARY.md`, or `GLOSSARY-MAP.md` for several contexts |
-| Design and boundaries | The design or architecture document |
-| Review standards | `CODING_STANDARDS.md` or `CONTRIBUTING.md` |
 | Evidence requirements | The verification kit under `.agents/skills/verify-<app>/`, or the document that says what proves a change |
 | Check commands | The project's maintained check command, such as a package script or a make target, named exactly as defined |
 | Affected and full test commands | The package script, make target or task the project defines for tests of the changed code and for the whole offline suite, named exactly as defined |

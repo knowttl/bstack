@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "evalSetVersion": "1.7.0",
+  "evalSetVersion": "1.8.0",
   "labellerModel": "gpt-6.1-sol",
   "labellerModelFamily": "openai",
   "labels": [
@@ -1723,6 +1723,36 @@
       "id": "hd-120",
       "label": "project-goals",
       "reason": "Maintaining GOALS.md by re-measuring commands in scratch, reporting regressions without loosening targets and promoting uninstrumented goals matches project-goals."
+    },
+    {
+      "id": "rt-242",
+      "label": "principles",
+      "reason": "Writing durable non-mechanical decision tie-breakers (P1..Pn) in PRINCIPLES.md outside linter or type enforcement matches principles."
+    },
+    {
+      "id": "rt-243",
+      "label": "principles",
+      "reason": "Evaluating PRINCIPLES.md decision principles against settled past PR and ADR choices via blind decision evaluation matches principles."
+    },
+    {
+      "id": "rt-244",
+      "label": "principles",
+      "reason": "Capturing non-mechanical trade-off tie-breakers in PRINCIPLES.md separate from VISION.md mission scope and code checks matches principles."
+    },
+    {
+      "id": "rt-245",
+      "label": "principles",
+      "reason": "Auditing PRINCIPLES.md to move mechanically enforceable rules into code checks and testing remaining principles against settled decisions matches principles."
+    },
+    {
+      "id": "hd-121",
+      "label": "principles",
+      "reason": "Creating a short PRINCIPLES.md of non-mechanical trade-off tie-breakers distinct from VISION.md, GOALS.md and DESIGN.md matches principles."
+    },
+    {
+      "id": "hd-122",
+      "label": "principles",
+      "reason": "Running a blind decision evaluation of PRINCIPLES.md against settled history and moving checkable rules into code checks matches principles."
     }
   ],
   "resolutions": [

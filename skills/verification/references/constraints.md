@@ -102,7 +102,7 @@ Keep scope to the target repository: project-specific rules and standing directi
 Follow the constraint ladder first:
 
 1. **Deterministic rule (`Eliminate` or `Detect`):** whenever the principle can be expressed as a type, schema, static check, import boundary or automated filter, prove it with `rule-proof` so the check enforces it mechanically.
-2. **Standing direction (`Encode`):** only when no deterministic check can express the decision policy, write one explicit standing direction ("when X, do or skip Y without asking") in the repo's authoritative standards or design document (such as `CODING_STANDARDS.md`, `DESIGN.md` or a scoped document linked from `AGENTS.md`), never duplicating an enforced check.
+2. **Standing direction (`Encode`):** only when no deterministic check can express the decision policy, write one explicit standing direction ("when X, do or skip Y without asking") in `PRINCIPLES.md` (for durable judgement tie-breakers) or the single root `AGENTS.md` with an explicit removal condition (for temporary traps, rather than creating `CODING_STANDARDS.md` or scattered folder-level `AGENTS.md` files; preserve a legacy `CODING_STANDARDS.md` only if already present), never duplicating an enforced check.
 
 ### Optimise for precision over recall
 
