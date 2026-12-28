@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "evalSetVersion": "1.7.0",
+  "evalSetVersion": "1.8.0",
   "labellerModel": "gpt-6.1-sol",
   "labellerModelFamily": "openai",
   "labels": [
@@ -1693,6 +1693,36 @@
       "id": "hd-118",
       "label": "empirical-research",
       "reason": "Running read-only principle and skill checks plus a kit-free falsifiable scratch probe without a full performance audit matches empirical-research."
+    },
+    {
+      "id": "rt-238",
+      "label": "project-goals",
+      "reason": "Defining measurable project and subsystem goals, guardrails and rejected vanity metrics in GOALS.md matches project-goals."
+    },
+    {
+      "id": "rt-239",
+      "label": "project-goals",
+      "reason": "Establishing project and subsystem success measures in GOALS.md with scratch-proved commands matches project-goals."
+    },
+    {
+      "id": "rt-240",
+      "label": "project-goals",
+      "reason": "Setting up living subsystem metrics and guardrails in GOALS.md registered under id goals separate from VISION.md matches project-goals."
+    },
+    {
+      "id": "rt-241",
+      "label": "project-goals",
+      "reason": "Re-running GOALS.md commands in scratch and checking new DESIGN.md subsystems for missing goals matches project-goals."
+    },
+    {
+      "id": "hd-119",
+      "label": "project-goals",
+      "reason": "Creating a durable 1-2 page GOALS.md with project and subsystem targets, guardrails, uninstrumented tags and rejected vanity metrics matches project-goals."
+    },
+    {
+      "id": "hd-120",
+      "label": "project-goals",
+      "reason": "Maintaining GOALS.md by re-measuring commands in scratch, reporting regressions without loosening targets and promoting uninstrumented goals matches project-goals."
     }
   ],
   "resolutions": [

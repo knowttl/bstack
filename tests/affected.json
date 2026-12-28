@@ -35,7 +35,7 @@
     "evidence-validate": { "tasks": ["T3a.3", "C24a", "C24b"], "dependents": [] },
     "docs-check": { "tasks": ["T3a.5", "glossary", "agents-md"], "dependents": ["sweep"] },
     "docs-generate": { "tasks": ["T3a.4"], "dependents": ["sweep"] },
-    "sweep": { "tasks": ["T2.13"], "dependents": [] },
+    "sweep": { "tasks": ["T2.13", "project-goals"], "dependents": [] },
     "formal-scaffold": { "tasks": ["T2.17", "T2.13"], "dependents": [] },
     "formal-check": { "tasks": ["T2.17", "T2.13"], "dependents": ["formal-chart", "sweep"] },
     "formal-chart": { "tasks": ["T2.17", "T2.13"], "dependents": [] },
@@ -72,7 +72,7 @@
     "mise-plan.json": ["mise-scaffold"]
   },
   "skills": {
-    "bstack-mode": ["T1.3", "generate-skills", "review-standard", "one-line-skills", "empirical-research"],
+    "bstack-mode": ["T1.3", "generate-skills", "review-standard", "one-line-skills", "empirical-research", "project-goals"],
     "repo-audit": ["T2.12"],
     "verification": ["T2.10", "verification-constraints", "verification-select", "verification-v2", "verification-v2-performance", "validation", "repo-owned-validation", "mutation-pruning", "vision-decision-eval"],
     "vision": ["T1.5", "T1.6", "T1.7", "vision-decision-eval"],
@@ -92,7 +92,8 @@
     "why": ["T2.14"],
     "optimize-audit": ["optimize-skills", "mutation-pruning"],
     "orchestrate": ["orchestrate"],
-    "prototype": ["T2.16"],
+    "project-goals": ["project-goals"],
+    "prototype": ["T2.16", "project-goals"],
     "prune-tests": ["one-line-skills", "mutation-pruning"],
     "readme": ["T2.18"],
     "recall": ["T2.15"],

@@ -11,13 +11,13 @@ Start `maintenance` only when the user explicitly invokes `$maintenance`, `/main
 Resolve the target repo and mode (`create` when `.bstack/project.json` is absent or changing registration, `sweep` when it exists; ask if the requested mode contradicts the repo).
 `create` registers documents, code scopes, rules, and check commands in `.bstack/project.json` and installs the standalone checker `.bstack/bin/bstack-check.mjs` (without wiring the project's delivery gate). `sweep` is read-only: it checks every registered document, verification kit, `formal-*` suite, and `AGENTS.md` pointer across the whole repo and returns one list naming the owning skill mode for each drift item. A signed-off assessment of one change uses [references/maintenance-contract.md](references/maintenance-contract.md) directly without either mode.
 
-Neither mode edits product code, rewrites registered documents, resolves vocabulary or boundary questions, or opens pull requests: terms belong to `/glossary`, boundaries to `/architecture`, purpose to `/vision`, kits to `/verification`, formal suites to `/formal-verification`, and root instructions to `/agents-md`.
+Neither mode edits product code, rewrites registered documents, resolves vocabulary or boundary questions, or opens pull requests: terms belong to `/glossary`, boundaries to `/architecture`, purpose to `/vision`, project and subsystem goals to `/project-goals`, kits to `/verification`, formal suites to `/formal-verification`, and root instructions to `/agents-md`.
 
 ## Create checklist
 
 ### Step 1: Find the document sources
 
-Read the project's existing documents (vision, glossary/map, design/architecture, README, contributor guidance, and any `.bstack/project.json`) before asking questions. When a contract exists, run `node scripts/maintenance.mjs contract validate --repo <target> --json` and save output in scratch.
+Read the project's existing documents (vision, goals, glossary/map, design/architecture, README, contributor guidance, and any `.bstack/project.json`) before asking questions. When a contract exists, run `node scripts/maintenance.mjs contract validate --repo <target> --json` and save output in scratch.
 Map which document owns terms, boundaries, and purpose plus its governed code paths, following [references/create.md](references/create.md). Ask one targeted question with a recommendation per unclear owner.
 
 Done when: Every kept document is classified with its governed code paths and every unclear owner is answered or named open.
@@ -69,7 +69,7 @@ Done when: Every registered document is judged drifted with citations, judged cu
 
 ### Step 8: Report one list
 
-Merge command problems and judged items into one list (one line per item: file, drift, owning mode, e.g. `3 new terms - run /glossary maintain`), grouped in order: `/maintenance`, `/glossary maintain`, `/architecture maintain`, `/vision`, `/verification maintain`, `/agents-md`.
+Merge command problems and judged items into one list (one line per item: file, drift, owning mode, e.g. `3 new terms - run /glossary maintain`), grouped in order: `/maintenance`, `/glossary maintain`, `/architecture maintain`, `/vision`, `/project-goals maintain`, `/verification maintain`, `/agents-md`.
 Report checked scope, unresolved coverage limits as unchecked scope (without assigning a repair mode), and that nothing was written. Mention `/verification` or `/architecture` separately only if concrete constraint or boundary gaps were observed during the sweep.
 
 Done when: One grouped list names each item's owning mode alongside checked scope and limits, and the target is unchanged.

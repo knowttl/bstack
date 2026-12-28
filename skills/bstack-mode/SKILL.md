@@ -34,7 +34,8 @@ Leave those on the calling agent instead.
 | User intent | Skill | Start |
 |---|---|---|
 | First look at a repo, "what should I set up next?", lock-down scorecard | `/repo-audit` | `model` |
-| Draft, revise or stress-test a repository's `VISION.md` (purpose, users, non-goals, not feature designs or marketing blurbs) | `/vision` | `model` |
+| Draft, revise, stress-test or evaluate a repository's `VISION.md` principles against settled decisions (purpose, users, non-goals, not feature designs or marketing blurbs) | `/vision` | `model` |
+| Define or maintain measurable project and subsystem success goals, guardrails and rejected vanity metrics in `GOALS.md` | `/project-goals` | `model` |
 | Define domain terms or fix inconsistent naming in `GLOSSARY.md` | `/glossary` | `model` |
 | Design or audit module boundaries, dependencies, shared edit targets, ADRs or recent patch hotspots with structural before-vs-after SVG proposals (not feature specs or user stories) | `/architecture` | `model` |
 | Scaffold a brand-new empty project or first working version for an approved idea (pick stack, layout and setup commands) | `/foundation` | `user-only` |

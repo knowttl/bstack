@@ -43,6 +43,7 @@ New idea:
 - [ ] `/vision` - purpose not yet written (cite brief or absent vision kind)
 - [ ] `/glossary` - domain terms in brief (cite locations)
 - [ ] `/architecture` - implied boundaries/decisions (cite brief or absent design kind)
+- [ ] `/project-goals` (optional when measurable project or subsystem targets apply) - project and subsystem success measures and guardrails in `GOALS.md`
 - [ ] `/foundation` - stack, scaffold, and first journey (needs approved vision, optional glossary/design)
 - [ ] `/verification create` - testing rules and checks for chosen stack
 - [ ] `/formal-verification create` (only with cited risk evidence) - high-stakes concurrency/money/data spot
@@ -56,6 +57,7 @@ Existing repo:
 - [ ] `/vision` (only for a gap) - missing vision or conflict with cited design/work
 - [ ] `/glossary` (only if terms are unclear) - cited missing or competing terms
 - [ ] `/architecture` - cited boundary/decision/design gap or absent design doc
+- [ ] `/project-goals` (optional when the project has subsystems or measurable outcomes to track) - cited missing `GOALS.md` or unmeasured subsystem goals
 - [ ] `/verification create` - cited test/check state, test-quality policy signal (and one cited instance + rule if sampled); when cited docs say the suite/gate is slow, name `/verification maintain` if a kit exists else `/verification create`
 - [ ] `/verification correct` (only with history evidence) - mistake class cited >=2 times in commits/PR threads
 - [ ] `/formal-verification create` (only with cited risk evidence) - high-stakes timing/concurrency/money/data spot

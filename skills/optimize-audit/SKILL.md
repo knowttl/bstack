@@ -12,7 +12,7 @@ Start `optimize-audit` only when the user explicitly invokes `$optimize-audit`, 
 
 ### Step 1: Understand the system and propose metrics
 
-Restate the user's goal and target workload, inspect the stack, architecture, workloads, and existing kit/tests/benchmarks/profilers read-only, and record target `HEAD`, `git --no-optional-locks status --porcelain --ignored`, and a scratch content-hash/symlink manifest before executing any project code.
+Restate the user's goal and target workload, inspect `GOALS.md` (when present, to seed canonical subsystem metrics and guardrails), the stack, architecture, workloads, and existing kit/tests/benchmarks/profilers read-only, and record target `HEAD`, `git --no-optional-locks status --porcelain --ignored`, and a scratch content-hash/symlink manifest before executing any project code.
 Using [references/metric-options.md](references/metric-options.md), [Explain the number](references/principles/explain-the-number.md), and [Attack the premise](references/principles/attack-the-premise.md), propose 2-4 workload-derived metrics (do not default blindly to Big-O or CPU latency), each with workload, capture method, direction, and blind spots. Recommend one metric alongside correctness/differential checks, an observable maintainability cap, and exact scratch setup/capture commands, and wait for user confirmation before measuring.
 
 Done when: The user confirmed metrics, guardrails, and exact setup/capture commands, and the target starting state and content-hash manifest are recorded.

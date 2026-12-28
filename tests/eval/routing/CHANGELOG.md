@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0
+
+- Added the `project-goals` model-invocable skill to `suite.skills` and appended 6 scored requests: 4 standard (`rt-238` to `rt-241`) and 2 hard (`hd-119`, `hd-120`) expecting `project-goals`.
+- Preserved every existing recorded split assignment and appended the 1.8.0 batch under `appended` in `split.yaml` using the existing seed and ratio.
+- Provisional label entries were recorded in `blind-labels.json` for the 6 new items to keep suite validation current. Run an independent cross-family blind-labeller pass before publishing a fresh 1.8.0 routing benchmark.
+
 ## 1.7.0
 
 - Added the `empirical-research` model-invocable skill to `suite.skills` and appended 6 scored requests: 4 standard (`rt-234` to `rt-237`) and 2 hard (`hd-117`, `hd-118`) expecting `empirical-research`.
