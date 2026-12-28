@@ -20,6 +20,7 @@ type CoverageLimit = { path?: string; reason: string }
 function fixFor(document?: CoveragePolicy['documents'][number]) {
   if (document?.glossary) return 'Run /glossary maintain.'
   if (document?.id === 'vision') return 'Run /vision.'
+  if (document?.id === 'principles') return 'Run /principles maintain.'
   if (document?.id === 'goals') return 'Run /project-goals maintain.'
   if (document?.id === 'design') return 'Run /architecture maintain.'
   return 'No skill owns this document; correct it by hand or register it under an owning document ID.'

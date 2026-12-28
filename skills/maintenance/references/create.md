@@ -1,7 +1,7 @@
 # Create guide
 
 Create registers what the project keeps true and installs a checker for it.
-It never writes a document's content: terms, boundaries and purpose stay with their own skills.
+It never writes a document's content: terms, boundaries, mission, principles and goals stay with their own skills.
 
 ## Contents
 
@@ -21,12 +21,13 @@ Register only documents the project already keeps, each with a stable `id` and i
 |---|---|---|
 | Glossary or each context glossary | any `id`, with `glossary: {context, format}` | domain terms |
 | Design or architecture document | `id` `design` | module boundaries and responsibilities |
-| Vision | `id` `vision` | purpose, users and non-goals |
+| Vision | `id` `vision` | mission, users, scope and non-goals |
+| Principles | `id` `principles` | non-mechanical decision and judgement tie-breakers |
 | Project goals | `id` `goals` | project and subsystem success measures and guardrails |
 | Implementation plan | `id` `plan` | its units, and the removal condition it states |
 | Anything else, such as the README | a descriptive `id` | its own facts, owned by no skill |
 
-The sweep reads these IDs to name the mode that fixes a document, so keep `design`, `vision`, `goals` and `plan` exact.
+The sweep reads these IDs to name the mode that fixes a document, so keep `design`, `vision`, `principles`, `goals` and `plan` exact.
 For new or reorganised documentation, follow the standard `docs/` layout from the pointer guide: durable architecture decisions in `docs/internals/` (or the repo's existing mapped architecture folder), maintainer runbooks in `docs/operations/`, end-user guides in `docs/user/`, and verification/review policies in `docs/verification.md` and `docs/review-blocking.md`.
 Never register or commit PR-only screenshots/videos, scratch research notes, or one-off analyses under `docs/`.
 Map code to documents with `scopes`: each scope lists the code paths a document describes, in `paths`, and the `documentIds` and `ruleIds` that govern them.

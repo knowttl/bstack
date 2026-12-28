@@ -406,7 +406,7 @@ async function resolvePrinciples(root, option) {
     const path = await realpath3(resolve4(input2));
     return isInside(root, path) ? { source, path: posix(relative2(root, path)) } : { source };
   }
-  for (const name of ["CODING_STANDARDS.md", "AGENTS.md"]) if (await isFile(resolve4(root, name))) return { source: "target", path: name };
+  for (const name of ["PRINCIPLES.md", "CODING_STANDARDS.md", "AGENTS.md"]) if (await isFile(resolve4(root, name))) return { source: "target", path: name };
   return { source: "built-in" };
 }
 async function run2(options) {

@@ -6,8 +6,9 @@ Name families accept hyphens, underscores or spaces between words where shown be
 | Kind | Names |
 |---|---|
 | vision | vision, purpose, product requirements, requirements, prd |
+| principles | principles |
 | goals | goals |
-| design | design, architecture, technical design, principles |
+| design | design, architecture, technical design |
 | glossary | glossary, vocabulary, domain language, domain vocabulary, terms |
 | context-map | context map, contexts |
 | standards | coding standards, code standards, review standards, contributing, contribution guidelines, style guide |

@@ -25,7 +25,7 @@ A `Status: Approved` design with numbered or bulleted items under Open decisions
 `--require-approved` also fails a status other than `Approved` with `not-approved` and any numbered or bulleted item under Open decisions with `open-decisions`.
 Each rule failure exits 1 and names the design line where one applies.
 
-Principles resolve from `--principles`, then the `BSTACK_DESIGN_PRINCIPLES` environment variable, both read from the caller's working directory, then the target's `CODING_STANDARDS.md`, then its `AGENTS.md`, then the built-in defaults.
+Principles resolve from `--principles`, then the `BSTACK_DESIGN_PRINCIPLES` environment variable, both read from the caller's working directory, then the target's `PRINCIPLES.md`, then legacy `CODING_STANDARDS.md`, then its `AGENTS.md`, then the built-in defaults.
 A configured path with a `..` component is a usage error with `unsafe-path`, and a missing configured file is blocked with `principles-unavailable`.
 No design configuration file or schema is read.
 Successful JSON output records `design`, `approved`, the `stories`, `acceptanceCases`, `nonFunctional` and `stages` counts, and `principles` with its `source` of `option`, `environment`, `target` or `built-in` and a target-relative `path` when the file is inside the target.

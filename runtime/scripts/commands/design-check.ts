@@ -37,7 +37,7 @@ async function resolvePrinciples(root: string, option: string | undefined) {
     const path = await realpath(resolve(input))
     return isInside(root, path) ? { source, path: posix(relative(root, path)) } : { source }
   }
-  for (const name of ['CODING_STANDARDS.md', 'AGENTS.md']) if (await isFile(resolve(root, name))) return { source: 'target', path: name }
+  for (const name of ['PRINCIPLES.md', 'CODING_STANDARDS.md', 'AGENTS.md']) if (await isFile(resolve(root, name))) return { source: 'target', path: name }
   return { source: 'built-in' }
 }
 

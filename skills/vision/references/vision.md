@@ -11,7 +11,6 @@ Keep a backlog and implementation plan separate from the vision.
 - Draft an acceptance policy
 - Stress-test real fault lines
 - Revise from author verdicts
-- Incremental principle capture and decision-eval
 - Finish and existing companion files
 
 ## Evidence and scope
@@ -92,9 +91,8 @@ Silence and interrupted sessions never count as approval.
 Do not approve on the author's behalf or soften proposals to please them.
 An ended review without approval remains incomplete.
 
-## Incremental principle capture and decision-eval
-
-Grow principles incrementally from real forks rather than speculative upfront lists: run `/vision eval` (via `decision-eval.md` in `SKILL.md`) to test written principles blindly against settled decisions, feeding product-level gaps into reviewed `VISION.md` deltas and narrow tactical policies to `/verification correct`.
+Keep `VISION.md` focused on mission, target users, and scope boundaries that prevent scope creep.
+Route durable non-mechanical engineering tie-breakers and blind decision-eval against settled decisions to `/principles` (`PRINCIPLES.md`).
 
 ## Finish and existing companion files
 

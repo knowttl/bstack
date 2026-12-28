@@ -8902,8 +8902,9 @@ async function measureInstructions(root, files) {
 // runtime/scripts/commands/inventory.ts
 var documentNames = {
   vision: /^(?:vision|purpose|product[-_ ]?requirements|requirements|prd)$/i,
+  principles: /^principles$/i,
   goals: /^goals$/i,
-  design: /^(?:design|architecture|technical[-_ ]?design|principles)$/i,
+  design: /^(?:design|architecture|technical[-_ ]?design)$/i,
   glossary: /^(?:glossary|vocabulary|domain[-_ ]?(?:language|vocabulary)|terms)$/i,
   "context-map": /^(?:context[-_ ]?map|contexts)$/i,
   standards: /^(?:coding[-_ ]?standards|code[-_ ]?standards|review[-_ ]?standards|contributing|contribution[-_ ]?guidelines|style[-_ ]?guide)$/i,

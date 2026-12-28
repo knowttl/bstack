@@ -41,6 +41,7 @@ On the existing-repo path, print above the checklist:
 New idea:
 
 - [ ] `/vision` - purpose not yet written (cite brief or absent vision kind)
+- [ ] `/principles` (optional when non-mechanical decision tie-breakers are needed) - decision principles not yet written (cite brief or absent principles kind)
 - [ ] `/glossary` - domain terms in brief (cite locations)
 - [ ] `/architecture` - implied boundaries/decisions (cite brief or absent design kind)
 - [ ] `/project-goals` (optional when measurable project or subsystem targets apply) - project and subsystem success measures and guardrails in `GOALS.md`
@@ -55,6 +56,7 @@ Existing repo:
 
 - [ ] `/repo-audit` overview - this audit and its limitations
 - [ ] `/vision` (only for a gap) - missing vision or conflict with cited design/work
+- [ ] `/principles` (optional when non-mechanical decision tie-breakers are needed) - cited missing `PRINCIPLES.md` (absent `principles` kind) or judgement-principle gap
 - [ ] `/glossary` (only if terms are unclear) - cited missing or competing terms
 - [ ] `/architecture` - cited boundary/decision/design gap or absent design doc
 - [ ] `/project-goals` (optional when the project has subsystems or measurable outcomes to track) - cited missing `GOALS.md` or unmeasured subsystem goals

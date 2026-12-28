@@ -9,13 +9,13 @@ Start `architecture` when invoked by name or plain request matching its descript
 
 Resolve the target (`--repo` for a Git repo, `--workspace` for a new idea in an empty or non-Git directory) and mode before proceeding: `create` when no design document exists or the user wants boundaries audited or designed, `maintain` when checking changes since the last confirmed review, and `hotspots` when analysing recent patch churn for structural causes with before-vs-after SVG proposals (requires `--repo`, needs no design doc or prior review baseline). If the requested mode contradicts the project, say so and ask.
 
-`architecture` owns module boundaries, dependency direction, shared edit targets, design judgement rules (DRY, KISS), `DESIGN.md` (or the project's existing design doc), native boundary-check config, `docs/adr/` decision records, `CODING_STANDARDS.md`, and optional registration plus root `AGENTS.md` pointers. Vision, domain terms, verification kits, and `AGENTS.md` structure belong to `/vision`, `/glossary`, `/verification`, and `/agents-md` (report conflicts with sources). Never rewrite product code or open pull requests: code refactors stay separate owner-selected changes. Quantitative signals (size, import counts, change frequency) guide investigation and never establish a violation on their own.
+`architecture` owns module boundaries, dependency direction, shared edit targets, `DESIGN.md` (or the project's existing design doc), native boundary-check config, `docs/adr/` decision records, and optional registration plus root `AGENTS.md` pointers. Mechanical rules belong in linters, types, and tests. Non-lintable repo-wide design judgement tie-breakers belong in `PRINCIPLES.md` (via `/principles`), keeping `DESIGN.md` purely structural boundaries plus `docs/adr/`. Preserve an existing `CODING_STANDARDS.md` if a repo already relies on it without creating a new one or forcing deletion. Vision, principles, domain terms, verification kits, and `AGENTS.md` structure belong to `/vision`, `/principles`, `/glossary`, `/verification`, and `/agents-md` (report conflicts with sources). Never rewrite product code or open pull requests: code refactors stay separate owner-selected changes. Quantitative signals (size, import counts, change frequency) guide investigation and never establish a violation on their own.
 
 ## Create checklist
 
 ### Step 1: Collect the evidence
 
-Start from the reported area, stated next change, existing design/ADRs/standards, and native checks, expanding only where evidence leads.
+Start from the reported area, stated next change, existing design, ADRs, `PRINCIPLES.md` (and any existing legacy standards), and native checks, expanding only where evidence leads.
 For an existing repo, run the audit in [references/architecture.md](references/architecture.md): collect native dependency edges and run `node scripts/architecture.mjs measure --repo <target> --range <base>..<head> --json` (adding `--exclusions <file>` per [references/boundary-checks.md](references/boundary-checks.md#collect-the-evidence) for generated paths and broad formatting commits).
 For a new idea, list expected changes from the user's brief (or named design doc) and any approved `VISION.md`.
 Record two representative changes (including two independent parallel features when the project grows by features) following `schemas/overlap-plan.json` and run `node scripts/architecture.mjs overlap --repo <target> --plans <file> <file> --json` (`--workspace` for a non-Git idea; `measure`, `rule-proof`, and `baseline check` require `--repo`, so report them not run in a non-Git workspace).
@@ -34,7 +34,7 @@ Done when: Each proposed boundary or ADR is confirmed or named open, ADR conflic
 Follow [references/architecture.md](references/architecture.md) and [references/writing.md](references/writing.md) to define each module's responsibility, public contract, private internals, allowed dependency direction, constraint-ladder rung (`Eliminate` -> `Detect` -> `Encode` -> `Review`, stating why higher rungs fail), and trust tier.
 Declare module/feature roots, protocol modules, and convention-driven build/lint/test scopes so `/verification` can derive affected tests without a hand-synced Markdown dependency table.
 For new or redesigned module seams, derive each public contract from representative caller sites, compare at least two structurally distinct shapes (including vertical slices / package-by-feature with auto-discovery on greenfield or package-by-layer repos), and stress-test zero shared write targets for two parallel features via `overlap`. For targeted boundary fixes on a sound existing shape, propose the minimal fix and trade-off without inventing artificial competing architectures.
-Load [references/design-standards.md](references/design-standards.md) for evidence-backed judgement rules and whether `CODING_STANDARDS.md` is warranted, [references/decisions.md](references/decisions.md) for hard-to-reverse trade-offs only, and [references/visual-review.md](references/visual-review.md) when the user asks for before-vs-after SVG diagrams in scratch. Keep each rule in one single source of truth (SSOT) and consult the matching principle references in `Load when` as triggers fire.
+Load [references/design-standards.md](references/design-standards.md) for evidence-backed structural judgement rules and where mechanical vs non-lintable rules belong (linters, types, and tests vs `PRINCIPLES.md` via `/principles`, never creating a default `CODING_STANDARDS.md`), [references/decisions.md](references/decisions.md) for hard-to-reverse trade-offs only, and [references/visual-review.md](references/visual-review.md) when the user asks for before-vs-after SVG diagrams in scratch. Keep each rule in one single source of truth (SSOT) and consult the matching principle references in `Load when` as triggers fire.
 
 Done when: Every proposal states its project-specific reason, rung, trust tier, evidence, consequence, scope, and verification method, new or redesigned seams include caller sites, two distinct shapes, and the parallel-feature overlap check, each rule has one authoritative home, and unresolved decisions remain visible.
 
@@ -49,13 +49,13 @@ Done when: Every selected rule has a passing proof or is reported unproven with 
 
 Follow [references/apply-workflow.md](references/apply-workflow.md). Keep blocked decisions and dependent proposals in the scratch audit report, prepare a separate apply findings record containing only independently selected proposals with settled decisions, and run `node scripts/architecture.mjs findings validate --repo <target> --findings <file> --json` (`--workspace` for a new idea). If no independent proposal remains, report the blocked decisions without preparing an apply plan.
 Edit constraint documentation last: include a constraint-adding design section or standard only alongside its rule and passing Step 4 rule-proof artifact, and replace any prose rule now enforced by a proven check with a pointer to the check configuration.
-Propose `.bstack/project.json` registration under ID `design` only when `.bstack/project.json` already exists ([references/design-standards.md](references/design-standards.md#register-the-design-document)). Propose root `AGENTS.md` pointer lines independently per [references/agents-pointer.md](references/agents-pointer.md) (`Follow the module boundaries in DESIGN.md when adding or moving code.` and, if written, `Review changes against the standards in CODING_STANDARDS.md.`), then preview with `apply --dry-run` and apply only after exact-diff approval.
+Propose `.bstack/project.json` registration under ID `design` only when `.bstack/project.json` already exists ([references/design-standards.md](references/design-standards.md#register-the-design-document)). Propose one root `AGENTS.md` pointer line per [references/agents-pointer.md](references/agents-pointer.md) (`Follow the module boundaries in DESIGN.md when adding or moving code.`), then preview with `apply --dry-run` and apply only after exact-diff approval.
 
 Done when: Only approved files and selected registrations or pointers were written with hash preconditions and recoverable originals, or writes remain blocked with their reason.
 
 ### Step 6: Check and report
 
-Rerun the maintained check command and proofs on the written tree, report contract registration status (structure checks belong to `/maintenance`), and summarise target, sources, proposals, proved/unproven rules, coverage limits, debt baseline, written paths, and open decisions. Name applicable follow-ups (`/foundation`, `/verification create`, `/formal-verification create`, `/maintenance`, `/agents-md`) and `maintain` for upkeep without starting them.
+Rerun the maintained check command and proofs on the written tree, report contract registration status (structure checks belong to `/maintenance`), and summarise target, sources, proposals, proved/unproven rules, coverage limits, debt baseline, written paths, and open decisions. Name applicable follow-ups (`/principles`, `/foundation`, `/verification create`, `/formal-verification create`, `/maintenance`, `/agents-md`) and `maintain` for upkeep without starting them.
 
 Done when: The report names what was written or why nothing was, which rules were proved, and every open decision.
 
@@ -65,7 +65,7 @@ Maintain requires a design document in a Git repo (otherwise run `create`). Foll
 
 ### Step M1: Fix the baseline
 
-Read the design doc, ADRs, and standards, and use the last confirmed architectural review as the baseline unless the user names another (doc edits alone do not establish a review; ask if missing). Record HEAD and working-tree state, preserving uncommitted work.
+Read the design doc, ADRs, `PRINCIPLES.md` (and any existing legacy standards), and use the last confirmed architectural review as the baseline unless the user names another (doc edits alone do not establish a review, so ask if missing). Record HEAD and working-tree state, preserving uncommitted work.
 
 Done when: Design files, established baseline commit, and current revision are recorded, or the pass is blocked awaiting the baseline.
 
@@ -132,11 +132,11 @@ Read each reference only when the current step needs it, once per run unless it 
 | When | Open |
 |---|---|
 | Auditing boundaries, dependencies or planned changes | `references/architecture.md` |
-| Writing design sections, decision records or `CODING_STANDARDS.md` | `references/writing.md` |
+| Writing design sections or decision records | `references/writing.md` |
 | Preparing findings, change sets, dry-run previews, or resuming `apply` | `references/apply-workflow.md` |
 | A recommendation conflicts with a recorded decision or needs a new one | `references/decisions.md` |
 | A recommendation or decision record depends on why a boundary or choice exists | `references/why-evidence.md` |
-| Recommending DRY, KISS, other judgement rules or `CODING_STANDARDS.md` | `references/design-standards.md` |
+| Recommending DRY, KISS, or other structural judgement rules and deciding where they belong | `references/design-standards.md` |
 | Researching dependencies, proving rules or recording a debt baseline | `references/boundary-checks.md` |
 | Running a maintain pass or classifying a changed module | `references/maintain.md` |
 | Analysing recent patch hotspots for architectural root causes | `references/hotspots.md` |
